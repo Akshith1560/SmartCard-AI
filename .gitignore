@@ -1,0 +1,40 @@
+# Python / Backend
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+*.db
+*.db-journal
+backend/.env
+backend/.env.local
+backend/.env.production
+
+# Node / Frontend
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/.env.local
+npm-debug.log*
+
+# Flutter / Mobile
+mobile/.dart_tool/
+mobile/.packages
+mobile/build/
+mobile/.flutter-plugins*
+mobile/android/.gradle/
+mobile/ios/Pods/
+
+# Terraform / Cloud
+infra/terraform/.terraform/
+infra/terraform/*.tfstate
+infra/terraform/*.tfstate.*
+infra/terraform/*.tfvars
+
+# Research local scratch
+research/experiments/*.png
+.DS_Store
+Thumbs.db

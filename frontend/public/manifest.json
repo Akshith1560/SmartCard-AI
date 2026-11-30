@@ -1,0 +1,18 @@
+{
+  "name": "SmartCard AI",
+  "short_name": "SmartCard",
+  "description": "One purchase. Every possible payment option. One intelligent recommendation.",
+  "start_url": "/dashboard",
+  "display": "standalone",
+  "background_color": "#0f0f10",
+  "theme_color": "#4f46e5",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

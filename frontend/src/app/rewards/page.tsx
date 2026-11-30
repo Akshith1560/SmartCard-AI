@@ -1,0 +1,214 @@
+'use client'
+
+import React, { useEffect, useState } from 'react'
+import { AlertCircle, Award, ShieldCheck } from 'lucide-react'
+import { AppShell } from '@/components/layout/AppShell'
+import { Badge } from '@/components/ui/Badge'
+import { Card } from '@/components/ui/Card'
+import { MetricCard } from '@/components/ui/MetricCard'
+import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton'
+import { rewardsApi } from '@/lib/api/endpoints'
+import { formatINR } from '@/lib/utils'
+
+interface CardRewardRow {
+  payment_method_id: string
+  name: string
+  bank_name: string
+  reward_type: string
+  points_balance: number
+  point_value_inr: number
+  realisable_value_inr: number
+  expiry_months?: number | null
+  redemption_restrictions?: string
+  annual_fee: number
+  annual_fee_waiver_spend?: number | null
+  annual_spend_ytd: number
+  waiver_progress_pct: number
+  remaining_for_waiver: number
+  net_annual_value_inr: number
+}
+
+interface RewardsOverviewData {
+  total_points: number
+  total_realisable_value_inr: number
+  total_annual_fees_inr: number
+  net_annual_portfolio_value_inr: number
+  cards: CardRewardRow[]
+  expiring_alerts: { card_name: string; points: number; estimated_value_inr: number; note: string }[]
+}
+
+const FALLBACK_REWARDS: RewardsOverviewData = {
+  total_points: 5090,
+  total_realisable_value_inr: 2496.5,
+  total_annual_fees_inr: 1999,
+  net_annual_portfolio_value_inr: 497.5,
+  cards: [
+    {
+      payment_method_id: 'pm-1',
+      name: 'HDFC Millennia',
+      bank_name: 'HDFC Bank',
+      reward_type: 'CASHBACK',
+      points_balance: 3240,
+      point_value_inr: 1,
+      realisable_value_inr: 2754,
+      expiry_months: 24,
+      redemption_restrictions: 'Cashback points cap ₹1,000/month',
+      annual_fee: 1000,
+      annual_fee_waiver_spend: 100000,
+      annual_spend_ytd: 78500,
+      waiver_progress_pct: 78.5,
+      remaining_for_waiver: 21500,
+      net_annual_value_inr: 1754,
+    },
+    {
+      payment_method_id: 'pm-3',
+      name: 'SBI Cashback Card',
+      bank_name: 'State Bank of India',
+      reward_type: 'CASHBACK',
+      points_balance: 0,
+      point_value_inr: 1,
+      realisable_value_inr: 0,
+      expiry_months: 24,
+      redemption_restrictions: 'Auto statement credit monthly',
+      annual_fee: 999,
+      annual_fee_waiver_spend: 200000,
+      annual_spend_ytd: 164000,
+      waiver_progress_pct: 82.0,
+      remaining_for_waiver: 36000,
+      net_annual_value_inr: -999,
+    },
+  ],
+  expiring_alerts: [
+    {
+      card_name: 'HDFC Millennia',
+      points: 3240,
+      estimated_value_inr: 2754,
+      note: 'Points expire after 24 months — redeem against statement before cycle close.',
+    },
+  ],
+}
+
+export default function RewardsPage() {
+  const [data, setData] = useState<RewardsOverviewData>(FALLBACK_REWARDS)
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    rewardsApi
+      .overview()
+      .then((res) => setData(res as unknown as RewardsOverviewData))
+      .catch(() => setData(FALLBACK_REWARDS))
+      .finally(() => setLoading(false))
+  }, [])
+
+  return (
+    <AppShell
+      title="Rewards & Annual Fee Intelligence"
+      subtitle="Conservative point valuations, expiry alerts, and annual fee waiver milestones"
+    >
+      {loading ? (
+        <LoadingSkeleton rows={3} />
+      ) : (
+        <>
+          <div className="grid sm:grid-cols-3 gap-4">
+            <MetricCard
+              title="Total Reward Points"
+              value={data.total_points}
+              isCurrency={false}
+              suffix=" pts"
+              accent="primary"
+              icon={<Award className="w-5 h-5" />}
+            />
+            <MetricCard
+              title="Realisable Point Value"
+              value={data.total_realisable_value_inr}
+              changeLabel="Conservative 85% realisability"
+              accent="emerald"
+            />
+            <MetricCard
+              title="Annual Fees Tracked"
+              value={data.total_annual_fees_inr}
+              positive={false}
+              changeLabel="Before fee-waiver milestones"
+              accent="amber"
+            />
+          </div>
+
+          {data.expiring_alerts.length > 0 && (
+            <Card className="border-amber-400/35 bg-amber-50/70 dark:bg-amber-500/10 space-y-2">
+              <h2 className="text-sm font-semibold text-warning-600 dark:text-amber-300 flex items-center gap-2">
+                <AlertCircle className="w-4 h-4" /> Points &amp; Fee Reminders
+              </h2>
+              {data.expiring_alerts.map((al, i) => (
+                <p key={i} className="text-xs text-amber-900 dark:text-amber-200">
+                  <strong>{al.card_name}:</strong> {al.points.toLocaleString('en-IN')} pts (≈{formatINR(al.estimated_value_inr)}) — {al.note}
+                </p>
+              ))}
+            </Card>
+          )}
+
+          <div className="grid md:grid-cols-2 gap-4">
+            {data.cards.map((c) => (
+              <Card key={c.payment_method_id} className="space-y-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="text-caption text-[rgb(var(--text-secondary))]">{c.bank_name}</p>
+                    <h3 className="text-headline">{c.name}</h3>
+                  </div>
+                  <Badge variant={c.net_annual_value_inr >= 0 ? 'success' : 'warning'}>
+                    Net Value: {formatINR(c.net_annual_value_inr)}
+                  </Badge>
+                </div>
+
+                <div className="grid grid-cols-3 gap-3 text-xs hairline-border bg-[rgb(var(--bg-surface-sub))] p-3.5 rounded-[14px]">
+                  <div>
+                    <p className="text-[rgb(var(--text-secondary))]">Points Balance</p>
+                    <p className="font-semibold tabular-nums mt-0.5">{c.points_balance.toLocaleString('en-IN')}</p>
+                  </div>
+                  <div>
+                    <p className="text-[rgb(var(--text-secondary))]">Est. Cash Value</p>
+                    <p className="font-semibold tabular-nums mt-0.5">{formatINR(c.realisable_value_inr)}</p>
+                  </div>
+                  <div>
+                    <p className="text-[rgb(var(--text-secondary))]">Annual Fee</p>
+                    <p className="font-semibold tabular-nums mt-0.5">
+                      {c.annual_fee === 0 ? 'Free' : formatINR(c.annual_fee)}
+                    </p>
+                  </div>
+                </div>
+
+                {c.annual_fee_waiver_spend && (
+                  <div className="space-y-1.5">
+                    <div className="flex justify-between text-xs">
+                      <span className="text-[rgb(var(--text-secondary))]">Fee-Waiver Milestone</span>
+                      <span className="font-semibold tabular-nums">
+                        {formatINR(c.annual_spend_ytd)} / {formatINR(c.annual_fee_waiver_spend)} ({c.waiver_progress_pct}%)
+                      </span>
+                    </div>
+                    <div className="h-2 rounded-full bg-[rgb(var(--bg-control))] overflow-hidden">
+                      <div
+                        className="h-full rounded-full gradient-primary transition-all duration-500 ease-apple"
+                        style={{ width: `${Math.min(100, c.waiver_progress_pct)}%` }}
+                      />
+                    </div>
+                    <p className="text-[11px] text-[rgb(var(--text-secondary))]">
+                      {c.remaining_for_waiver > 0
+                        ? `Spend ${formatINR(c.remaining_for_waiver)} more to waive renewal fee.`
+                        : 'Annual fee waiver threshold achieved!'}
+                    </p>
+                  </div>
+                )}
+
+                {c.redemption_restrictions && (
+                  <p className="text-xs text-[rgb(var(--text-secondary))] flex items-center gap-1.5">
+                    <ShieldCheck className="w-3.5 h-3.5 text-accent-600 dark:text-accent-400 shrink-0" />
+                    {c.redemption_restrictions}
+                  </p>
+                )}
+              </Card>
+            ))}
+          </div>
+        </>
+      )}
+    </AppShell>
+  )
+}

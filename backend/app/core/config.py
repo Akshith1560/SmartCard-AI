@@ -1,0 +1,70 @@
+from pydantic import field_validator
+from pydantic_settings import BaseSettings
+from typing import Optional
+
+
+DEFAULT_INSECURE_SECRET = "CHANGE-THIS-IN-PRODUCTION-USE-256-BIT-KEY"
+
+
+class Settings(BaseSettings):
+    APP_NAME: str = "SmartCard AI"
+    VERSION: str = "2.0.0"
+    ENVIRONMENT: str = "development"  # development | staging | production
+    DEBUG: bool = False
+
+    # Database: defaults to local SQLite for zero-setup dev; override with postgresql+asyncpg:// in Docker/Cloud SQL
+    DATABASE_URL: str = "sqlite+aiosqlite:///./smartcard_ai.db"
+    REDIS_URL: Optional[str] = None
+
+    # JWT
+    SECRET_KEY: str = DEFAULT_INSECURE_SECRET
+    ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
+    REFRESH_TOKEN_EXPIRE_DAYS: int = 30
+
+    # CORS
+    ALLOWED_ORIGINS: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000", "https://smartcard.ai"]
+
+    # AI Router (pluggable: mock | google | openai | ollama)
+    OPENAI_API_KEY: Optional[str] = None
+    GOOGLE_AI_API_KEY: Optional[str] = None
+    GEMINI_API_KEY: Optional[str] = None
+    OLLAMA_BASE_URL: str = "http://localhost:11434"
+    AI_PROVIDER: str = "mock"
+    AI_GEMINI_MODEL: str = "gemini-3.5-flash-lite"
+    AI_PII_REDACTION: bool = True
+    AI_DAILY_BUDGET_INR: float = 0.0
+
+    # Optional Cloud Telemetry / Integrations (never mocked as active unless env configured)
+    GOOGLE_CLOUD_PROJECT: Optional[str] = None
+    FIREBASE_PROJECT_ID: Optional[str] = None
+
+    # Rate limiting
+    RATE_LIMIT_PER_MINUTE: int = 120
+
+    model_config = {"env_file": ".env", "case_sensitive": True, "extra": "ignore"}
+
+    @field_validator("DATABASE_URL", mode="before")
+    @classmethod
+    def normalize_database_url(cls, value: str) -> str:
+        """Ensure managed PostgreSQL URLs use the asyncpg driver."""
+        if isinstance(value, str):
+            if value.startswith("postgres://"):
+                return "postgresql+asyncpg://" + value[len("postgres://") :]
+            if value.startswith("postgresql://"):
+                return "postgresql+asyncpg://" + value[len("postgresql://") :]
+        return value
+
+    def resolved_gemini_key(self) -> Optional[str]:
+        return self.GEMINI_API_KEY or self.GOOGLE_AI_API_KEY
+
+    def validate_production_safety(self) -> None:
+        if self.ENVIRONMENT.lower() == "production" and (
+            self.SECRET_KEY == DEFAULT_INSECURE_SECRET or len(self.SECRET_KEY) < 32
+        ):
+            raise RuntimeError(
+                "Unsafe SECRET_KEY for ENVIRONMENT=production. Inject a 256-bit key via Secret Manager or env."
+            )
+
+
+settings = Settings()
