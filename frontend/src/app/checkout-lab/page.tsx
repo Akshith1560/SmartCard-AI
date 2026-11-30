@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Globe,
+  BadgeCheck,
   Layers,
   Receipt,
   RefreshCw,
@@ -276,7 +277,7 @@ export default function CheckoutLabPage() {
   return (
     <AppShell
       title="Checkout & Shopping Intelligence"
-      subtitle="Features 71–75 & 86–91: Acceptance, offer stacking, failure recovery, DCC traps, delivery & receipt audits"
+      subtitle="Acceptance, offer stacking, failure recovery, DCC traps, delivery & receipt audits"
     >
       <div className="overflow-x-auto no-scrollbar pb-1">
         <SegmentedControl
@@ -309,7 +310,7 @@ export default function CheckoutLabPage() {
               <>
                 <Card className="border-primary-300 dark:border-primary-500/30 space-y-2">
                   <div className="flex items-center justify-between">
-                    <Badge variant="primary">Feature 71 · Best Legitimate Option</Badge>
+                    <Badge variant="primary">Best Legitimate Option</Badge>
                     <Badge variant="success">
                       {String((chkRes.recommended_option as Record<string, unknown>)?.confidence || 'HIGH')}
                     </Badge>
@@ -326,7 +327,7 @@ export default function CheckoutLabPage() {
                 </Card>
 
                 <Card className="space-y-3">
-                  <h3 className="text-base font-bold">Feature 74 · Offer Stacking Matrix (Zero Double-Counting)</h3>
+                  <h3 className="text-base font-bold">Offer Stacking Matrix (Zero Double-Counting)</h3>
                   <div className="space-y-3">
                     {((chkRes.stacking_scenarios as Record<string, unknown>[]) || []).map((sc, i) => {
                       const incompat = String(sc.stacking_rule).startsWith('INCOMPATIBLE')
@@ -492,11 +493,11 @@ export default function CheckoutLabPage() {
                   <div><p className="text-slate-500">Net Final Cost</p><p className="font-bold text-emerald-600 tabular-nums">{formatINR(Number((simRes.recommended_payment as Record<string, unknown>)?.final_payable))}</p></div>
                 </div>
                 <p className="text-xs text-slate-600 dark:text-zinc-300">
-                  <strong>Delivery Intelligence (Feature 87):</strong> {String((simRes.delivery_intelligence as Record<string, unknown>)?.delivery_note)}
+                  <strong>Delivery Intelligence:</strong> {String((simRes.delivery_intelligence as Record<string, unknown>)?.delivery_note)}
                 </p>
                 {((simRes.cart_threshold_opportunities as Record<string, unknown>[]) || []).length > 0 && (
                   <div className="space-y-2">
-                    <p className="text-xs font-bold uppercase text-primary-600">Feature 90 · Cart Threshold Intelligence</p>
+                    <p className="text-xs font-bold uppercase text-primary-600">Cart Threshold Intelligence</p>
                     {((simRes.cart_threshold_opportunities as Record<string, unknown>[]) || []).map((t, i) => (
                       <div key={i} className="rounded-xl border border-slate-200 dark:border-zinc-800 p-3 text-xs space-y-1">
                         <p className="font-semibold">{String(t.offer_title)}</p>
@@ -512,11 +513,11 @@ export default function CheckoutLabPage() {
       )}
 
       {tab === 'reconcile' && (
-        <div className="grid lg:grid-cols-2 gap-6">
-          <Card className="space-y-4 min-w-0">
-            <h2 className="text-base font-bold flex items-start gap-2.5 leading-snug">
-              <SmartIcon icon={Receipt} enclosed tone="primary" className="mt-0.5" />
-              <span className="min-w-0">Feature 88 · Receipt-to-Offer Reconciliation</span>
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 items-stretch">
+          <Card className="space-y-4 min-w-0 h-full flex flex-col" data-module="receipt-reconciliation">
+            <h2 className="text-base font-bold flex items-center gap-2.5 leading-snug">
+              <SmartIcon icon={Receipt} enclosed tone="primary" />
+              <span className="min-w-0">Receipt-to-Offer Reconciliation</span>
             </h2>
             <Input label="Merchant" value={rcpMerch} onChange={(e) => setRcpMerch(e.target.value)} />
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -534,10 +535,10 @@ export default function CheckoutLabPage() {
             )}
           </Card>
 
-          <Card className="space-y-4 min-w-0">
-            <h2 className="text-base font-bold flex items-start gap-2.5 leading-snug">
-              <SmartIcon icon={RotateCcw} enclosed tone="primary" className="mt-0.5" />
-              <span className="min-w-0">Feature 89 · Refund Impact Calculator</span>
+          <Card className="space-y-4 min-w-0 h-full flex flex-col" data-module="refund-impact">
+            <h2 className="text-base font-bold flex items-center gap-2.5 leading-snug">
+              <SmartIcon icon={RotateCcw} enclosed tone="primary" />
+              <span className="min-w-0">Refund Impact Calculator</span>
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Input label="Original Order (₹)" type="number" value={refOrig} onChange={(e) => setRefOrig(e.target.value)} />
@@ -553,14 +554,22 @@ export default function CheckoutLabPage() {
                 <p className="text-slate-500">{String(refRes.explanation)}</p>
               </div>
             )}
+          </Card>
 
-            {loyaltyRes && (
-              <div className="pt-3 border-t border-slate-100 dark:border-zinc-800 space-y-2">
-                <p className="text-xs font-bold">Feature 91 · Loyalty Overlap Summary ({String(loyaltyRes.enrolled_count)} enrolled)</p>
+          <Card className="space-y-4 min-w-0 h-full flex flex-col md:col-span-2 xl:col-span-1" data-module="loyalty-overlap">
+            <h2 className="text-base font-bold flex items-center gap-2.5 leading-snug">
+              <SmartIcon icon={BadgeCheck} enclosed tone="primary" />
+              <span className="min-w-0">Loyalty Overlap Summary</span>
+            </h2>
+            {loyaltyRes ? (
+              <div className="space-y-2">
+                <p className="text-xs text-slate-500">{String(loyaltyRes.enrolled_count)} programmes enrolled</p>
                 {((loyaltyRes.programmes as Record<string, unknown>[]) || []).slice(0, 3).map((p, i) => (
                   <p key={i} className="text-xs text-slate-500"><strong>{String(p.name)}:</strong> {String(p.overlap_notes)}</p>
                 ))}
               </div>
+            ) : (
+              <p className="text-xs text-slate-500">Loyalty overlap data is not available yet.</p>
             )}
           </Card>
         </div>

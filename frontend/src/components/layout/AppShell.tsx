@@ -173,9 +173,9 @@ export function AppShell({
   const displayName = user?.full_name || 'Guest Mode'
 
   return (
-    <div className="min-h-screen bg-[rgb(var(--bg-canvas))] text-[rgb(var(--text-primary))] flex">
+    <div className="min-h-screen text-[rgb(var(--text-primary))] flex">
       {/* Desktop Floating Translucent Sidebar */}
-      <aside className="hidden lg:flex lg:w-[268px] lg:flex-col lg:fixed lg:inset-y-0 border-r border-black/[0.07] dark:border-white/[0.08] material-chrome px-3.5 py-4 justify-between z-30">
+      <aside className="hidden lg:flex lg:w-[256px] lg:flex-col lg:fixed lg:top-3 lg:bottom-3 lg:left-3 rounded-[28px] lg lg-floating px-3.5 py-4 justify-between z-30">
         <div className="space-y-3 flex-1 min-h-0 flex flex-col">
           <div className="flex items-center justify-between gap-2 px-2 shrink-0">
             <Link href="/dashboard" className="flex items-center gap-2.5 focus-ring rounded-xl py-0.5">
@@ -302,7 +302,7 @@ export function AppShell({
       </aside>
 
       {/* Main Content Canvas */}
-      <div className="flex-1 lg:pl-[268px] flex flex-col min-w-0 pb-24 lg:pb-10">
+      <div className="flex-1 lg:pl-[284px] flex flex-col min-w-0 pb-24 lg:pb-10">
         {/* Floating Translucent Header */}
         <header className="sticky top-0 z-20 min-h-[60px] border-b border-black/[0.06] dark:border-white/[0.08] material-chrome px-3 sm:px-8 py-2.5 flex items-center justify-between gap-2 sm:gap-4 max-w-full">
           <div className="min-w-0 flex-1 flex items-center gap-2.5">
@@ -353,7 +353,7 @@ export function AppShell({
             <button
               type="button"
               aria-label={voiceActive ? 'Stop Accessibility Voice Guide' : 'Start Accessibility Voice Guide'}
-              title="Accessibility Voice Guide (Feature 128)"
+              title="Accessibility Voice Guide"
               onClick={toggleVoiceGuide}
               className={cn(
                 'hidden sm:inline-flex min-w-[40px] min-h-[40px] rounded-[11px] items-center justify-center transition-colors focus-ring',

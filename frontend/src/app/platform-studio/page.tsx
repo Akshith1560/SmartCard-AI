@@ -226,7 +226,7 @@ export default function PlatformStudioPage() {
   return (
     <AppShell
       title="Platform & Ecosystem Intelligence Studio"
-      subtitle="Payment Rule Change Simulator, Offer Data Conflict Resolver, MCC Intelligence & Integration Health (Features 130–134)."
+      subtitle="Payment Rule Change Simulator, Offer Data Conflict Resolver, MCC Intelligence & Integration Health."
       actions={
         <Link href="/settings">
           <Button size="sm" variant="outline" leftIcon={<Wrench className="w-3.5 h-3.5" />}>
@@ -258,7 +258,7 @@ export default function PlatformStudioPage() {
             <div className="space-y-1">
               <h2 className="text-base font-bold flex items-start gap-2.5 leading-snug">
                 <SmartIcon icon={Sparkles} enclosed tone="primary" className="mt-0.5" />
-                <span className="min-w-0">Feature 130 · Payment Rule Change Simulator</span>
+                <span className="min-w-0">Payment Rule Change Simulator</span>
               </h2>
               <p className="text-xs text-[rgb(var(--text-secondary))]">
                 Stress-test per-transaction caps, monthly caps &amp; usage, reward point devaluation, and gateway convenience fees + GST.
@@ -567,7 +567,7 @@ export default function PlatformStudioPage() {
           <Card className="space-y-3 min-w-0">
             <h2 className="text-base font-bold flex items-start gap-2.5 leading-snug">
               <SmartIcon icon={AlertTriangle} enclosed tone="warning" className="mt-0.5" />
-              <span className="min-w-0">Feature 131 · Offer Data Conflict Queue</span>
+              <span className="min-w-0">Offer Data Conflict Queue</span>
             </h2>
             {confNotice && <p className="text-xs text-primary-600 dark:text-primary-400">{confNotice}</p>}
             {conflicts.length === 0 ? (
@@ -609,7 +609,7 @@ export default function PlatformStudioPage() {
           <Card className="space-y-4 min-w-0">
             <h2 className="text-base font-bold flex items-start gap-2.5 leading-snug">
               <SmartIcon icon={Tag} enclosed tone="primary" className="mt-0.5" />
-              <span className="min-w-0">Feature 132 · Merchant Category (MCC) Intelligence</span>
+              <span className="min-w-0">Merchant Category (MCC) Intelligence</span>
             </h2>
             <Input
               label="Merchant Name (Try: IndianOil, Amazon India, BigBasket, or Unknown Shop)"
@@ -677,7 +677,7 @@ export default function PlatformStudioPage() {
               <Card className="space-y-3">
                 <h2 className="text-base font-bold flex items-start gap-2.5 leading-snug">
                   <SmartIcon icon={Activity} enclosed tone="primary" className="mt-0.5" />
-                  <span className="min-w-0">Feature 133 · Connected Services &amp; Sync Telemetry</span>
+                  <span className="min-w-0">Connected Services &amp; Sync Telemetry</span>
                 </h2>
                 {Array.isArray(intHealth.ai_providers) && (
                   <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 pb-2">

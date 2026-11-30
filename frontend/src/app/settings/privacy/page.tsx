@@ -93,7 +93,7 @@ export default function PrivacySecurityPage() {
         </Card>
 
         <Card className="space-y-4">
-          <h2 className="text-headline">Feature 129 · Financial Data Portability Centre &amp; Account Erasure</h2>
+          <h2 className="text-headline">Financial Data Portability Centre &amp; Account Erasure</h2>
           <p className="text-footnote text-[rgb(var(--text-secondary))]">
             Export preferences, masked payment metadata, digital/cash records, Vault items, and active mandates in JSON or CSV.
           </p>

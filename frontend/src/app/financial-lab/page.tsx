@@ -112,7 +112,7 @@ export default function FinancialLabPage() {
   return (
     <AppShell
       title="Financial & Savings Lab"
-      subtitle="Features 76–85: Break-even math, devaluation alerts, compatibility matrix, timelines & forecasts"
+      subtitle="Break-even math, devaluation alerts, compatibility matrix, timelines & forecasts"
     >
       <div className="overflow-x-auto no-scrollbar pb-1">
         <SegmentedControl
@@ -131,7 +131,7 @@ export default function FinancialLabPage() {
       {tab === 'breakeven' && (
         <div className="grid lg:grid-cols-2 gap-6">
           <Card className="space-y-4">
-            <h2 className="text-base font-bold">Feature 76 · Savings Break-Even Calculator</h2>
+            <h2 className="text-base font-bold">Savings Break-Even Calculator</h2>
             <Input label="Fee / Threshold Cost (₹)" type="number" value={beFee} onChange={(e) => setBeFee(e.target.value)} />
             <Input label="Card Reward Rate (%)" type="number" value={beRate} onChange={(e) => setBeRate(e.target.value)} />
             <Input label="Benefit Unlocked (₹)" type="number" value={beUnlock} onChange={(e) => setBeUnlock(e.target.value)} />
@@ -146,7 +146,7 @@ export default function FinancialLabPage() {
           </Card>
 
           <Card className="space-y-4">
-            <h2 className="text-base font-bold">Feature 81 · Small Purchase Optimiser</h2>
+            <h2 className="text-base font-bold">Small Purchase Optimiser</h2>
             <Input label="Micro Purchase Amount (₹)" type="number" value={spAmt} onChange={(e) => setSpAmt(e.target.value)} />
             <Input label="Gateway Convenience Fee (₹)" type="number" value={spFee} onChange={(e) => setSpFee(e.target.value)} />
             <Button onClick={runSmallPurchase} variant="outline" className="w-full">Check Fee vs Reward</Button>
@@ -163,7 +163,7 @@ export default function FinancialLabPage() {
       {tab === 'timeline' && (
         <div className="grid lg:grid-cols-2 gap-6">
           <Card className="space-y-4">
-            <h2 className="text-base font-bold flex items-center gap-2"><Clock className="w-4 h-4 text-primary-500" /> Feature 79 · Payment Method Cost Timeline</h2>
+            <h2 className="text-base font-bold flex items-center gap-2"><Clock className="w-4 h-4 text-primary-500" /> Payment Method Cost Timeline</h2>
             <div className="grid grid-cols-2 gap-3">
               <Input label="Purchase Amount (₹)" type="number" value={tlAmt} onChange={(e) => setTlAmt(e.target.value)} />
               <Input label="EMI Months (0 = Full Pay)" type="number" value={tlEmi} onChange={(e) => setTlEmi(e.target.value)} />
@@ -185,7 +185,7 @@ export default function FinancialLabPage() {
           </Card>
 
           <Card className="space-y-4">
-            <h2 className="text-base font-bold">Feature 83 · Savings Forecast Scenarios</h2>
+            <h2 className="text-base font-bold">Savings Forecast Scenarios</h2>
             <div className="grid grid-cols-2 gap-3">
               <Input label="Monthly E-Com (₹)" type="number" value={fcEcom} onChange={(e) => setFcEcom(e.target.value)} />
               <Input label="Monthly Food/Grocery (₹)" type="number" value={fcFood} onChange={(e) => setFcFood(e.target.value)} />
@@ -215,7 +215,7 @@ export default function FinancialLabPage() {
       {tab === 'matrix' && (
         <div className="space-y-6">
           <Card className="overflow-x-auto space-y-3">
-            <h2 className="text-base font-bold">Feature 78 · Benefits Compatibility Matrix</h2>
+            <h2 className="text-base font-bold">Benefits Compatibility Matrix</h2>
             {matrixRes && (
               <table className="w-full text-xs text-left">
                 <thead>
@@ -243,7 +243,7 @@ export default function FinancialLabPage() {
           </Card>
 
           <Card className="overflow-x-auto space-y-3">
-            <h2 className="text-base font-bold">Feature 82 · Hidden Cost Benchmarking</h2>
+            <h2 className="text-base font-bold">Hidden Cost Benchmarking</h2>
             <table className="w-full text-xs text-left">
               <thead>
                 <tr className="border-b border-slate-200 dark:border-zinc-800">
@@ -273,7 +273,7 @@ export default function FinancialLabPage() {
       {tab === 'calendar' && (
         <div className="grid lg:grid-cols-2 gap-6">
           <Card className="space-y-3">
-            <h2 className="text-base font-bold">Feature 80 · Financial Opportunity Calendar</h2>
+            <h2 className="text-base font-bold">Financial Opportunity Calendar</h2>
             <div className="space-y-2.5">
               {((calRes?.events as Record<string, unknown>[]) || []).map((ev, i) => (
                 <div key={i} className="rounded-xl border border-slate-200 dark:border-zinc-800 p-3 text-xs space-y-1">
@@ -290,7 +290,7 @@ export default function FinancialLabPage() {
           </Card>
 
           <Card className="space-y-3">
-            <h2 className="text-base font-bold flex items-center gap-2"><ShieldAlert className="w-4 h-4 text-amber-500" /> Features 77 & 84 · Devaluation Predictor & History</h2>
+            <h2 className="text-base font-bold flex items-center gap-2"><ShieldAlert className="w-4 h-4 text-amber-500" /> Devaluation Predictor & History</h2>
             <div className="space-y-2.5">
               {((devRes?.devaluation_predictions as Record<string, unknown>[]) || []).map((p, i) => (
                 <div key={i} className="rounded-xl bg-slate-50 dark:bg-zinc-950/60 p-3 text-xs flex justify-between items-center gap-2">
@@ -322,7 +322,7 @@ export default function FinancialLabPage() {
         <Card className="max-w-3xl space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-xs text-slate-500">Feature 85 · Payment Habit Efficiency Score</p>
+              <p className="text-xs text-slate-500">Payment Habit Efficiency Score</p>
               <p className="text-4xl font-bold text-primary-600 tabular-nums">{String(effRes.efficiency_score)} / 100</p>
             </div>
             <Badge variant="success">{String(effRes.blended_yield_pct)}% Blended Yield</Badge>

@@ -174,7 +174,7 @@ export default function LearnPage() {
   return (
     <AppShell
       title="Financial Knowledge, Student Safe Mode & Multi-Language Studio"
-      subtitle="Guides, Student Safe Mode budget planner, Indian-language financial localiser, searchable glossary & audio narration (Features 123, 126–128)."
+      subtitle="Guides, Student Safe Mode budget planner, Indian-language financial localiser, searchable glossary & audio narration."
     >
       <div className="rounded-[16px] hairline-border bg-primary-50/50 dark:bg-primary-500/10 p-4 text-xs text-primary-700 dark:text-primary-300 flex items-start gap-2.5">
         <Info className="w-4 h-4 shrink-0 mt-0.5" />
@@ -365,7 +365,7 @@ export default function LearnPage() {
           <Card className="space-y-4">
             <h2 className="text-base font-bold flex items-start gap-2.5 leading-snug">
               <SmartIcon icon={GraduationCap} enclosed tone="primary" className="mt-0.5" />
-              <span className="min-w-0">Feature 123 · Student Safe Budget &amp; Zero-Debt Mode</span>
+              <span className="min-w-0">Student Safe Budget &amp; Zero-Debt Mode</span>
             </h2>
             <p className="text-xs text-[rgb(var(--text-secondary))]">
               Built for college students &amp; first-time earners: focuses on UPI Lite, savings debit cards, avoiding BNPL traps &amp; delivery fee bloat.
@@ -415,7 +415,7 @@ export default function LearnPage() {
           <Card className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <h2 className="text-headline flex items-start gap-2.5 leading-snug">
               <SmartIcon icon={Languages} enclosed tone="primary" className="mt-0.5" />
-              <span className="min-w-0">Feature 126 · Indian Financial Language Localiser &amp; Voice Guide</span>
+              <span className="min-w-0">Indian Financial Language Localiser &amp; Voice Guide</span>
             </h2>
             {((locData.available_languages as { code: string; name: string }[]) || []).length > 0 && (
               <div className="overflow-x-auto no-scrollbar max-w-full">
@@ -459,7 +459,7 @@ export default function LearnPage() {
       {tab === 'glossary' && (
         <Card className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-base font-bold">Feature 127 · Searchable Personal Financial Glossary</h2>
+            <h2 className="text-base font-bold">Searchable Personal Financial Glossary</h2>
             <div className="w-full sm:w-72">
               <Input
                 placeholder="Search MCC, DCC, Tokenisation, T+1…"
