@@ -225,7 +225,7 @@ export default function PriceHouseholdPage() {
   return (
     <AppShell
       title="Price, Cash Bridge & Household Intelligence"
-      subtitle="Unit-cost normaliser, fake-discount detector, bundle & GST deconstructor, SKU/regional matching, cash tracker & shared family planner (Features 117–125)."
+      subtitle="Unit-cost normaliser, fake-discount detector, bundle & GST deconstructor, SKU/regional matching, cash tracker & shared family planner."
     >
       {authNeeded && (
         <Card className="border-amber-200 dark:border-amber-900/40 bg-amber-50/70 dark:bg-amber-950/20 flex items-center justify-between gap-2 text-xs text-amber-800 dark:text-amber-200">
@@ -254,7 +254,7 @@ export default function PriceHouseholdPage() {
         <div className="grid lg:grid-cols-2 gap-6">
           <Card className="space-y-4">
             <h2 className="text-headline flex items-center gap-2">
-              <Scale className="w-4 h-4 text-primary-600 dark:text-primary-400" /> Feature 117 · Unit Price Intelligence
+              <Scale className="w-4 h-4 text-primary-600 dark:text-primary-400" /> Unit Price Intelligence
             </h2>
             <div className="grid sm:grid-cols-4 gap-2.5">
               <div className="sm:col-span-2">
@@ -299,7 +299,7 @@ export default function PriceHouseholdPage() {
 
           <Card className="space-y-4">
             <h2 className="text-base font-bold flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-primary-500" /> Feature 118 · Promotional Price Authenticity
+              <Sparkles className="w-4 h-4 text-primary-500" /> Promotional Price Authenticity
             </h2>
             <Input label="Product / SKU Search (Try: Samsung 990 PRO or Sony WH-1000XM5)" value={paQuery} onChange={(e) => setPaQuery(e.target.value)} />
             <div className="grid grid-cols-2 gap-3">
@@ -328,7 +328,7 @@ export default function PriceHouseholdPage() {
         <div className="grid lg:grid-cols-2 gap-6">
           <Card className="space-y-4">
             <h2 className="text-base font-bold flex items-center gap-2">
-              <Package className="w-4 h-4 text-primary-500" /> Feature 119 · Bundle Value Intelligence
+              <Package className="w-4 h-4 text-primary-500" /> Bundle Value Intelligence
             </h2>
             <Input label="Bundle Offer Title" value={bunName} onChange={(e) => setBunName(e.target.value)} />
             <div className="grid grid-cols-3 gap-2">
@@ -354,7 +354,7 @@ export default function PriceHouseholdPage() {
           </Card>
 
           <Card className="space-y-4">
-            <h2 className="text-headline">Feature 120 · Tax &amp; Fee Breakdown</h2>
+            <h2 className="text-headline">Tax &amp; Fee Breakdown</h2>
             <div className="grid grid-cols-2 gap-3">
               <Input label="Listed Price (₹)" type="number" value={txListed} onChange={(e) => setTxListed(e.target.value)} />
               <Input label="GST Slab (%)" type="number" value={txGst} onChange={(e) => setTxGst(e.target.value)} />
@@ -428,7 +428,7 @@ export default function PriceHouseholdPage() {
         <div className="grid lg:grid-cols-2 gap-6">
           <Card className="space-y-4">
             <h2 className="text-base font-bold flex items-center gap-2">
-              <Wallet className="w-4 h-4 text-primary-500" /> Feature 124 · Log Offline Cash Purchase
+              <Wallet className="w-4 h-4 text-primary-500" /> Log Offline Cash Purchase
             </h2>
             <Input label="Merchant / Store" value={cashMerch} onChange={(e) => setCashMerch(e.target.value)} />
             <div className="grid grid-cols-2 gap-3">

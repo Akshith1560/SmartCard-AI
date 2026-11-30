@@ -309,7 +309,7 @@ export default function EcosystemInnovationsPage() {
   return (
     <AppShell
       title="Ecosystem Innovations"
-      subtitle="Universal Payment Graph, Portable Shopping Passport, Verified Marketplace, Scoped APIs & Global Payment Translator (Features 99–104)."
+      subtitle="Universal Payment Graph, Portable Shopping Passport, Verified Marketplace, Scoped APIs & Global Payment Translator."
     >
       <div className="overflow-x-auto no-scrollbar pb-1">
         <SegmentedControl
@@ -395,7 +395,7 @@ export default function EcosystemInnovationsPage() {
           <Card className="space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-bold flex items-center gap-2">
-                <BadgeCheck className="w-4 h-4 text-primary-500" /> Feature 99 · Universal Shopping Passport
+                <BadgeCheck className="w-4 h-4 text-primary-500" /> Universal Shopping Passport
               </h2>
               {passportHandle && <Badge variant="primary">@{passportHandle}</Badge>}
             </div>
@@ -546,7 +546,7 @@ export default function EcosystemInnovationsPage() {
         <div className="grid lg:grid-cols-2 gap-6">
           <Card className="space-y-4">
             <h2 className="text-base font-bold flex items-center gap-2">
-              <KeyRound className="w-4 h-4 text-primary-500" /> Features 100 &amp; 103 · Scoped Intelligence API Keys
+              <KeyRound className="w-4 h-4 text-primary-500" /> Scoped Intelligence API Keys
             </h2>
             {grantsAuthReq && (
               <div className="rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/40 p-3 text-xs text-amber-800 dark:text-amber-200 flex justify-between items-center">

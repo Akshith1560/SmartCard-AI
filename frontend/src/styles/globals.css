@@ -166,81 +166,135 @@ body {
 }
 
 /* ==========================================================================
-   MATERIALS (Liquid Glass-Inspired Translucent Chrome vs Calm Content Surfaces)
+   LIQUID GLASS MATERIAL SYSTEM
+   One engine, eight variants, separately engineered for light and dark.
+   Every variant is composed from the same tokens:
+     --lg-fill       translucent tint (alpha kept low so the ambient layer shows through)
+     --lg-sheen      top-lit gradient that fakes refraction / specular falloff
+     --lg-blur       backdrop blur + saturation
+     --lg-ring       1px outer boundary (keeps glass visible on white AND dark)
+     --lg-edge       inner top/bottom edge illumination
+     --lg-shadow     ambient depth shadow
    ========================================================================== */
-.material-chrome {
-  background-color: var(--material-bg);
-  backdrop-filter: blur(24px) saturate(190%);
-  -webkit-backdrop-filter: blur(24px) saturate(190%);
+:root {
+  --lg-sat: 190%;
+  --lg-ring: rgba(60, 60, 67, 0.16);
+  --lg-edge-top: rgba(255, 255, 255, 0.95);
+  --lg-edge-bottom: rgba(255, 255, 255, 0.35);
+  --lg-sheen: linear-gradient(160deg, rgba(255,255,255,0.62) 0%, rgba(255,255,255,0.12) 42%, rgba(255,255,255,0.28) 100%);
+  --lg-shadow: 0 10px 30px -10px rgba(30, 41, 90, 0.26), 0 2px 6px -2px rgba(30, 41, 90, 0.12);
+  --lg-shadow-lg: 0 24px 60px -16px rgba(30, 41, 90, 0.36), 0 4px 12px -4px rgba(30, 41, 90, 0.14);
+  --lg-fill-thin: rgba(255, 255, 255, 0.30);
+  --lg-fill-regular: rgba(255, 255, 255, 0.46);
+  --lg-fill-thick: rgba(255, 255, 255, 0.66);
+  --lg-fill-elevated: rgba(255, 255, 255, 0.72);
+  --lg-fill-modal: rgba(250, 250, 253, 0.82);
+  --lg-fill-nav: rgba(248, 248, 252, 0.52);
+  --lg-blur-thin: 14px;
+  --lg-blur-regular: 22px;
+  --lg-blur-thick: 32px;
+  --lg-tint: rgba(0, 113, 227, 0.06);
+  --ambient-a: 0 113 227;
+  --ambient-b: 175 82 222;
+  --ambient-c: 52 199 89;
+  --ambient-alpha: 0.30;
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 140ms;
+  --dur-base: 240ms;
+  --dur-slow: 420ms;
 }
 
-.material-elevated {
-  background-color: var(--material-elevated);
-  backdrop-filter: blur(28px) saturate(200%);
-  -webkit-backdrop-filter: blur(28px) saturate(200%);
-  box-shadow: 0 14px 36px -8px var(--glass-shadow), inset 0 1px 0 0 var(--material-specular);
+.dark {
+  --lg-sat: 170%;
+  --lg-ring: rgba(255, 255, 255, 0.10);
+  --lg-edge-top: rgba(255, 255, 255, 0.22);
+  --lg-edge-bottom: rgba(255, 255, 255, 0.04);
+  --lg-sheen: linear-gradient(160deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0.02) 45%, rgba(255,255,255,0.06) 100%);
+  --lg-shadow: 0 12px 32px -10px rgba(0, 0, 0, 0.7), 0 2px 6px -2px rgba(0, 0, 0, 0.5);
+  --lg-shadow-lg: 0 28px 64px -16px rgba(0, 0, 0, 0.85), 0 4px 12px -4px rgba(0, 0, 0, 0.5);
+  --lg-fill-thin: rgba(44, 44, 50, 0.34);
+  --lg-fill-regular: rgba(40, 40, 46, 0.52);
+  --lg-fill-thick: rgba(30, 30, 34, 0.72);
+  --lg-fill-elevated: rgba(44, 44, 50, 0.70);
+  --lg-fill-modal: rgba(28, 28, 32, 0.84);
+  --lg-fill-nav: rgba(30, 30, 36, 0.56);
+  --lg-tint: rgba(10, 132, 255, 0.05);
+  --ambient-alpha: 0.26;
 }
 
-.glass {
-  background-color: var(--material-bg);
+/* Ambient layer: gives the glass something to sample. Without it a blur over a flat
+   #F2F2F7 canvas is invisible, which was the root cause of "flat white" light mode. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(48% 42% at 12% 8%, rgb(var(--ambient-a) / var(--ambient-alpha)) 0%, transparent 70%),
+    radial-gradient(42% 40% at 92% 18%, rgb(var(--ambient-b) / var(--ambient-alpha)) 0%, transparent 70%),
+    radial-gradient(46% 44% at 70% 100%, rgb(var(--ambient-c) / calc(var(--ambient-alpha) * 0.8)) 0%, transparent 70%);
+}
+
+.lg {
+  --_fill: var(--lg-fill-regular);
+  --_blur: var(--lg-blur-regular);
+  position: relative;
   color: rgb(var(--text-primary));
-  backdrop-filter: blur(24px) saturate(185%);
-  -webkit-backdrop-filter: blur(24px) saturate(185%);
-  border: 1px solid rgb(var(--separator) / var(--separator-alpha));
-  box-shadow: inset 0 1px 0 0 var(--material-specular), 0 8px 24px -6px var(--glass-shadow);
+  background: var(--lg-sheen), linear-gradient(var(--lg-tint), var(--lg-tint)), var(--_fill);
+  -webkit-backdrop-filter: blur(var(--_blur)) saturate(var(--lg-sat));
+  backdrop-filter: blur(var(--_blur)) saturate(var(--lg-sat));
+  box-shadow:
+    0 0 0 1px var(--lg-ring),
+    inset 0 1px 0 0 var(--lg-edge-top),
+    inset 0 -1px 0 0 var(--lg-edge-bottom),
+    inset 0 0 18px 0 rgba(255, 255, 255, 0.06),
+    var(--lg-shadow);
+  transition: background-color var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out),
+    transform var(--dur-base) var(--ease-out);
 }
+.lg-thin     { --_fill: var(--lg-fill-thin);     --_blur: var(--lg-blur-thin); }
+.lg-regular  { --_fill: var(--lg-fill-regular);  --_blur: var(--lg-blur-regular); }
+.lg-thick    { --_fill: var(--lg-fill-thick);    --_blur: var(--lg-blur-thick); }
+.lg-elevated { --_fill: var(--lg-fill-elevated); --_blur: var(--lg-blur-thick); box-shadow: 0 0 0 1px var(--lg-ring), inset 0 1px 0 0 var(--lg-edge-top), inset 0 -1px 0 0 var(--lg-edge-bottom), var(--lg-shadow-lg); }
+.lg-modal    { --_fill: var(--lg-fill-modal);    --_blur: 40px; box-shadow: 0 0 0 1px var(--lg-ring), inset 0 1px 0 0 var(--lg-edge-top), var(--lg-shadow-lg); }
+.lg-nav      { --_fill: var(--lg-fill-nav);      --_blur: 28px; }
+.lg-floating { --_fill: var(--lg-fill-nav);      --_blur: 26px; box-shadow: 0 0 0 1px var(--lg-ring), inset 0 1px 0 0 var(--lg-edge-top), inset 0 -1px 0 0 var(--lg-edge-bottom), var(--lg-shadow-lg); }
+.lg-interactive { cursor: pointer; }
+.lg-interactive:hover { --_fill: var(--lg-fill-thick); transform: translateY(-1px); }
+.lg-interactive:active { transform: scale(0.97); transition-duration: var(--dur-fast); }
 
-.glass-dark {
-  background-color: rgba(24, 24, 28, 0.88);
+/* Legacy class names now resolve to the same engine, so every existing consumer upgrades. */
+.material-chrome, .glass, .glass-dark, .liquid-glass-rail, .liquid-glass-orb, .material-elevated {
+  position: relative;
   color: rgb(var(--text-primary));
-  backdrop-filter: blur(24px) saturate(185%);
-  -webkit-backdrop-filter: blur(24px) saturate(185%);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.14), 0 12px 28px -8px rgba(0, 0, 0, 0.48);
+  background: var(--lg-sheen), linear-gradient(var(--lg-tint), var(--lg-tint)), var(--lg-fill-regular);
+  -webkit-backdrop-filter: blur(24px) saturate(var(--lg-sat));
+  backdrop-filter: blur(24px) saturate(var(--lg-sat));
+  border: 0;
+  box-shadow: 0 0 0 1px var(--lg-ring), inset 0 1px 0 0 var(--lg-edge-top), inset 0 -1px 0 0 var(--lg-edge-bottom), var(--lg-shadow);
 }
+.material-chrome { background: var(--lg-sheen), var(--lg-fill-nav); box-shadow: inset 0 -1px 0 0 var(--lg-ring), inset 0 1px 0 0 var(--lg-edge-top); }
+.material-elevated { background: var(--lg-sheen), var(--lg-fill-modal); box-shadow: 0 0 0 1px var(--lg-ring), inset 0 1px 0 0 var(--lg-edge-top), var(--lg-shadow-lg); }
+.glass-dark { background: var(--lg-sheen), var(--lg-fill-regular); }
+.liquid-glass-orb { background: var(--lg-sheen), var(--lg-fill-thick); }
+.liquid-glass-rail { background: var(--lg-sheen), var(--lg-fill-nav); }
+.liquid-glass-orb:hover { background: var(--lg-sheen), var(--lg-fill-elevated); }
 
-.liquid-glass-rail {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.86) 0%, rgba(255, 255, 255, 0.72) 100%);
-  backdrop-filter: blur(26px) saturate(200%);
-  -webkit-backdrop-filter: blur(26px) saturate(200%);
-  border: 1px solid rgba(255, 255, 255, 0.75);
-  box-shadow: 0 10px 30px -8px rgba(15, 23, 42, 0.16), inset 0 1px 0 0 rgba(255, 255, 255, 0.9);
-}
-
-.dark .liquid-glass-rail {
-  background: linear-gradient(180deg, rgba(44, 44, 48, 0.84) 0%, rgba(26, 26, 30, 0.82) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow: 0 14px 34px -8px rgba(0, 0, 0, 0.65), inset 0 1px 0 0 rgba(255, 255, 255, 0.16);
-}
-
-.liquid-glass-orb {
-  background: radial-gradient(140% 140% at 30% 20%, rgba(255, 255, 255, 0.92) 0%, rgba(240, 242, 247, 0.76) 100%);
-  backdrop-filter: blur(24px) saturate(195%);
-  -webkit-backdrop-filter: blur(24px) saturate(195%);
-  border: 1px solid rgba(255, 255, 255, 0.8);
-  box-shadow: 0 8px 22px -6px rgba(15, 23, 42, 0.18), inset 0 1px 0 0 rgba(255, 255, 255, 0.95);
-}
-
-.dark .liquid-glass-orb {
-  background: radial-gradient(140% 140% at 30% 20%, rgba(62, 62, 68, 0.88) 0%, rgba(28, 28, 32, 0.86) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  box-shadow: 0 10px 26px -6px rgba(0, 0, 0, 0.65), inset 0 1px 0 0 rgba(255, 255, 255, 0.18);
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  .material-chrome,
-  .material-elevated,
-  .glass,
-  .glass-dark,
-  .liquid-glass-rail,
-  .dark .liquid-glass-rail,
-  .liquid-glass-orb,
-  .dark .liquid-glass-orb {
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
+/* Fallbacks: no backdrop-filter, or the user asked for less transparency. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .lg, .material-chrome, .glass, .glass-dark, .liquid-glass-rail, .liquid-glass-orb, .material-elevated {
     background: rgb(var(--bg-surface));
-    background-color: rgb(var(--bg-surface));
   }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .lg, .material-chrome, .glass, .glass-dark, .liquid-glass-rail, .liquid-glass-orb, .material-elevated {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: rgb(var(--bg-surface));
+  }
+  body::before { display: none; }
 }
 
 /* Subtle Apple hairline & form-control borders layered so utility overrides win */

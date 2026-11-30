@@ -111,7 +111,7 @@ export default function SettingsPage() {
   return (
     <AppShell
       title="Personalisation Studio & Settings"
-      subtitle="Customise recommendation priorities, student-safe mode, languages, accessibility & dashboard widgets (Feature 134)."
+      subtitle="Customise recommendation priorities, student-safe mode, languages, accessibility & dashboard widgets."
     >
       <div className="max-w-3xl space-y-6">
         <Card className="space-y-4">

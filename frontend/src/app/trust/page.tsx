@@ -388,7 +388,7 @@ export default function TrustTransparencyPage() {
   return (
     <AppShell
       title="Trust, Transparency & Consumer Protection"
-      subtitle="Offer authenticity verification, T&C plain-English translation, downloadable Savings Proof, dispute packs, privacy footprint & anti-bias audits (Features 92–98)."
+      subtitle="Offer authenticity verification, T&C plain-English translation, downloadable Savings Proof, dispute packs, privacy footprint & anti-bias audits."
     >
       <div className="overflow-x-auto no-scrollbar pb-1">
         <SegmentedControl
@@ -428,7 +428,7 @@ export default function TrustTransparencyPage() {
               <div>
                 <h2 className="text-headline flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4 text-primary-600 dark:text-primary-400" />
-                  Features 92 &amp; 98 · Verified vs Estimated Claim Confidence Registry
+                  Verified vs Estimated Claim Confidence Registry
                 </h2>
                 <p className="text-footnote text-[rgb(var(--text-secondary))]">
                   Every promotional offer is audited against official bank/merchant source URLs, active dates, and anomalous claim rules.
@@ -498,7 +498,7 @@ export default function TrustTransparencyPage() {
           <Card className="space-y-4">
             <h2 className="text-base font-bold flex items-center gap-2">
               <FileText className="w-4 h-4 text-primary-500" />
-              Feature 93 · Plain-English T&amp;C Translator
+              Plain-English T&amp;C Translator
             </h2>
             <p className="text-xs text-slate-500">
               Convert dense bank/merchant small print into plain consumer protections without losing binding exclusions or source links.
@@ -654,7 +654,7 @@ export default function TrustTransparencyPage() {
           <Card className="space-y-4">
             <h2 className="text-base font-bold flex items-center gap-2">
               <AlertCircle className="w-4 h-4 text-primary-500" />
-              Feature 95 · Dispute Preparation Assistant
+              Dispute Preparation Assistant
             </h2>
             <p className="text-xs text-slate-500">
               Did a promised instant discount or cashback fail to credit? Assemble a structured bank &amp; RBI Ombudsman complaint draft.
@@ -745,7 +745,7 @@ export default function TrustTransparencyPage() {
             <Card className="space-y-3">
               <h2 className="text-base font-bold flex items-center gap-2">
                 <Lock className="w-4 h-4 text-emerald-500" />
-                Feature 96 · Hard Zero-Storage Guarantees
+                Hard Zero-Storage Guarantees
               </h2>
               {((privacyData.never_stored_guarantees as string[]) || []).map((g, i) => (
                 <div key={i} className="flex items-center gap-2 text-xs text-slate-600 dark:text-zinc-300">
@@ -786,7 +786,7 @@ export default function TrustTransparencyPage() {
             <div className="space-y-1">
               <div className="flex items-center gap-2">
                 <Scale className="w-5 h-5 text-primary-500" />
-                <h2 className="text-base font-bold">Feature 97 · Recommendation Neutrality &amp; Bias Auditor</h2>
+                <h2 className="text-base font-bold">Recommendation Neutrality &amp; Bias Auditor</h2>
                 <Badge variant={Number(biasData.commercial_overrides_detected) === 0 ? 'success' : 'error'}>
                   {String(biasData.integrity_status)}
                 </Badge>

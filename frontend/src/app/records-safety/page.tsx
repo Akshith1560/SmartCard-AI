@@ -372,7 +372,7 @@ export default function RecordsSafetyPage() {
   return (
     <AppShell
       title="Records, Transaction Decoding & Safety"
-      subtitle="Transaction Decoder, GST Invoice Intelligence, Searchable Vault, QR & Mandate Protection & Scam Defence (Features 105–116)."
+      subtitle="Transaction Decoder, GST Invoice Intelligence, Searchable Vault, QR & Mandate Protection & Scam Defence."
     >
       {authNeeded && (
         <Card className="border-amber-200 dark:border-amber-900/40 bg-amber-50/70 dark:bg-amber-950/20 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-800 dark:text-amber-200">
@@ -403,7 +403,7 @@ export default function RecordsSafetyPage() {
           <div className="grid lg:grid-cols-2 gap-6">
             <Card className="space-y-4">
               <h2 className="text-headline flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-primary-600 dark:text-primary-400" /> Feature 105 · Transaction Decoder
+                <Sparkles className="w-4 h-4 text-primary-600 dark:text-primary-400" /> Transaction Decoder
               </h2>
               <Input label="Bank / Card Narration String" value={rawDesc} onChange={(e) => setRawDesc(e.target.value)} />
               <div className="grid grid-cols-2 gap-3">
@@ -434,7 +434,7 @@ export default function RecordsSafetyPage() {
 
             <Card className="space-y-4">
               <h2 className="text-base font-bold flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-primary-500" /> Feature 108 · Merchant Identity Cross-Checker
+                <ShieldCheck className="w-4 h-4 text-primary-500" /> Merchant Identity Cross-Checker
               </h2>
               <div className="grid sm:grid-cols-2 gap-3">
                 <Input label="Claimed Merchant" value={ccClaimed} onChange={(e) => setCcClaimed(e.target.value)} />
@@ -462,7 +462,7 @@ export default function RecordsSafetyPage() {
           <div className="grid lg:grid-cols-2 gap-6">
             <Card className="space-y-3">
               <h3 className="text-sm font-bold flex items-center gap-2">
-                <Activity className="w-4 h-4 text-primary-500" /> Feature 107 · Authorised Transaction Pattern Explainer
+                <Activity className="w-4 h-4 text-primary-500" /> Authorised Transaction Pattern Explainer
               </h3>
               {!patternsData || !patternsData.has_sufficient_data ? (
                 <p className="text-xs text-slate-500">Sign in or log authorised digital/cash spends to analyse recurring patterns and unusual spikes.</p>
@@ -484,7 +484,7 @@ export default function RecordsSafetyPage() {
 
             <Card className="space-y-3">
               <h3 className="text-sm font-bold flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 text-primary-500" /> Feature 112 · Duplicate Charge Monitor
+                <AlertTriangle className="w-4 h-4 text-primary-500" /> Duplicate Charge Monitor
               </h3>
               {!dupData ? (
                 <p className="text-xs text-slate-500">Sign in to scan authorised transactions for duplicate same-merchant debits within 48 hours.</p>
@@ -516,7 +516,7 @@ export default function RecordsSafetyPage() {
         <div className="grid lg:grid-cols-2 gap-6">
           <Card className="space-y-4">
             <h2 className="text-base font-bold flex items-center gap-2">
-              <FileText className="w-4 h-4 text-primary-500" /> Feature 106 · Invoice Intelligence
+              <FileText className="w-4 h-4 text-primary-500" /> Invoice Intelligence
             </h2>
             <Input label="Merchant Name (Optional)" value={invMerchant} onChange={(e) => setInvMerchant(e.target.value)} />
             <div className="space-y-1.5">
@@ -551,7 +551,7 @@ export default function RecordsSafetyPage() {
           <Card className="space-y-4">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-base font-bold flex items-center gap-2">
-                <Receipt className="w-4 h-4 text-primary-500" /> Feature 109 · Unified Payment Records Vault
+                <Receipt className="w-4 h-4 text-primary-500" /> Unified Payment Records Vault
               </h2>
               <Badge variant="neutral">{vaultItems.length} records</Badge>
             </div>
@@ -615,7 +615,7 @@ export default function RecordsSafetyPage() {
         <div className="grid lg:grid-cols-2 gap-6">
           <Card className="space-y-4">
             <h2 className="text-base font-bold flex items-center gap-2">
-              <QrCode className="w-4 h-4 text-primary-500" /> Feature 110 · QR Merchant Verification
+              <QrCode className="w-4 h-4 text-primary-500" /> QR Merchant Verification
             </h2>
             <Input label="UPI QR Payload String (`upi://pay?...`)" value={qrPayload} onChange={(e) => setQrPayload(e.target.value)} />
             <Button onClick={runQrVerify} className="w-full">Inspect QR Payee &amp; MCC</Button>
@@ -639,7 +639,7 @@ export default function RecordsSafetyPage() {
 
           <Card className="space-y-4">
             <h2 className="text-base font-bold flex items-center gap-2">
-              <ShieldAlert className="w-4 h-4 text-primary-500" /> Feature 111 · Payment Request Explainer
+              <ShieldAlert className="w-4 h-4 text-primary-500" /> Payment Request Explainer
             </h2>
             <div className="grid sm:grid-cols-2 gap-3">
               <Input label="Requester Name" value={reqName} onChange={(e) => setReqName(e.target.value)} />
@@ -685,7 +685,7 @@ export default function RecordsSafetyPage() {
           <Card className="space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-bold flex items-center gap-2">
-                <RefreshCw className="w-4 h-4 text-primary-500" /> Feature 113 · Payment Network Health Monitor
+                <RefreshCw className="w-4 h-4 text-primary-500" /> Payment Network Health Monitor
               </h2>
               {healthData && <Badge variant={healthData.degraded_count ? 'warning' : 'success'}>{String(healthData.overall_status)}</Badge>}
             </div>
@@ -706,7 +706,7 @@ export default function RecordsSafetyPage() {
           </Card>
 
           <Card className="space-y-4">
-            <h2 className="text-base font-bold">Feature 114 · Payment Status &amp; Settlement Reconciliation</h2>
+            <h2 className="text-base font-bold">Payment Status &amp; Settlement Reconciliation</h2>
             <div className="grid grid-cols-2 gap-3">
               <Select
                 label="Rail"
@@ -741,7 +741,7 @@ export default function RecordsSafetyPage() {
         <div className="grid lg:grid-cols-2 gap-6">
           <Card className="space-y-3">
             <h2 className="text-base font-bold flex items-center gap-2">
-              <Repeat className="w-4 h-4 text-primary-500" /> Feature 115 · Active Recurring Mandates
+              <Repeat className="w-4 h-4 text-primary-500" /> Active Recurring Mandates
             </h2>
             {mandates.length === 0 ? (
               <p className="text-xs text-slate-500">Sign in to inspect your recurring UPI AutoPay, e-NACH &amp; Card SI mandates.</p>
