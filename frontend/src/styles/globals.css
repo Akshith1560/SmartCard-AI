@@ -462,3 +462,81 @@ body::before {
     scroll-behavior: auto !important;
   }
 }
+
+/* ==========================================================================
+   SF-SYMBOL-STYLE TONES, EFFECTS, VARIABLE RENDERING
+   Channel triplets so Symbol can compose rgb(a / alpha). Dark values are the
+   lighter Apple dark-appearance system colours.
+   ========================================================================== */
+:root {
+  --sym-blue-a: 0 122 255;   --sym-blue-b: 90 200 250;
+  --sym-green-a: 36 138 61;  --sym-green-b: 52 199 89;
+  --sym-orange-a: 201 106 0; --sym-orange-b: 255 204 0;
+  --sym-red-a: 215 0 21;     --sym-red-b: 255 105 97;
+  --sym-indigo-a: 88 86 214; --sym-indigo-b: 175 82 222;
+  --sym-teal-a: 0 130 153;   --sym-teal-b: 48 176 199;
+  --sym-gray-a: 99 99 102;   --sym-gray-b: 142 142 147;
+  --inset-bg: rgba(255, 255, 255, 0.55);
+  --inset-border: rgba(60, 60, 67, 0.14);
+}
+.dark {
+  --sym-blue-a: 10 132 255;  --sym-blue-b: 100 210 255;
+  --sym-green-a: 48 209 88;  --sym-green-b: 102 212 207;
+  --sym-orange-a: 255 159 10; --sym-orange-b: 255 214 10;
+  --sym-red-a: 255 69 58;    --sym-red-b: 255 130 120;
+  --sym-indigo-a: 94 92 230; --sym-indigo-b: 191 90 242;
+  --sym-teal-a: 64 200 224;  --sym-teal-b: 90 200 250;
+  --sym-gray-a: 152 152 157; --sym-gray-b: 99 99 102;
+  --inset-bg: rgba(0, 0, 0, 0.28);
+  --inset-border: rgba(255, 255, 255, 0.09);
+}
+
+@keyframes sym-bounce { 0%,100% { transform: translateY(0) } 35% { transform: translateY(-22%) scale(1.06) } 65% { transform: translateY(2%) } }
+@keyframes sym-pulse  { 0%,100% { opacity: 1 } 50% { opacity: 0.35 } }
+@keyframes sym-scale  { 0% { transform: scale(0.6) } 60% { transform: scale(1.14) } 100% { transform: scale(1) } }
+@keyframes sym-appear { from { opacity: 0; transform: scale(0.7) } to { opacity: 1; transform: scale(1) } }
+.sym-bounce { animation: sym-bounce 520ms var(--ease-out) 1; }
+.sym-pulse  { animation: sym-pulse 1.4s ease-in-out infinite; }
+.sym-scale  { animation: sym-scale 420ms var(--ease-spring) 1; }
+.sym-appear { animation: sym-appear 300ms var(--ease-out) 1; }
+.sym-variable { transition: clip-path 420ms var(--ease-out); }
+.sym-tile { box-shadow: inset 0 1px 0 rgba(255,255,255,0.45), 0 2px 6px -1px rgba(0,0,0,0.25); }
+
+/* Readable data panel that sits on top of glass (tables/results never go translucent). */
+.inset-panel { background: var(--inset-bg); border: 1px solid var(--inset-border); }
+.inset-border { border-color: var(--inset-border); }
+
+/* ==========================================================================
+   SLIDER (Apple style: white pill thumb, filled active track)
+   ========================================================================== */
+.lg-range {
+  -webkit-appearance: none; appearance: none; width: 100%; height: 28px; background: transparent; cursor: pointer;
+  touch-action: pan-y;
+}
+.lg-range::-webkit-slider-runnable-track {
+  height: 6px; border-radius: 999px;
+  background: linear-gradient(to right, rgb(var(--accent-primary)) var(--p), rgb(var(--separator) / 0.28) var(--p));
+}
+.lg-range::-moz-range-track { height: 6px; border-radius: 999px; background: rgb(var(--separator) / 0.28); }
+.lg-range::-moz-range-progress { height: 6px; border-radius: 999px; background: rgb(var(--accent-primary)); }
+.lg-range::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 30px; height: 20px; margin-top: -7px; border-radius: 999px;
+  background: #fff; border: 0.5px solid rgba(0,0,0,0.08);
+  box-shadow: 0 2px 6px rgba(0,0,0,0.28), 0 0 0 0.5px rgba(0,0,0,0.06);
+  transition: transform var(--dur-fast) var(--ease-spring), box-shadow var(--dur-fast) var(--ease-out);
+}
+.lg-range::-moz-range-thumb {
+  width: 30px; height: 20px; border-radius: 999px; background: #fff; border: 0.5px solid rgba(0,0,0,0.08);
+  box-shadow: 0 2px 6px rgba(0,0,0,0.28);
+}
+.lg-range:active::-webkit-slider-thumb { transform: scale(1.12); box-shadow: 0 4px 12px rgba(0,0,0,0.32); }
+.lg-range:focus-visible { outline: none; }
+.lg-range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px rgb(var(--accent-primary) / 0.45), 0 2px 6px rgba(0,0,0,0.28); }
+.lg-range:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px rgb(var(--accent-primary) / 0.45); }
+
+@keyframes page-in { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
+.page-in { animation: page-in var(--dur-slow) var(--ease-out) both; }
+.stagger > * { animation: page-in var(--dur-slow) var(--ease-out) both; }
+.stagger > *:nth-child(2) { animation-delay: 60ms }
+.stagger > *:nth-child(3) { animation-delay: 120ms }
+.stagger > *:nth-child(4) { animation-delay: 180ms }

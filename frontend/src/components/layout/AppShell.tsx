@@ -302,9 +302,9 @@ export function AppShell({
       </aside>
 
       {/* Main Content Canvas */}
-      <div className="flex-1 lg:pl-[284px] flex flex-col min-w-0 pb-24 lg:pb-10">
+      <div className="flex-1 flex flex-col min-w-0 pb-24 lg:pb-10">
         {/* Floating Translucent Header */}
-        <header className="sticky top-0 z-20 min-h-[60px] border-b border-black/[0.06] dark:border-white/[0.08] material-chrome px-3 sm:px-8 py-2.5 flex items-center justify-between gap-2 sm:gap-4 max-w-full">
+        <header className="sticky top-0 z-20 min-h-[60px] border-b border-black/[0.06] dark:border-white/[0.08] material-chrome px-3 sm:px-8 lg:pl-[284px] py-2.5 flex items-center justify-between gap-2 sm:gap-4 max-w-full">
           <div className="min-w-0 flex-1 flex items-center gap-2.5">
             <button
               type="button"
@@ -322,7 +322,7 @@ export function AppShell({
                 </h1>
                 {isDemoMode && (
                   <Badge variant="info" className="hidden sm:inline-flex">
-                    {isOfflineFallback ? 'Offline Demo' : 'Demo DB'}
+                    {isOfflineFallback ? 'Offline sample data' : 'Demo account'}
                   </Badge>
                 )}
                 {(user?.is_minor || user?.preferences?.student_mode) && (
@@ -413,7 +413,7 @@ export function AppShell({
           </div>
         </header>
 
-        <main className="flex-1 px-3 sm:px-8 py-4 sm:py-6 max-w-6xl w-full mx-auto space-y-5 sm:space-y-6 min-w-0">
+        <main className="flex-1 px-3 sm:px-8 py-4 sm:py-6 max-w-6xl w-full mx-auto lg:ml-[max(284px,calc((100%_-_72rem)/2))] lg:mr-auto lg:max-w-[min(72rem,calc(100%_-_284px))] space-y-5 sm:space-y-6 min-w-0">
           {isOfflineFallback && (
             <div className="rounded-[14px] border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-800 dark:text-amber-200 flex items-center justify-between gap-2 flex-wrap">
               <span>

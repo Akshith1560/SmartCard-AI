@@ -40,8 +40,21 @@ export function SegmentedControl<T extends string>({
     <div
       role="tablist"
       aria-label={ariaLabel}
+      onKeyDown={(e) => {
+        const i = options.findIndex((o) => o.value === value)
+        let n = -1
+        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') n = (i + 1) % options.length
+        else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') n = (i - 1 + options.length) % options.length
+        else if (e.key === 'Home') n = 0
+        else if (e.key === 'End') n = options.length - 1
+        if (n >= 0) {
+          e.preventDefault()
+          onChange(options[n].value)
+          ;(e.currentTarget.querySelectorAll('[role=tab]')[n] as HTMLElement | undefined)?.focus()
+        }
+      }}
       className={cn(
-        'inline-flex flex-wrap max-w-full items-center gap-1 rounded-[14px] p-1 bg-[rgb(var(--bg-control))]',
+        'lg lg-thin inline-flex max-w-full items-center gap-0.5 rounded-full p-1 overflow-x-auto no-scrollbar',
         className
       )}
     >
@@ -53,10 +66,11 @@ export function SegmentedControl<T extends string>({
             role="tab"
             type="button"
             aria-selected={selected}
+            tabIndex={selected ? 0 : -1}
             onClick={() => onChange(opt.value)}
             className={cn(
-              'relative inline-flex items-center justify-center gap-1.5 font-medium rounded-[10px] transition-colors select-none focus-ring whitespace-nowrap cursor-pointer',
-              size === 'sm' ? 'min-h-[34px] px-3 text-xs' : 'min-h-[38px] px-3.5 text-xs sm:text-sm',
+              'relative inline-flex items-center justify-center gap-1.5 font-medium rounded-full shrink-0 transition-colors select-none focus-ring whitespace-nowrap cursor-pointer',
+              size === 'sm' ? 'min-h-[36px] px-3.5 text-xs' : 'min-h-[38px] px-3.5 text-xs sm:text-sm',
               selected
                 ? 'text-[rgb(var(--text-primary))] font-semibold'
                 : 'text-[rgb(var(--text-secondary))] hover:text-[rgb(var(--text-primary))]'
@@ -66,7 +80,7 @@ export function SegmentedControl<T extends string>({
               <motion.span
                 layoutId={indicatorId}
                 transition={SPRING_SNAPPY}
-                className="absolute inset-0 z-0 rounded-[10px] bg-[rgb(var(--bg-surface))] shadow-card"
+                className="absolute inset-0 z-0 rounded-full bg-[var(--lg-fill-elevated)] shadow-[0_0_0_1px_var(--lg-ring),inset_0_1px_0_var(--lg-edge-top),0_3px_10px_-2px_rgba(0,0,0,0.22)]"
               />
             )}
             {opt.icon && <span className="relative z-10 shrink-0">{opt.icon}</span>}
