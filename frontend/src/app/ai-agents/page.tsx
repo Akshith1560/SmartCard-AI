@@ -31,6 +31,7 @@ import { SegmentedControl } from '@/components/ui/SegmentedControl'
 import { Select } from '@/components/ui/Select'
 import { Sheet } from '@/components/ui/Sheet'
 import { SmartIcon } from '@/components/ui/SmartIcon'
+import { LiquidSurface } from '@/components/ui/LiquidSurface'
 import { Switch } from '@/components/ui/Switch'
 import { aiEcosystemApi } from '@/lib/api/endpoints'
 import { cn, formatINR } from '@/lib/utils'
@@ -401,7 +402,7 @@ export default function AIAgentsHubPage() {
           </div>
 
           {/* Dynamic Island-inspired Web Activity Capsule for Execution Progress */}
-          <div className="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-full liquid-glass-rail text-xs max-w-full">
+          <LiquidSurface size="compact" fluid className="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-full text-xs max-w-full">
             <span
               className={cn(
                 'w-2.5 h-2.5 rounded-full shrink-0',
@@ -428,7 +429,7 @@ export default function AIAgentsHubPage() {
                 Stop
               </button>
             )}
-          </div>
+          </LiquidSurface>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3 text-xs">

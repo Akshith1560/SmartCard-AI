@@ -4,6 +4,7 @@ import React from 'react'
 import { motion } from 'framer-motion'
 import { cn } from '@/lib/utils'
 import { SPRING_SNAPPY } from '@/lib/motion'
+import { LiquidSurface } from '@/components/ui/LiquidSurface'
 
 export interface SegmentOption<T extends string> {
   value: T
@@ -37,7 +38,9 @@ export function SegmentedControl<T extends string>({
   const indicatorId = layoutId || `seg-${autoId}`
 
   return (
-    <div
+    <LiquidSurface
+      size="compact"
+      fluid
       role="tablist"
       aria-label={ariaLabel}
       onKeyDown={(e) => {
@@ -54,7 +57,7 @@ export function SegmentedControl<T extends string>({
         }
       }}
       className={cn(
-        'lg lg-thin inline-flex max-w-full items-center gap-0.5 rounded-full p-1 overflow-x-auto no-scrollbar',
+        'inline-flex max-w-full items-center gap-0.5 rounded-full p-1 overflow-x-auto no-scrollbar',
         className
       )}
     >
@@ -80,7 +83,7 @@ export function SegmentedControl<T extends string>({
               <motion.span
                 layoutId={indicatorId}
                 transition={SPRING_SNAPPY}
-                className="absolute inset-0 z-0 rounded-full bg-[var(--lg-fill-elevated)] shadow-[0_0_0_1px_var(--lg-ring),inset_0_1px_0_var(--lg-edge-top),0_3px_10px_-2px_rgba(0,0,0,0.22)]"
+                className="absolute inset-0 z-0 rounded-full liquid-segment-indicator"
               />
             )}
             {opt.icon && <span className="relative z-10 shrink-0">{opt.icon}</span>}
@@ -88,6 +91,6 @@ export function SegmentedControl<T extends string>({
           </button>
         )
       })}
-    </div>
+    </LiquidSurface>
   )
 }

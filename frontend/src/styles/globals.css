@@ -116,6 +116,7 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, system-ui, sans-serif;
   line-height: 1.48;
   overflow-x: clip;
+  isolation: isolate;
   transition: background-color 220ms cubic-bezier(0.22, 1, 0.36, 1), color 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -165,17 +166,7 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* ==========================================================================
-   LIQUID GLASS MATERIAL SYSTEM
-   One engine, eight variants, separately engineered for light and dark.
-   Every variant is composed from the same tokens:
-     --lg-fill       translucent tint (alpha kept low so the ambient layer shows through)
-     --lg-sheen      top-lit gradient that fakes refraction / specular falloff
-     --lg-blur       backdrop blur + saturation
-     --lg-ring       1px outer boundary (keeps glass visible on white AND dark)
-     --lg-edge       inner top/bottom edge illumination
-     --lg-shadow     ambient depth shadow
-   ========================================================================== */
+/* Adaptive material tokens used by the shared LiquidSurface control layer. */
 :root {
   --lg-sat: 190%;
   --lg-ring: rgba(60, 60, 67, 0.16);
@@ -194,10 +185,10 @@ body {
   --lg-blur-regular: 22px;
   --lg-blur-thick: 32px;
   --lg-tint: rgba(0, 113, 227, 0.06);
-  --ambient-a: 0 113 227;
-  --ambient-b: 175 82 222;
-  --ambient-c: 52 199 89;
-  --ambient-alpha: 0.30;
+  --ambient-a: 69 131 255;
+  --ambient-b: 145 104 244;
+  --ambient-c: 43 177 193;
+  --ambient-alpha: 0.16;
   --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --dur-fast: 140ms;
@@ -220,7 +211,7 @@ body {
   --lg-fill-modal: rgba(28, 28, 32, 0.84);
   --lg-fill-nav: rgba(30, 30, 36, 0.56);
   --lg-tint: rgba(10, 132, 255, 0.05);
-  --ambient-alpha: 0.26;
+  --ambient-alpha: 0.20;
 }
 
 /* Ambient layer: gives the glass something to sample. Without it a blur over a flat
@@ -232,70 +223,154 @@ body::before {
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(48% 42% at 12% 8%, rgb(var(--ambient-a) / var(--ambient-alpha)) 0%, transparent 70%),
-    radial-gradient(42% 40% at 92% 18%, rgb(var(--ambient-b) / var(--ambient-alpha)) 0%, transparent 70%),
-    radial-gradient(46% 44% at 70% 100%, rgb(var(--ambient-c) / calc(var(--ambient-alpha) * 0.8)) 0%, transparent 70%);
+    radial-gradient(42% 38% at 8% 4%, rgb(var(--ambient-a) / var(--ambient-alpha)) 0%, transparent 72%),
+    radial-gradient(38% 36% at 96% 9%, rgb(var(--ambient-b) / calc(var(--ambient-alpha) * 0.72)) 0%, transparent 74%),
+    radial-gradient(48% 42% at 76% 100%, rgb(var(--ambient-c) / calc(var(--ambient-alpha) * 0.62)) 0%, transparent 76%);
 }
 
-.lg {
-  --_fill: var(--lg-fill-regular);
-  --_blur: var(--lg-blur-regular);
-  position: relative;
+
+/*
+ * Liquid Glass web material: optical distortion is progressive (SVG displacement
+ * where backdrop-filter URL filters work), while directional light, edge glints,
+ * adaptive contrast and fluid interaction remain available in the CSS fallback.
+ * Keep this material on navigation and controls; information cards stay opaque.
+ */
+.liquid-filter-definitions {
+  position: fixed;
+  inset: -1px auto auto -1px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.liquid-surface {
+  --lg-pointer-x: 50%;
+  --lg-pointer-y: 50%;
+  --lg-scroll-lift: 0px;
+  isolation: isolate;
   color: rgb(var(--text-primary));
-  background: var(--lg-sheen), linear-gradient(var(--lg-tint), var(--lg-tint)), var(--_fill);
-  -webkit-backdrop-filter: blur(var(--_blur)) saturate(var(--lg-sat));
-  backdrop-filter: blur(var(--_blur)) saturate(var(--lg-sat));
+  border: 1px solid var(--lg-ring);
+  background-color: var(--lg-fill-regular);
+  background-image:
+    radial-gradient(190px 150px at var(--lg-pointer-x) var(--lg-pointer-y), rgba(255,255,255,0.30) 0%, rgba(255,255,255,0.08) 42%, transparent 76%),
+    linear-gradient(145deg, rgba(255,255,255,0.30) 0%, transparent 34%, rgba(255,255,255,0.08) 100%);
+  -webkit-backdrop-filter: blur(3px) saturate(1.35);
+  backdrop-filter: blur(3px) saturate(1.35);
+  box-shadow:
+    0 0 0 0.5px var(--lg-ring),
+    inset 0 1px 0 var(--lg-edge-top),
+    inset 0 -1px 0 var(--lg-edge-bottom),
+    0 4px calc(14px + var(--lg-scroll-lift)) var(--glass-shadow),
+    var(--lg-shadow);
+  transition:
+    background-color 360ms var(--ease-out),
+    background-image 360ms var(--ease-out),
+    border-color 360ms var(--ease-out),
+    box-shadow 360ms var(--ease-out),
+    transform 520ms var(--ease-spring),
+    filter 360ms var(--ease-out);
+}
+.liquid-surface[data-size="compact"] { --_lg-lens: url("#sc-liquid-lens-subtle"); }
+.liquid-surface[data-size="regular"],
+.liquid-surface[data-size="large"] { --_lg-lens: url("#sc-liquid-lens"); }
+.liquid-surface[data-environment="bright"] {
+  --text-primary: 29 29 31;
+  --text-secondary: 80 80 84;
+  --text-tertiary: 110 110 115;
+  background-color: rgba(249, 250, 255, 0.50);
+  --lg-ring: rgba(45, 52, 70, 0.22);
+  --lg-edge-top: rgba(255, 255, 255, 0.96);
+  --lg-edge-bottom: rgba(255, 255, 255, 0.34);
+}
+.liquid-surface[data-environment="dim"] {
+  --text-primary: 248 248 250;
+  --text-secondary: 202 203 211;
+  --text-tertiary: 166 168 178;
+  background-color: rgba(17, 21, 34, 0.66);
+  --lg-ring: rgba(255, 255, 255, 0.24);
+  --lg-edge-top: rgba(255, 255, 255, 0.64);
+  --lg-edge-bottom: rgba(255, 255, 255, 0.08);
+}
+.liquid-surface[data-underlay="busy"][data-environment="bright"] { background-color: rgba(249, 250, 255, 0.72); }
+.liquid-surface[data-underlay="busy"][data-environment="dim"] { background-color: rgba(17, 21, 34, 0.80); }
+.dark .liquid-surface[data-environment="bright"] {
+  --text-primary: 29 29 31;
+  --text-secondary: 80 80 84;
+  --text-tertiary: 110 110 115;
+  background-color: rgba(247, 249, 255, 0.76);
+}
+.dark .liquid-surface[data-environment="dim"] {
+  --text-primary: 248 248 250;
+  --text-secondary: 202 203 211;
+  --text-tertiary: 166 168 178;
+  background-color: rgba(17, 19, 25, 0.70);
+}
+.liquid-surface[data-environment="bright"] .liquid-segment-indicator {
+  background-color: rgba(255, 255, 255, 0.80);
+}
+.liquid-surface[data-environment="dim"] .liquid-segment-indicator {
+  background-color: rgba(42, 48, 64, 0.90);
+}
+.liquid-surface[data-engaged="true"] {
+  background-image:
+    radial-gradient(210px 160px at var(--lg-pointer-x) var(--lg-pointer-y), rgba(255,255,255,0.48) 0%, rgba(255,255,255,0.13) 42%, transparent 76%),
+    linear-gradient(145deg, rgba(255,255,255,0.38) 0%, transparent 34%, rgba(255,255,255,0.12) 100%);
   box-shadow:
     0 0 0 1px var(--lg-ring),
-    inset 0 1px 0 0 var(--lg-edge-top),
-    inset 0 -1px 0 0 var(--lg-edge-bottom),
-    inset 0 0 18px 0 rgba(255, 255, 255, 0.06),
+    inset 0 1px 0 rgba(255,255,255,0.96),
+    inset 0 -1px 0 var(--lg-edge-bottom),
+    0 6px calc(18px + var(--lg-scroll-lift)) rgba(16, 28, 62, 0.17),
     var(--lg-shadow);
-  transition: background-color var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out),
-    transform var(--dur-base) var(--ease-out);
 }
-.lg-thin     { --_fill: var(--lg-fill-thin);     --_blur: var(--lg-blur-thin); }
-.lg-regular  { --_fill: var(--lg-fill-regular);  --_blur: var(--lg-blur-regular); }
-.lg-thick    { --_fill: var(--lg-fill-thick);    --_blur: var(--lg-blur-thick); }
-.lg-elevated { --_fill: var(--lg-fill-elevated); --_blur: var(--lg-blur-thick); box-shadow: 0 0 0 1px var(--lg-ring), inset 0 1px 0 0 var(--lg-edge-top), inset 0 -1px 0 0 var(--lg-edge-bottom), var(--lg-shadow-lg); }
-.lg-modal    { --_fill: var(--lg-fill-modal);    --_blur: 40px; box-shadow: 0 0 0 1px var(--lg-ring), inset 0 1px 0 0 var(--lg-edge-top), var(--lg-shadow-lg); }
-.lg-nav      { --_fill: var(--lg-fill-nav);      --_blur: 28px; }
-.lg-floating { --_fill: var(--lg-fill-nav);      --_blur: 26px; box-shadow: 0 0 0 1px var(--lg-ring), inset 0 1px 0 0 var(--lg-edge-top), inset 0 -1px 0 0 var(--lg-edge-bottom), var(--lg-shadow-lg); }
-.lg-interactive { cursor: pointer; }
-.lg-interactive:hover { --_fill: var(--lg-fill-thick); transform: translateY(-1px); }
-.lg-interactive:active { transform: scale(0.97); transition-duration: var(--dur-fast); }
-
-/* Legacy class names now resolve to the same engine, so every existing consumer upgrades. */
-.material-chrome, .glass, .glass-dark, .liquid-glass-rail, .liquid-glass-orb, .material-elevated {
-  position: relative;
-  color: rgb(var(--text-primary));
-  background: var(--lg-sheen), linear-gradient(var(--lg-tint), var(--lg-tint)), var(--lg-fill-regular);
-  -webkit-backdrop-filter: blur(24px) saturate(var(--lg-sat));
-  backdrop-filter: blur(24px) saturate(var(--lg-sat));
-  border: 0;
-  box-shadow: 0 0 0 1px var(--lg-ring), inset 0 1px 0 0 var(--lg-edge-top), inset 0 -1px 0 0 var(--lg-edge-bottom), var(--lg-shadow);
+.liquid-surface[data-fluid="true"][data-engaged="true"] { transform: scale(1.006); }
+.liquid-surface[data-fluid="true"][data-pressed="true"] { transform: scale(0.985); }
+.liquid-surface:focus-within {
+  border-color: rgb(var(--accent-primary) / 0.66);
+  box-shadow: 0 0 0 3px rgb(var(--accent-primary) / 0.18), inset 0 1px 0 var(--lg-edge-top), var(--lg-shadow);
 }
-.material-chrome { background: var(--lg-sheen), var(--lg-fill-nav); box-shadow: inset 0 -1px 0 0 var(--lg-ring), inset 0 1px 0 0 var(--lg-edge-top); }
-.material-elevated { background: var(--lg-sheen), var(--lg-fill-modal); box-shadow: 0 0 0 1px var(--lg-ring), inset 0 1px 0 0 var(--lg-edge-top), var(--lg-shadow-lg); }
-.glass-dark { background: var(--lg-sheen), var(--lg-fill-regular); }
-.liquid-glass-orb { background: var(--lg-sheen), var(--lg-fill-thick); }
-.liquid-glass-rail { background: var(--lg-sheen), var(--lg-fill-nav); }
-.liquid-glass-orb:hover { background: var(--lg-sheen), var(--lg-fill-elevated); }
+.liquid-header { border-width: 0 0 1px; border-radius: 0; }
+.liquid-segment-indicator {
+  background-color: rgba(255, 255, 255, 0.78);
+  box-shadow: 0 0 0 1px var(--lg-ring), inset 0 1px 0 var(--lg-edge-top), 0 3px 10px -2px rgba(0,0,0,0.20);
+  backdrop-filter: blur(2px) saturate(1.5);
+}
+.liquid-glass-popover { box-shadow: 0 0 0 1px var(--lg-ring), inset 0 1px 0 var(--lg-edge-top), var(--lg-shadow-lg); }
 
-/* Fallbacks: no backdrop-filter, or the user asked for less transparency. */
+@supports (backdrop-filter: url("#sc-liquid-lens")) {
+  .liquid-surface { backdrop-filter: var(--_lg-lens) blur(1.2px) saturate(1.55); }
+  .liquid-surface[data-engaged="true"] { backdrop-filter: url("#sc-liquid-lens-active") blur(1px) saturate(1.8); }
+}
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .lg, .material-chrome, .glass, .glass-dark, .liquid-glass-rail, .liquid-glass-orb, .material-elevated {
-    background: rgb(var(--bg-surface));
-  }
+  .liquid-surface { background-image: none; background-color: rgb(var(--bg-surface)); }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .lg, .material-chrome, .glass, .glass-dark, .liquid-glass-rail, .liquid-glass-orb, .material-elevated {
+  .liquid-surface,
+  .liquid-surface[data-engaged="true"] {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
-    background: rgb(var(--bg-surface));
+    background-image: none;
+    background-color: rgb(var(--bg-surface));
+    border-color: rgb(var(--separator) / 0.4);
   }
-  body::before { display: none; }
 }
+html.reduced-transparency .liquid-surface,
+html.reduced-transparency .liquid-surface[data-engaged="true"] {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background-image: none;
+  background-color: rgb(var(--bg-surface));
+  border-color: rgb(var(--separator) / 0.4);
+}
+html.high-contrast .liquid-surface { border-color: rgb(var(--separator) / 0.75); }
+
+@media (prefers-contrast: more) {
+  .liquid-surface { --lg-ring: rgba(30, 30, 33, 0.62); }
+  .dark .liquid-surface { --lg-ring: rgba(255, 255, 255, 0.76); }
+}
+
+/* Keep legacy data-card variants opaque: glass belongs to the control layer. */
+.glass, .glass-dark { background-color: rgb(var(--bg-surface)); }
 
 /* Subtle Apple hairline & form-control borders layered so utility overrides win */
 @layer components {
@@ -521,15 +596,21 @@ body::before {
 .lg-range::-moz-range-progress { height: 6px; border-radius: 999px; background: rgb(var(--accent-primary)); }
 .lg-range::-webkit-slider-thumb {
   -webkit-appearance: none; width: 30px; height: 20px; margin-top: -7px; border-radius: 999px;
-  background: #fff; border: 0.5px solid rgba(0,0,0,0.08);
-  box-shadow: 0 2px 6px rgba(0,0,0,0.28), 0 0 0 0.5px rgba(0,0,0,0.06);
-  transition: transform var(--dur-fast) var(--ease-spring), box-shadow var(--dur-fast) var(--ease-out);
+  background: radial-gradient(120% 100% at 24% 18%, #fff 0%, #f7f9ff 36%, #e1e8f5 100%);
+  border: 1px solid rgba(255,255,255,0.92);
+  box-shadow: 0 0 0 0.5px rgba(49,65,91,0.22), inset 0 1px 0 #fff, inset 0 -1px 0 rgba(37,55,82,0.14), 0 3px 8px rgba(13,25,47,0.24);
+  -webkit-backdrop-filter: blur(2px) saturate(1.8);
+  backdrop-filter: blur(2px) saturate(1.8);
+  transition: transform var(--dur-fast) var(--ease-spring), box-shadow var(--dur-fast) var(--ease-out), border-radius var(--dur-fast) var(--ease-out);
 }
 .lg-range::-moz-range-thumb {
-  width: 30px; height: 20px; border-radius: 999px; background: #fff; border: 0.5px solid rgba(0,0,0,0.08);
-  box-shadow: 0 2px 6px rgba(0,0,0,0.28);
+  width: 30px; height: 20px; border-radius: 999px;
+  background: radial-gradient(120% 100% at 24% 18%, #fff 0%, #f7f9ff 36%, #e1e8f5 100%);
+  border: 1px solid rgba(255,255,255,0.92);
+  box-shadow: 0 0 0 0.5px rgba(49,65,91,0.22), inset 0 1px 0 #fff, 0 3px 8px rgba(13,25,47,0.24);
 }
-.lg-range:active::-webkit-slider-thumb { transform: scale(1.12); box-shadow: 0 4px 12px rgba(0,0,0,0.32); }
+.lg-range:active::-webkit-slider-thumb { transform: scale(1.16); border-radius: 8px; box-shadow: 0 0 0 1px rgb(var(--accent-primary) / 0.3), inset 0 1px 0 #fff, 0 6px 14px rgba(0,0,0,0.30); }
+.lg-range:active::-moz-range-thumb { transform: scale(1.16); border-radius: 8px; }
 .lg-range:focus-visible { outline: none; }
 .lg-range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px rgb(var(--accent-primary) / 0.45), 0 2px 6px rgba(0,0,0,0.28); }
 .lg-range:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px rgb(var(--accent-primary) / 0.45); }
