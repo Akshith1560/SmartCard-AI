@@ -34,6 +34,8 @@ export default function SettingsPage() {
   const [preferredLang, setPreferredLang] = useState('en')
   const [voiceGuide, setVoiceGuide] = useState(false)
   const [highContrast, setHighContrast] = useState(false)
+  const [reducedTransparency, setReducedTransparency] = useState(false)
+  const [transparencyPreferenceLoaded, setTransparencyPreferenceLoaded] = useState(false)
   const [recPriority, setRecPriority] = useState('MAX_NET_SAVINGS')
   const [widgets, setWidgets] = useState<string[]>(['savings_summary', 'network_health'])
   const [saved, setSaved] = useState(false)
@@ -54,6 +56,27 @@ export default function SettingsPage() {
       }
     }
   }, [user])
+
+  useEffect(() => {
+    let saved = false
+    try {
+      saved = window.localStorage.getItem('smartcard-reduced-transparency') === 'true'
+    } catch {
+      // The operating system's transparency preference still applies if storage is blocked.
+    }
+    setReducedTransparency(saved)
+    setTransparencyPreferenceLoaded(true)
+  }, [])
+
+  useEffect(() => {
+    if (!transparencyPreferenceLoaded) return
+    document.documentElement.classList.toggle('reduced-transparency', reducedTransparency)
+    try {
+      window.localStorage.setItem('smartcard-reduced-transparency', String(reducedTransparency))
+    } catch {
+      // The in-memory preference remains active for this session.
+    }
+  }, [reducedTransparency, transparencyPreferenceLoaded])
 
   useEffect(() => {
     document.documentElement.classList.toggle('high-contrast', highContrast)
@@ -188,6 +211,12 @@ export default function SettingsPage() {
                 description="Boost text & hairline separation across cards and tables"
                 checked={highContrast}
                 onCheckedChange={setHighContrast}
+              />
+              <Switch
+                label="Reduce interface transparency"
+                description="Use solid surfaces instead of translucent glass; saved on this device"
+                checked={reducedTransparency}
+                onCheckedChange={setReducedTransparency}
               />
               <Switch
                 label="Notify me before offers & rewards expire"

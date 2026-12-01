@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton'
 import { SmartIcon } from '@/components/ui/SmartIcon'
+import { LiquidSurface } from '@/components/ui/LiquidSurface'
 import { innovationApi } from '@/lib/api/endpoints'
 import { useAuthStore } from '@/lib/stores/authStore'
 import type { InnovationProposal } from '@/lib/types'
@@ -32,7 +33,7 @@ export default function InnovationLabPage() {
   const [votingId, setVotingId] = useState<string | null>(null)
   const [voteNotice, setVoteNotice] = useState<{ type: 'info' | 'auth' | 'error'; text: string } | null>(null)
 
-  const railRef = useRef<HTMLDivElement>(null)
+  const railRef = useRef<HTMLElement>(null)
 
   const loadProposals = async () => {
     setLoading(true)
@@ -137,20 +138,21 @@ export default function InnovationLabPage() {
     >
       {/* Responsive Liquid Glass Category Filter Rail with Mobile Scroll Controls & Desktop Wrapping */}
       <div className="flex items-center gap-2 max-w-full min-w-0">
-        <button
-          type="button"
+        <LiquidSurface as="button" type="button" size="compact" fluid
           aria-label="Scroll categories left"
           onClick={() => scrollCategories('left')}
-          className="md:hidden min-w-[34px] min-h-[34px] rounded-full liquid-glass-orb inline-flex items-center justify-center shrink-0 focus-ring"
+          className="md:hidden min-w-[34px] min-h-[34px] rounded-full inline-flex items-center justify-center shrink-0 focus-ring"
         >
           <ChevronLeft className="w-4 h-4" aria-hidden="true" />
-        </button>
+        </LiquidSurface>
 
-        <div
+        <LiquidSurface
           ref={railRef}
           role="tablist"
           aria-label="Filter proposals by category"
-          className="flex md:flex-wrap items-center gap-1.5 p-1.5 rounded-[18px] liquid-glass-rail overflow-x-auto md:overflow-visible no-scrollbar flex-1 min-w-0"
+          size="regular"
+          fluid
+          className="flex md:flex-wrap items-center gap-1.5 p-1.5 rounded-[18px] overflow-x-auto md:overflow-visible no-scrollbar flex-1 min-w-0"
         >
           {categories.map((cat) => {
             const selected = categoryFilter === cat
@@ -173,16 +175,15 @@ export default function InnovationLabPage() {
               </button>
             )
           })}
-        </div>
+        </LiquidSurface>
 
-        <button
-          type="button"
+        <LiquidSurface as="button" type="button" size="compact" fluid
           aria-label="Scroll categories right"
           onClick={() => scrollCategories('right')}
-          className="md:hidden min-w-[34px] min-h-[34px] rounded-full liquid-glass-orb inline-flex items-center justify-center shrink-0 focus-ring"
+          className="md:hidden min-w-[34px] min-h-[34px] rounded-full inline-flex items-center justify-center shrink-0 focus-ring"
         >
           <ChevronRight className="w-4 h-4" aria-hidden="true" />
-        </button>
+        </LiquidSurface>
       </div>
 
       {/* Explicit Auth / Idempotent Vote Feedback Bar */}

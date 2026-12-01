@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { Badge } from '@/components/ui/Badge'
 import { SPRING_SMOOTH } from '@/lib/motion'
+import { LiquidSurface } from '@/components/ui/LiquidSurface'
 
 const FEATURES = [
   {
@@ -79,7 +80,7 @@ export default function LandingPage() {
   return (
     <div className="min-h-screen bg-[rgb(var(--bg-canvas))] text-[rgb(var(--text-primary))]">
       {/* Floating Translucent Navbar */}
-      <header className="sticky top-0 z-30 border-b border-black/[0.06] dark:border-white/[0.08] material-chrome">
+      <LiquidSurface as="header" size="large" className="sticky top-0 z-30 border-b border-black/[0.06] dark:border-white/[0.08] liquid-header">
         <div className="max-w-6xl mx-auto px-4 sm:px-8 min-h-[64px] flex items-center justify-between gap-4">
           <Link href="/" className="flex items-center gap-2.5 focus-ring rounded-xl py-1">
             <div className="w-8 h-8 rounded-[10px] gradient-primary flex items-center justify-center text-white shadow-primary">
@@ -120,7 +121,7 @@ export default function LandingPage() {
             </Link>
           </div>
         </div>
-      </header>
+      </LiquidSurface>
 
       {/* Editorial Hero */}
       <section className="relative overflow-hidden gradient-mesh pt-16 pb-20 sm:pt-24 sm:pb-28">

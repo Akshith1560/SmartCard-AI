@@ -14,7 +14,7 @@ const variantClasses: Record<CardVariant, string> = {
   elevated:
     'bg-[rgb(var(--bg-surface))] shadow-card-lg',
   glass:
-    'glass dark:glass-dark',
+    'bg-[rgb(var(--bg-surface))] shadow-card',
   bordered:
     'bg-[rgb(var(--bg-surface-sub))] hairline-border',
 }

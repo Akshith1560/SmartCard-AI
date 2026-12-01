@@ -4,6 +4,7 @@ import React from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { LiquidSurface } from '@/components/ui/LiquidSurface'
 
 interface SheetProps {
   open: boolean
@@ -27,10 +28,11 @@ export function Sheet({ open, onOpenChange, title, description, children, footer
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/40 dark:bg-black/65 backdrop-blur-sm" />
         <Dialog.Content
           className={cn(
-            'fixed left-1/2 top-1/2 z-50 w-[calc(100vw-1rem)] sm:w-[calc(100vw-2rem)] max-w-xl -translate-x-1/2 -translate-y-1/2 rounded-[22px] material-elevated hairline-border p-4 sm:p-6 shadow-card-lg focus:outline-none max-h-[84dvh] flex flex-col overflow-hidden',
+            'fixed left-1/2 top-1/2 z-50 w-[calc(100vw-1rem)] sm:w-[calc(100vw-2rem)] max-w-xl -translate-x-1/2 -translate-y-1/2 focus:outline-none',
             className
           )}
         >
+          <LiquidSurface size="large" className="w-full max-h-[84dvh] rounded-[22px] p-4 sm:p-6 shadow-card-lg flex flex-col overflow-hidden">
           <div className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-slate-300/80 dark:bg-zinc-700 sm:hidden shrink-0" />
           <div className="flex items-start justify-between gap-3 pb-3 border-b border-[rgb(var(--separator)/var(--separator-alpha))] shrink-0">
             <div className="min-w-0">
@@ -58,6 +60,7 @@ export function Sheet({ open, onOpenChange, title, description, children, footer
               {footer}
             </div>
           )}
+          </LiquidSurface>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

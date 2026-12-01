@@ -42,6 +42,7 @@ import { useAuthStore } from '@/lib/stores/authStore'
 import { Badge } from '@/components/ui/Badge'
 import { Sheet } from '@/components/ui/Sheet'
 import { LiveActivityCapsule } from '@/components/layout/LiveActivityCapsule'
+import { LiquidSurface } from '@/components/ui/LiquidSurface'
 
 interface NavItem {
   href: string
@@ -98,12 +99,22 @@ export function AppShell({
 }) {
   const pathname = usePathname()
   const router = useRouter()
-  const { theme, setTheme } = useTheme()
+  const { theme, resolvedTheme, setTheme } = useTheme()
   const { user, isDemoMode, isOfflineFallback, initialize, enterDemoMode, logout } = useAuthStore()
   const [voiceActive, setVoiceActive] = useState(false)
   const [quickJumpOpen, setQuickJumpOpen] = useState(false)
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
+
+  useEffect(() => {
+    const resample = () => window.dispatchEvent(new Event('liquid-surface-resample'))
+    const frame = window.requestAnimationFrame(() => window.requestAnimationFrame(resample))
+    const timeout = window.setTimeout(resample, 380)
+    return () => {
+      window.cancelAnimationFrame(frame)
+      window.clearTimeout(timeout)
+    }
+  }, [resolvedTheme])
 
   useEffect(() => {
     initialize()
@@ -175,7 +186,7 @@ export function AppShell({
   return (
     <div className="min-h-screen text-[rgb(var(--text-primary))] flex">
       {/* Desktop Floating Translucent Sidebar */}
-      <aside className="hidden lg:flex lg:w-[256px] lg:flex-col lg:fixed lg:top-3 lg:bottom-3 lg:left-3 rounded-[28px] lg lg-floating px-3.5 py-4 justify-between z-30">
+      <LiquidSurface as="aside" size="large" className="hidden lg:flex lg:w-[256px] lg:flex-col lg:fixed lg:top-3 lg:bottom-3 lg:left-3 rounded-[28px] px-3.5 py-4 justify-between z-30">
         <div className="space-y-3 flex-1 min-h-0 flex flex-col">
           <div className="flex items-center justify-between gap-2 px-2 shrink-0">
             <Link href="/dashboard" className="flex items-center gap-2.5 focus-ring rounded-xl py-0.5">
@@ -299,22 +310,21 @@ export function AppShell({
             </div>
           </Link>
         </div>
-      </aside>
+      </LiquidSurface>
 
       {/* Main Content Canvas */}
       <div className="flex-1 flex flex-col min-w-0 pb-24 lg:pb-10">
         {/* Floating Translucent Header */}
-        <header className="sticky top-0 z-20 min-h-[60px] border-b border-black/[0.06] dark:border-white/[0.08] material-chrome px-3 sm:px-8 lg:pl-[284px] py-2.5 flex items-center justify-between gap-2 sm:gap-4 max-w-full">
+        <LiquidSurface as="header" size="large" className="sticky top-0 z-20 min-h-[60px] border-b border-black/[0.06] dark:border-white/[0.08] liquid-header px-3 sm:px-8 lg:pl-[284px] py-2.5 flex items-center justify-between gap-2 sm:gap-4 max-w-full">
           <div className="min-w-0 flex-1 flex items-center gap-2.5">
-            <button
-              type="button"
+            <LiquidSurface as="button" type="button" size="compact" fluid
               aria-label="Open navigation menu"
               aria-expanded={mobileMoreOpen}
               onClick={() => setMobileMoreOpen(true)}
-              className="lg:hidden min-w-[36px] min-h-[36px] rounded-[11px] liquid-glass-orb inline-flex items-center justify-center shrink-0 focus-ring text-[rgb(var(--text-primary))]"
+              className="lg:hidden min-w-[36px] min-h-[36px] rounded-[11px] inline-flex items-center justify-center shrink-0 focus-ring text-[rgb(var(--text-primary))]"
             >
               <Menu className="w-4 h-4" aria-hidden="true" />
-            </button>
+            </LiquidSurface>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 flex-wrap">
                 <h1 className="text-[15px] sm:text-title-2 font-semibold text-[rgb(var(--text-primary))] truncate">
@@ -367,7 +377,12 @@ export function AppShell({
             <button
               type="button"
               aria-label="Toggle appearance"
-              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+              onClick={() => {
+                setTheme(theme === 'dark' ? 'light' : 'dark')
+                const resample = () => window.dispatchEvent(new Event('liquid-surface-resample'))
+                window.requestAnimationFrame(() => window.requestAnimationFrame(resample))
+                window.setTimeout(resample, 380)
+              }}
               className="min-w-[36px] min-h-[36px] sm:min-w-[40px] sm:min-h-[40px] rounded-[11px] bg-black/[0.05] dark:bg-white/[0.08] hover:bg-black/[0.09] dark:hover:bg-white/[0.14] inline-flex items-center justify-center transition-colors focus-ring"
             >
               <Sun className="w-4 h-4 hidden dark:block" aria-hidden="true" />
@@ -376,7 +391,7 @@ export function AppShell({
             <Link
               href="/notifications"
               aria-label="Notifications"
-              className="hidden min-[380px]:inline-flex min-w-[36px] min-h-[36px] sm:min-w-[40px] sm:min-h-[40px] rounded-[11px] bg-black/[0.05] dark:bg-white/[0.08] hover:bg-black/[0.09] dark:hover:bg-white/[0.14] items-center justify-center transition-colors focus-ring"
+              className="hidden min-[420px]:inline-flex min-w-[36px] min-h-[36px] sm:min-w-[40px] sm:min-h-[40px] rounded-[11px] bg-black/[0.05] dark:bg-white/[0.08] hover:bg-black/[0.09] dark:hover:bg-white/[0.14] items-center justify-center transition-colors focus-ring"
             >
               <Bell className="w-4 h-4" aria-hidden="true" />
             </Link>
@@ -403,17 +418,19 @@ export function AppShell({
                 </button>
                 <Link
                   href="/auth"
+                  aria-label="Sign in"
                   className="inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-[40px] text-xs font-semibold px-2.5 sm:px-3.5 rounded-[11px] bg-primary-600 dark:bg-primary-500 text-white hover:opacity-95 focus-ring whitespace-nowrap"
                 >
                   <User className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>Sign In</span>
+                  <span className="hidden min-[420px]:inline">Sign In</span>
                 </Link>
               </div>
             )}
           </div>
-        </header>
+        </LiquidSurface>
 
-        <main className="flex-1 px-3 sm:px-8 py-4 sm:py-6 max-w-6xl w-full mx-auto lg:ml-[max(284px,calc((100%_-_72rem)/2))] lg:mr-auto lg:max-w-[min(72rem,calc(100%_-_284px))] space-y-5 sm:space-y-6 min-w-0">
+        <main className="relative flex-1 w-full min-w-0 py-4 sm:py-6">
+          <div className="mx-auto w-full max-w-6xl px-3 sm:px-8 space-y-5 sm:space-y-6 min-w-0 lg:ml-[max(284px,calc((100%_-_72rem)/2))] lg:mr-auto lg:max-w-[min(72rem,calc(100%_-_284px))]">
           {isOfflineFallback && (
             <div className="rounded-[14px] border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-800 dark:text-amber-200 flex items-center justify-between gap-2 flex-wrap">
               <span>
@@ -426,6 +443,7 @@ export function AppShell({
           )}
           {actions && <div className="sm:hidden flex flex-wrap items-center gap-2">{actions}</div>}
           {children}
+          </div>
         </main>
       </div>
 
@@ -434,7 +452,7 @@ export function AppShell({
         aria-label="Mobile navigation"
         className="lg:hidden fixed bottom-2.5 inset-x-2.5 z-30 flex items-center gap-2 max-w-[460px] mx-auto safe-pb pointer-events-none"
       >
-        <div className="liquid-glass-rail rounded-full p-1 grid grid-cols-4 flex-1 min-w-0 pointer-events-auto">
+        <LiquidSurface size="compact" fluid className="rounded-full p-1 grid grid-cols-4 flex-1 min-w-0 pointer-events-auto">
           {MOBILE_TABS.map((tab) => {
             const active = pathname === tab.href || pathname.startsWith(`${tab.href}/`)
             const Icon = tab.icon
@@ -455,16 +473,15 @@ export function AppShell({
               </Link>
             )
           })}
-        </div>
-        <button
-          type="button"
+        </LiquidSurface>
+        <LiquidSurface as="button" type="button" size="compact" fluid
           onClick={() => setMobileMoreOpen(true)}
           aria-label="More workspaces"
           aria-expanded={mobileMoreOpen}
-          className="liquid-glass-orb w-12 h-12 rounded-full flex items-center justify-center text-[rgb(var(--text-primary))] hover:scale-105 active:scale-95 transition-transform focus-ring shrink-0 pointer-events-auto"
+          className="w-12 h-12 rounded-full flex items-center justify-center text-[rgb(var(--text-primary))] focus-ring shrink-0 pointer-events-auto"
         >
           <LayoutGrid className="w-5 h-5 text-primary-600 dark:text-primary-400" aria-hidden="true" />
-        </button>
+        </LiquidSurface>
       </nav>
 
       {/* Spotlight-style Quick Jump Sheet */}

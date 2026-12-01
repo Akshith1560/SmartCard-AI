@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { Activity, AlertCircle, AlertTriangle, CheckCircle2, ChevronDown, Loader2, Sparkles, Wifi, WifiOff, X } from 'lucide-react'
 import { useActivityStore } from '@/lib/stores/activityStore'
 import { Symbol, SymbolReplace } from '@/components/ui/Symbol'
+import { LiquidSurface } from '@/components/ui/LiquidSurface'
 import { nextgenApi } from '@/lib/api/endpoints'
 import { useAuthStore } from '@/lib/stores/authStore'
 import { useRecommendationStore } from '@/lib/stores/recommendationStore'
@@ -100,12 +101,11 @@ export function LiveActivityCapsule() {
 
   return (
     <div ref={wrapperRef} className="relative">
-      <button
-        type="button"
+      <LiquidSurface as="button" type="button" size="compact" fluid
         onClick={() => setExpanded((v) => !v)}
         aria-expanded={expanded}
         aria-label="Live activity status capsule"
-        className="inline-flex items-center gap-1.5 min-h-[36px] px-2.5 sm:px-3 py-1 rounded-full liquid-glass-orb text-[11px] font-semibold tracking-tight text-[rgb(var(--text-primary))] transition-all hover:scale-[1.02] active:scale-[0.98] focus-ring cursor-pointer whitespace-nowrap"
+        className="inline-flex items-center gap-1.5 min-h-[36px] px-2.5 sm:px-3 py-1 rounded-full text-[11px] font-semibold tracking-tight transition-all focus-ring cursor-pointer whitespace-nowrap"
       >
         <SymbolReplace stateKey={latest ? latest.status : 'idle'}>
           {latest?.status === 'running' ? (
@@ -129,10 +129,11 @@ export function LiveActivityCapsule() {
           className={`w-3 h-3 text-[rgb(var(--text-tertiary))] transition-transform duration-150 ${expanded ? 'rotate-180' : ''}`}
           aria-hidden="true"
         />
-      </button>
+      </LiquidSurface>
 
       <AnimatePresence>
         {expanded && (
+          <LiquidSurface size="large" className="fixed sm:absolute right-2 sm:right-0 top-16 sm:top-12 w-[calc(100vw-1rem)] max-w-[320px] rounded-[26px] p-4 z-50 liquid-glass-popover">
           <motion.div
             style={{ transformOrigin: 'top right' }}
             initial={{ opacity: 0, y: 8, scale: 0.9 }}
@@ -141,7 +142,7 @@ export function LiveActivityCapsule() {
             transition={SPRING_SNAPPY}
             role="dialog"
             aria-label="SmartCard Live Activity Summary"
-            className="fixed sm:absolute right-2 sm:right-0 top-16 sm:top-12 w-[calc(100vw-1rem)] max-w-[320px] rounded-[26px] lg lg-modal p-4 z-50 space-y-3 text-xs shadow-card-lg"
+            className="space-y-3 text-xs"
           >
             <div className="flex items-center justify-between gap-2 pb-2 border-b border-[rgb(var(--separator)/var(--separator-alpha))]">
               <div className="flex items-center gap-2">
@@ -255,6 +256,7 @@ export function LiveActivityCapsule() {
               </Link>
             </div>
           </motion.div>
+          </LiquidSurface>
         )}
       </AnimatePresence>
     </div>
