@@ -1,7 +1,7 @@
 'use client'
 
 import React from 'react'
-import { motion } from 'framer-motion'
+import { motion, useReducedMotion } from 'framer-motion'
 import { cn } from '@/lib/utils'
 import { SPRING_SNAPPY } from '@/lib/motion'
 import { LiquidSurface } from '@/components/ui/LiquidSurface'
@@ -34,6 +34,7 @@ export function SegmentedControl<T extends string>({
   className,
   ariaLabel = 'Segmented options',
 }: SegmentedControlProps<T>) {
+  const reduceMotion = useReducedMotion()
   const autoId = React.useId()
   const indicatorId = layoutId || `seg-${autoId}`
 
@@ -57,7 +58,7 @@ export function SegmentedControl<T extends string>({
         }
       }}
       className={cn(
-        'inline-flex max-w-full items-center gap-0.5 rounded-full p-1 overflow-x-auto no-scrollbar',
+        'segment-track inline-flex max-w-full items-center gap-0.5 rounded-full p-1 overflow-x-auto no-scrollbar',
         className
       )}
     >
@@ -72,7 +73,7 @@ export function SegmentedControl<T extends string>({
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(opt.value)}
             className={cn(
-              'relative inline-flex items-center justify-center gap-1.5 font-medium rounded-full shrink-0 transition-colors select-none focus-ring whitespace-nowrap cursor-pointer',
+              'segment-tab relative inline-flex items-center justify-center gap-1.5 font-medium rounded-full shrink-0 transition-colors select-none focus-ring whitespace-nowrap cursor-pointer',
               size === 'sm' ? 'min-h-[36px] px-3.5 text-xs' : 'min-h-[38px] px-3.5 text-xs sm:text-sm',
               selected
                 ? 'text-[rgb(var(--text-primary))] font-semibold'
@@ -82,7 +83,7 @@ export function SegmentedControl<T extends string>({
             {selected && (
               <motion.span
                 layoutId={indicatorId}
-                transition={SPRING_SNAPPY}
+                transition={reduceMotion ? { duration: 0 } : SPRING_SNAPPY}
                 className="absolute inset-0 z-0 rounded-full liquid-segment-indicator"
               />
             )}

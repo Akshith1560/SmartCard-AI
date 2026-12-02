@@ -30,7 +30,7 @@ export default function AuthPage() {
     setLocalError(null)
     if (tab === 'login') {
       const ok = await login(email, password)
-      if (ok) router.push('/dashboard')
+      if (ok) router.push(new URLSearchParams(window.location.search).get('next') === 'wallet' ? '/wallet/add' : '/dashboard')
     } else {
       if (!consentData) {
         setLocalError('Data processing consent is required under DPDP guidelines.')
@@ -43,7 +43,7 @@ export default function AuthPage() {
         date_of_birth: dob || undefined,
         consent_data_processing: consentData,
       })
-      if (ok) router.push('/onboarding')
+      if (ok) router.push(new URLSearchParams(window.location.search).get('next') === 'wallet' ? '/wallet/add' : '/onboarding')
     }
   }
 

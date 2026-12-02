@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import {
   AlertTriangle,
   CheckCircle2,
@@ -37,6 +37,16 @@ export default function CheckoutLabPage() {
   const [chkCoupon, setChkCoupon] = useState('SMART500')
   const [chkRes, setChkRes] = useState<Record<string, unknown> | null>(null)
   const [chkLoading, setChkLoading] = useState(false)
+
+  const [checkoutError, setCheckoutError] = useState('')
+  const checkoutRequest = useRef(0)
+
+  function invalidateCheckout() {
+    checkoutRequest.current++
+    setChkRes(null)
+    setCheckoutError('')
+    setChkLoading(false)
+  }
 
   // Acceptance Predictor (72)
   const [accMerch, setAccMerch] = useState('BigBasket')
@@ -77,45 +87,26 @@ export default function CheckoutLabPage() {
   const [loyaltyRes, setLoyaltyRes] = useState<Record<string, unknown> | null>(null)
 
   const runCheckout = async () => {
+    const request = ++checkoutRequest.current
+    const amount = Number(chkAmt)
+    setChkRes(null)
+    if (!Number.isFinite(amount) || amount <= 0 || !chkMerch.trim()) {
+      setCheckoutError('Enter a purchase amount above zero and a merchant.')
+      return
+    }
+    setCheckoutError('')
     setChkLoading(true)
     try {
       const res = await paymentIntelApi.checkoutAnalyze({
-        amount: Number(chkAmt) || 1000,
-        merchant_name: chkMerch,
-        coupon_code: chkCoupon || undefined,
+        amount,
+        merchant_name: chkMerch.trim(),
+        coupon_code: chkCoupon.trim() || undefined,
       })
-      setChkRes(res)
+      if (request === checkoutRequest.current) setChkRes(res)
     } catch {
-      const a = Number(chkAmt) || 25000
-      setChkRes({
-        merchant_name: chkMerch,
-        amount: a,
-        recommended_option: {
-          rail_label: 'HDFC Millennia',
-          net_benefit: Math.min(a * 0.1, 1500),
-          final_payable: a - Math.min(a * 0.1, 1500),
-          confidence: 'HIGH',
-          explanation: 'Demo preview: 10% instant discount capped at ₹1,500.',
-        },
-        stacking_scenarios: [
-          {
-            scenario_name: 'Coupon + Bank Offer (Non-double-counted)',
-            layers: ['1. Coupon on cart', '2. Bank instant discount on net payable'],
-            combined_net_savings: Math.min(a * 0.1, 1500) + (chkCoupon ? 500 : 0),
-            final_payable: a - Math.min(a * 0.1, 1500) - (chkCoupon ? 500 : 0),
-            stacking_rule: 'CONDITIONAL — Bank offer applies on post-coupon net amount.',
-          },
-          {
-            scenario_name: 'Gift Card Balance + Bank Instant Discount',
-            layers: ['Gift voucher checkout', 'Bank discount'],
-            combined_net_savings: 0,
-            final_payable: a,
-            stacking_rule: 'INCOMPATIBLE — Gift balance checkouts exclude bank instant discounts.',
-          },
-        ],
-      })
+      if (request === checkoutRequest.current) setCheckoutError('Checkout offers could not be verified. Check your connection and sign-in, then try again.')
     } finally {
-      setChkLoading(false)
+      if (request === checkoutRequest.current) setChkLoading(false)
     }
   }
 
@@ -295,7 +286,7 @@ export default function CheckoutLabPage() {
 
       {tab === 'checkout' && (
         <div className="grid lg:grid-cols-12 gap-6">
-          <Card className="lg:col-span-4 space-y-4 h-fit">
+          <Card className="lg:col-span-4 space-y-4 h-fit" onChangeCapture={invalidateCheckout}>
             <h2 className="text-base font-bold">Checkout & Stacking Input</h2>
             <Input label="Amount (₹)" type="number" value={chkAmt} onChange={(e) => setChkAmt(e.target.value)} />
             <Input label="Merchant" value={chkMerch} onChange={(e) => setChkMerch(e.target.value)} />
@@ -306,6 +297,7 @@ export default function CheckoutLabPage() {
           </Card>
 
           <div className="lg:col-span-8 space-y-4">
+            {checkoutError && <Card role="alert">{checkoutError}</Card>}
             {chkRes && (
               <>
                 <Card className="border-primary-300 dark:border-primary-500/30 space-y-2">
@@ -331,12 +323,13 @@ export default function CheckoutLabPage() {
                   <div className="space-y-3">
                     {((chkRes.stacking_scenarios as Record<string, unknown>[]) || []).map((sc, i) => {
                       const incompat = String(sc.stacking_rule).startsWith('INCOMPATIBLE')
+                      const unconfirmed = sc.combined_net_savings == null
                       return (
                         <div key={i} className="rounded-xl border border-slate-200/80 dark:border-zinc-800 p-4 space-y-1.5">
                           <div className="flex items-center justify-between gap-2">
                             <span className="font-semibold text-sm">{String(sc.scenario_name)}</span>
-                            <Badge variant={incompat ? 'error' : 'success'}>
-                              {incompat ? 'Incompatible' : `Save ${formatINR(Number(sc.combined_net_savings))}`}
+                            <Badge variant={incompat ? 'error' : unconfirmed ? 'warning' : 'success'}>
+                              {incompat ? 'Incompatible' : unconfirmed ? 'Check eligibility' : `Save ${formatINR(Number(sc.combined_net_savings))}`}
                             </Badge>
                           </div>
                           <ul className="text-xs text-slate-500 dark:text-zinc-400 list-disc pl-4">

@@ -336,3 +336,20 @@ async def test_conflicting_offers_no_double_counting_and_highest_wins(db_session
     # HDFC 10% capped at ₹1,500 instant discount + 1% base cashback on ₹23,500 (capped at ₹1,000) -> ₹1,735, NOT double-counted
     assert results[0].instant_discount == Decimal("1500.00")
     assert results[0].final_payable_amount == Decimal("23500.00")
+
+
+@pytest.mark.asyncio
+async def test_flipkart_offer_excludes_sbi_cashback_even_after_rename(db_session: AsyncSession):
+    methods = await db_session.scalars(
+        select(PaymentMethod).options(selectinload(PaymentMethod.card_product))
+        .where(PaymentMethod.nickname == "SBI Cashback Card")
+    )
+    sbi = methods.one()
+    sbi.nickname = "My shopping card"
+    engine = RecommendationEngine(db_session)
+    options = await engine.calculate_for_purchase(
+        amount=Decimal("25000"), merchant_name_raw="Flipkart", user_payment_methods=[sbi],
+    )
+    assert any(option.payment_method == sbi for option in options)
+    assert not any(option.offer and option.offer.exclusions == "Excludes SBI Cashback Card"
+                   for option in options)

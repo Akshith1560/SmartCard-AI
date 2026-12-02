@@ -13,6 +13,7 @@ interface WalletState {
   cardProducts: CardProduct[]
   isDemoMode: boolean
   isLoading: boolean
+  loadError: string | null
   fetchWallet: () => Promise<void>
   fetchCatalog: () => Promise<void>
   addMethod: (payload: Record<string, unknown>) => Promise<PaymentMethod>
@@ -21,32 +22,33 @@ interface WalletState {
 
 export const useWalletStore = create<WalletState>((set, get) => ({
   methods: [],
+  loadError: null,
   banks: [],
   cardProducts: [],
   isDemoMode: false,
   isLoading: false,
 
   fetchWallet: async () => {
-    if (!getStoredToken()) {
+    const token = getStoredToken()
+    if (!token) {
       const { isOfflineFallback } = useAuthStore.getState()
       set({
-        methods: isOfflineFallback ? DEMO_PAYMENT_METHODS : [],
+        methods: isOfflineFallback ? (get().isDemoMode ? get().methods : DEMO_PAYMENT_METHODS) : [],
+        loadError: null,
         isDemoMode: isOfflineFallback,
         isLoading: false,
       })
       return
     }
-    set({ isLoading: true })
+    set({ isLoading: true, loadError: null })
     try {
       const methods = await walletApi.list()
+      if (getStoredToken() !== token) return
       set({ methods, isDemoMode: false, isLoading: false })
     } catch {
-      const { isOfflineFallback } = useAuthStore.getState()
-      set({
-        methods: isOfflineFallback ? DEMO_PAYMENT_METHODS : [],
-        isDemoMode: isOfflineFallback,
-        isLoading: false,
-      })
+      if (getStoredToken() === token) {
+        set({ methods: [], isLoading: false, loadError: 'Your wallet could not be loaded. Try again.' })
+      }
     }
   },
 
@@ -63,11 +65,12 @@ export const useWalletStore = create<WalletState>((set, get) => ({
   },
 
   addMethod: async (payload) => {
-    try {
+    if (!useAuthStore.getState().isOfflineFallback) {
+      if (!getStoredToken()) throw new Error('Sign in to save a payment method to your wallet.')
       const created = await walletApi.add(payload)
       set({ methods: [created, ...get().methods] })
       return created
-    } catch {
+    } else {
       const fallback: PaymentMethod = {
         id: `demo-${Date.now()}`,
         type: (payload.type as PaymentMethod['type']) || 'UPI',
@@ -75,10 +78,10 @@ export const useWalletStore = create<WalletState>((set, get) => ({
         last4: (payload.last4 as string) || null,
         network: (payload.network as PaymentMethod['network']) || 'RUPAY',
         annual_spend_ytd: 0,
-        reward_points_balance: 0,
+        reward_points_balance: Number(payload.reward_points_balance) || 0,
         is_active: true,
         created_at: new Date().toISOString(),
-        bank: get().banks.find((b) => b.id === payload.bank_id) || DEMO_BANKS[0],
+        bank: get().banks.find((b) => b.id === payload.bank_id) || null,
         card_product: get().cardProducts.find((c) => c.id === payload.card_product_id) || null,
       }
       set({ methods: [fallback, ...get().methods], isDemoMode: true })
@@ -87,11 +90,7 @@ export const useWalletStore = create<WalletState>((set, get) => ({
   },
 
   removeMethod: async (id) => {
-    try {
-      await walletApi.remove(id)
-    } catch {
-      // demo fallback removal below
-    }
+    if (!useAuthStore.getState().isOfflineFallback) await walletApi.remove(id)
     set({ methods: get().methods.filter((m) => m.id !== id) })
   },
 }))

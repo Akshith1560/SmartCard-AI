@@ -1,10 +1,9 @@
 'use client'
 
 import React from 'react'
-import { motion } from 'framer-motion'
+import { motion, useReducedMotion } from 'framer-motion'
 import type { LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { SPRING_SNAPPY } from '@/lib/motion'
 
 export type SymbolRenderingMode = 'monochrome' | 'hierarchical' | 'palette' | 'multicolor'
 export type SymbolEffect = 'none' | 'bounce' | 'pulse' | 'pop'
@@ -59,6 +58,7 @@ export function SmartIcon({
   iconClassName,
   enclosed = false,
 }: SmartIconProps) {
+  const reduceMotion = useReducedMotion()
   const strokeWidth = STROKE_MAP[weight]
 
   const animateProps =
@@ -72,8 +72,8 @@ export function SmartIcon({
 
   const transitionProps =
     effect === 'pulse'
-      ? { duration: 2.2, repeat: Infinity, ease: 'easeInOut' as const }
-      : SPRING_SNAPPY
+      ? { duration: 2.2, repeat: 0, ease: 'easeInOut' as const }
+      : { duration: 0.36, ease: 'easeOut' as const }
 
   const iconEl = (
     <Icon
@@ -91,7 +91,7 @@ export function SmartIcon({
   return (
     <motion.span
       key={triggerKey !== undefined ? String(triggerKey) : undefined}
-      animate={animateProps}
+      animate={reduceMotion ? undefined : animateProps}
       transition={transitionProps}
       className={cn(
         'inline-flex items-center justify-center shrink-0',

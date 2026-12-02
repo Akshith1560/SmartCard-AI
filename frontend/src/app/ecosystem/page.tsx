@@ -319,11 +319,11 @@ export default function EcosystemInnovationsPage() {
           value={tab}
           onChange={setTab}
           options={[
-            { value: 'graph', label: '102 · Universal Payment Graph' },
-            { value: 'passport', label: '99 · Shopping Passport' },
-            { value: 'marketplace', label: '101 · Benefits Marketplace' },
-            { value: 'apis', label: '100 & 103 · Intelligence APIs' },
-            { value: 'global', label: '104 · Global Payment Translator' },
+            { value: 'graph', label: 'Universal Payment Graph' },
+            { value: 'passport', label: 'Shopping Passport' },
+            { value: 'marketplace', label: 'Benefits Marketplace' },
+            { value: 'apis', label: 'Intelligence APIs' },
+            { value: 'global', label: 'Global Payment Translator' },
           ]}
         />
       </div>
@@ -561,8 +561,8 @@ export default function EcosystemInnovationsPage() {
               value={newGrantType}
               onChange={setNewGrantType}
               options={[
-                { value: 'PERSONAL', label: '103 · Personal API' },
-                { value: 'MERCHANT', label: '100 · Merchant API' },
+                { value: 'PERSONAL', label: 'Personal API' },
+                { value: 'MERCHANT', label: 'Merchant API' },
               ]}
             />
             <Input label="Authorized App Name" value={newAppName} onChange={(e) => setNewAppName(e.target.value)} />
