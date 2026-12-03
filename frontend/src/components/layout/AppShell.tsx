@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useTheme } from 'next-themes'
-import { motion, useReducedMotion } from 'framer-motion'
+import { animate, motion, useMotionValue, useReducedMotion } from 'framer-motion'
 import {
   Award,
   BarChart3,
@@ -108,6 +108,37 @@ export function AppShell({
   const [quickJumpOpen, setQuickJumpOpen] = useState(false)
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
+
+  // AppShell is mounted by individual routes. Preserve the previous selection
+  // geometry and scroll offset so a route remount doesn't reset the sidebar.
+  const sidebarRef = React.useRef<HTMLElement | null>(null)
+  const sidebarY = useMotionValue(0)
+  React.useLayoutEffect(() => {
+    const nav = sidebarRef.current
+    if (!nav || !nav.clientHeight) return
+    const active = nav.querySelector<HTMLElement>('.smart-sidebar-item[aria-current="page"]')
+    if (!active) return
+    const key = 'smartcard:sidebar-navigation'
+    let previous: { path: string; top: number; scroll: number } | null = null
+    try { previous = JSON.parse(sessionStorage.getItem(key) || 'null') } catch { /* storage unavailable */ }
+    if (previous && Number.isFinite(previous.scroll)) nav.scrollTop = previous.scroll
+    const position = () => active.getBoundingClientRect().top - nav.getBoundingClientRect().top
+    const top = position()
+    if (top < 0) nav.scrollTop += top
+    else if (top + active.offsetHeight > nav.clientHeight) nav.scrollTop += top + active.offsetHeight - nav.clientHeight
+    const target = position()
+    const offset = previous && previous.path !== pathname && Number.isFinite(previous.top)
+      ? Math.max(-nav.clientHeight, Math.min(nav.clientHeight, previous.top - target)) : 0
+    sidebarY.set(reduceMotion ? 0 : offset)
+    const animation = animate(sidebarY, 0, reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 440, damping: 34 })
+    const save = () => {
+      try { sessionStorage.setItem(key, JSON.stringify({ path: pathname, top: position(), scroll: nav.scrollTop })) } catch { /* optional UI preference */ }
+    }
+    save()
+    nav.addEventListener('scroll', save, { passive: true })
+    return () => { animation.stop(); nav.removeEventListener('scroll', save) }
+  }, [pathname, reduceMotion, sidebarY])
+
 
   useEffect(() => {
     const resample = () => window.dispatchEvent(new Event('liquid-surface-resample'))
@@ -221,7 +252,7 @@ export function AppShell({
             </kbd>
           </button>
 
-          <nav aria-label="Primary navigation" className="space-y-2.5 overflow-y-auto px-1 flex-1 no-scrollbar">
+          <nav ref={sidebarRef} aria-label="Primary navigation" className="space-y-2.5 overflow-y-auto px-1 flex-1 no-scrollbar">
             {SECTIONS.map((section) => {
               const sectionItems = NAV_ITEMS.filter((i) => i.section === section)
               return (
@@ -244,7 +275,7 @@ export function AppShell({
                             : 'text-[rgb(var(--text-secondary))] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] hover:text-[rgb(var(--text-primary))]'
                         )}
                       >
-                        {active && <motion.span aria-hidden="true" layoutId="smart-sidebar-selection" transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 440, damping: 34 }} className="smart-sidebar-selection absolute inset-0 -z-10 liquid-segment-indicator rounded-[12px]" />}
+                        {active && <motion.span aria-hidden="true" style={{ y: sidebarY }} className="smart-sidebar-selection absolute inset-0 -z-10 liquid-segment-indicator rounded-[12px]" />}
                         <Icon
                           className={cn(
                             'w-4 h-4 shrink-0',
@@ -434,7 +465,7 @@ export function AppShell({
         </LiquidSurface>
 
         <main className="shell-underlay relative flex-1 w-full min-w-0 py-4 sm:py-6">
-          <div className="mx-auto w-full max-w-6xl px-3 sm:px-8 space-y-5 sm:space-y-6 min-w-0 lg:ml-[max(284px,calc((100%_-_72rem)/2))] lg:mr-auto lg:max-w-[min(72rem,calc(100%_-_284px))]">
+          <div className="mx-auto w-full max-w-6xl px-3 sm:px-8 space-y-5 sm:space-y-6 min-w-0 lg:ml-[284px] lg:mr-auto lg:max-w-[min(88rem,calc(100%_-_284px))]">
           {isOfflineFallback && (
             <div className="rounded-[14px] border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-800 dark:text-amber-200 flex items-center justify-between gap-2 flex-wrap">
               <span>
