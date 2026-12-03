@@ -243,10 +243,10 @@ export default function PlatformStudioPage() {
           value={tab}
           onChange={setTab}
           options={[
-            { value: 'simulator', label: '130 · Rule Change Simulator' },
-            { value: 'conflicts', label: '131 · Offer Conflict Resolver' },
-            { value: 'mcc', label: '132 · Merchant Category Intel' },
-            { value: 'health', label: '133 · Integration Health Centre' },
+            { value: 'simulator', label: 'Rule Change Simulator' },
+            { value: 'conflicts', label: 'Offer Conflict Resolver' },
+            { value: 'mcc', label: 'Merchant Category Intel' },
+            { value: 'health', label: 'Integration Health Centre' },
           ]}
         />
       </div>

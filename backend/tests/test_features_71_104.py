@@ -33,6 +33,14 @@ async def test_features_71_to_75_payment_intelligence(client: AsyncClient):
     data = chk.json()
     assert data["recommended_option"]["net_benefit"] > 0
     assert any("INCOMPATIBLE" in s["stacking_rule"] for s in data["stacking_scenarios"])
+    no_coupon = await client.post(
+        "/api/v1/intelligence/payment/checkout-analyze", headers=headers,
+        json={"amount": 25000, "merchant_name": "Flipkart", "coupon_code": "DOESNOTEXIST"},
+    )
+    assert no_coupon.status_code == 200
+    assert all("coupon" not in item["scenario_name"].lower()
+               for item in no_coupon.json()["stacking_scenarios"])
+
 
     # 72: Acceptance Predictor
     acc = await client.post(

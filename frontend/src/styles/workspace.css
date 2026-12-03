@@ -1,0 +1,10 @@
+.shell-underlay {
+  background:
+    radial-gradient(ellipse 680px 400px at 5% 18rem, rgb(96 182 169 / .20), transparent 80%),
+    radial-gradient(ellipse 480px 340px at 8% 44rem, rgb(151 131 204 / .16), transparent 80%);
+}
+.dark .shell-underlay {
+  background:
+    radial-gradient(ellipse 640px 420px at 5% 18rem, rgb(46 113 108 / .33), transparent 80%),
+    radial-gradient(ellipse 580px 320px at 4% 44rem, rgb(88 76 135 / .28), transparent 80%);
+}

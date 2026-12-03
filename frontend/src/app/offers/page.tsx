@@ -7,7 +7,6 @@ import { OfferCard } from '@/components/ui/OfferCard'
 import { Select } from '@/components/ui/Select'
 import { EmptyState, LoadingSkeleton } from '@/components/ui/LoadingSkeleton'
 import { offersApi } from '@/lib/api/endpoints'
-import { DEMO_OFFERS } from '@/lib/api/demoFallback'
 import type { Offer } from '@/lib/types'
 
 export default function OffersPage() {
@@ -23,6 +22,7 @@ export default function OffersPage() {
   const [fetchError, setFetchError] = useState<string | null>(null)
 
   useEffect(() => {
+    let active = true
     setLoading(true)
     setFetchError(null)
     offersApi
@@ -36,18 +36,15 @@ export default function OffersPage() {
         personalised,
         limit: 40,
       })
-      .then((res) => setOffers(res.items))
+      .then((res) => { if (active) setOffers(res.items) })
       .catch(() => {
-        setFetchError('Live Offers backend endpoint unavailable; showing offline illustrative fallback dataset.')
-        const filtered = DEMO_OFFERS.filter(
-          (o) =>
-            (!verifiedOnly || o.verification_status === 'VERIFIED') &&
-            (!search || o.title.toLowerCase().includes(search.toLowerCase())) &&
-            (!paymentRail || o.payment_method_types.includes(paymentRail))
-        )
-        setOffers(filtered)
+        if (active) {
+          setFetchError('Offers could not be loaded. Check your connection and try again.')
+          setOffers([])
+        }
       })
-      .finally(() => setLoading(false))
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
   }, [search, category, offerType, paymentRail, sortBy, personalised, verifiedOnly])
 
   return (
@@ -123,7 +120,7 @@ export default function OffersPage() {
           </button>
         </div>
         <span className="text-xs font-medium text-[rgb(var(--text-secondary))] tabular-nums">
-          {offers.length} {verifiedOnly ? 'verified active' : 'active'} offers
+          {loading ? 'Loading offers…' : fetchError ? '' : `${offers.length} ${verifiedOnly ? 'verified active' : 'active'} offers shown`}
         </span>
       </div>
       {fetchError && (
@@ -134,7 +131,7 @@ export default function OffersPage() {
 
       {loading ? (
         <LoadingSkeleton rows={3} />
-      ) : offers.length === 0 ? (
+      ) : fetchError ? null : offers.length === 0 ? (
         <EmptyState
           title="No matching offers found"
           description="Try broadening your category or payment rail filters."

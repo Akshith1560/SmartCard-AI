@@ -398,12 +398,12 @@ export default function TrustTransparencyPage() {
           value={tab}
           onChange={setTab}
           options={[
-            { value: 'authenticity', label: '92 & 98 · Authenticity & Claims' },
-            { value: 'translator', label: '93 · T&C Translator' },
-            { value: 'proof', label: '94 · Savings Proof Report' },
-            { value: 'dispute', label: '95 · Dispute Pack' },
-            { value: 'privacy', label: '96 · Privacy Footprint' },
-            { value: 'bias', label: '97 · Bias Auditor' },
+            { value: 'authenticity', label: 'Authenticity & Claims' },
+            { value: 'translator', label: 'T&C Translator' },
+            { value: 'proof', label: 'Savings Proof Report' },
+            { value: 'dispute', label: 'Dispute Pack' },
+            { value: 'privacy', label: 'Privacy Footprint' },
+            { value: 'bias', label: 'Bias Auditor' },
           ]}
         />
       </div>

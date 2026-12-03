@@ -18,34 +18,31 @@ export default function EmiPage() {
   const [interestRate, setInterestRate] = useState(15)
   const [processingFee, setProcessingFee] = useState(299)
   const [foregoneCashback, setForegoneCashback] = useState(1500)
-  const [result, setResult] = useState<EMIComparisonResponse>(() =>
-    computeDemoEMI(30000, 6, 15, 299, 1500)
-  )
+  const valid = amount >= 500 && interestRate >= 0 && interestRate <= 48 &&
+    processingFee >= 0 && foregoneCashback >= 0 && foregoneCashback <= amount
+  const inputs = JSON.stringify([amount, months, interestRate, processingFee, foregoneCashback])
+  const [quote, setQuote] = useState<{ inputs: string; result: EMIComparisonResponse } | null>(null)
 
   useEffect(() => {
+    if (!valid) return
     let active = true
-    recommendationsApi
-      .compareEmi({
-        purchase_amount: amount || 1000,
-        emi_months: months,
-        annual_interest_rate: interestRate,
-        processing_fee: processingFee,
-        foregone_cashback: foregoneCashback,
-      })
-      .then((res) => {
-        if (active) setResult(res)
-      })
-      .catch(() => {
-        if (active) {
-          setResult(computeDemoEMI(amount || 1000, months, interestRate, processingFee, foregoneCashback))
-        }
-      })
-    return () => {
-      active = false
-    }
-  }, [amount, months, interestRate, processingFee, foregoneCashback])
+    recommendationsApi.compareEmi({
+      purchase_amount: amount,
+      emi_months: months,
+      annual_interest_rate: interestRate,
+      processing_fee: processingFee,
+      foregone_cashback: foregoneCashback,
+    }).then((result) => {
+      if (active) setQuote({ inputs, result })
+    }).catch(() => {
+      // The same reducing-balance calculation is available locally.
+    })
+    return () => { active = false }
+  }, [valid, inputs, amount, months, interestRate, processingFee, foregoneCashback])
 
-  const noCost = computeDemoEMI(amount || 1000, months, 0, processingFee, foregoneCashback)
+  const result = quote?.inputs === inputs ? quote.result :
+    computeDemoEMI(amount, months, interestRate, processingFee, foregoneCashback)
+  const noCost = computeDemoEMI(amount, months, 0, processingFee, foregoneCashback)
 
   return (
     <AppShell
@@ -112,7 +109,11 @@ export default function EmiPage() {
           />
         </Card>
 
-        <div className="lg:col-span-7 space-y-4">
+        {!valid ? (
+          <Card className="lg:col-span-7 h-fit" role="status">
+            Enter at least ₹500, a rate between 0% and 48%, and a benefit within the purchase amount. Fees must be zero or higher.
+          </Card>
+        ) : <div className="lg:col-span-7 space-y-4">
           <Card className="border-primary-500/35 bg-primary-50/50 dark:bg-primary-500/10 space-y-2">
             <Badge variant={result.is_emi_beneficial ? 'success' : 'primary'}>
               Verdict
@@ -164,7 +165,7 @@ export default function EmiPage() {
               </ul>
             </Card>
           </div>
-        </div>
+        </div>}
       </div>
     </AppShell>
   )

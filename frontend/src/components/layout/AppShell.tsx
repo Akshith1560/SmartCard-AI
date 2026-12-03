@@ -176,8 +176,6 @@ export function AppShell({
       utter.onend = () => setVoiceActive(false)
       window.speechSynthesis.speak(utter)
       setVoiceActive(true)
-    } else {
-      setVoiceActive(true)
     }
   }
 
@@ -185,7 +183,8 @@ export function AppShell({
 
   return (
     <div className="min-h-screen text-[rgb(var(--text-primary))] flex">
-      {/* Desktop Floating Translucent Sidebar */}
+      {/* The document backdrop continues beneath the floating sidebar. */}
+
       <LiquidSurface as="aside" size="large" className="hidden lg:flex lg:w-[256px] lg:flex-col lg:fixed lg:top-3 lg:bottom-3 lg:left-3 rounded-[28px] px-3.5 py-4 justify-between z-30">
         <div className="space-y-3 flex-1 min-h-0 flex flex-col">
           <div className="flex items-center justify-between gap-2 px-2 shrink-0">
@@ -429,7 +428,7 @@ export function AppShell({
           </div>
         </LiquidSurface>
 
-        <main className="relative flex-1 w-full min-w-0 py-4 sm:py-6">
+        <main className="shell-underlay relative flex-1 w-full min-w-0 py-4 sm:py-6">
           <div className="mx-auto w-full max-w-6xl px-3 sm:px-8 space-y-5 sm:space-y-6 min-w-0 lg:ml-[max(284px,calc((100%_-_72rem)/2))] lg:mr-auto lg:max-w-[min(72rem,calc(100%_-_284px))]">
           {isOfflineFallback && (
             <div className="rounded-[14px] border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-800 dark:text-amber-200 flex items-center justify-between gap-2 flex-wrap">
