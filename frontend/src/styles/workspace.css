@@ -48,3 +48,46 @@
   .smart-spatial-sidebar, .smart-spatial-header, .smart-spatial-dock, .smart-dock-selection { background: rgb(var(--bg-surface)); backdrop-filter: none; -webkit-backdrop-filter: none; border-color: rgb(var(--separator) / .58); }
 }
 html:is(.high-contrast,.reduced-transparency) :is(.smart-spatial-sidebar,.smart-spatial-header,.smart-spatial-dock,.smart-dock-selection) { background: rgb(var(--bg-surface)); backdrop-filter: none; -webkit-backdrop-filter: none; border-color: rgb(var(--separator) / .58); }
+
+
+/* Spatial Craft: shared optical chrome and original layered symbol states. */
+.smart-spatial-sidebar {
+  --lens-fill: rgb(248 250 255 / .58);
+  background-image: linear-gradient(155deg, rgb(255 255 255 / .22), transparent 38%, rgb(96 129 174 / .07) 85%);
+  -webkit-backdrop-filter: saturate(1.35) blur(12px);
+  backdrop-filter: var(--lens-filter) blur(12px);
+}
+.dark .smart-spatial-sidebar {
+  --lens-fill: rgb(26 33 45 / .64);
+  background-image: linear-gradient(155deg, rgb(255 255 255 / .085), transparent 36%, rgb(108 143 182 / .06));
+}
+.smart-spatial-dock {
+  background-image: linear-gradient(160deg, rgb(255 255 255 / .18), transparent 52%, rgb(136 164 203 / .09));
+  -webkit-backdrop-filter: saturate(1.35) blur(9px);
+  backdrop-filter: var(--lens-filter) blur(9px);
+}
+.smart-dock-selection {
+  --lens-fill: rgb(255 255 255 / .43);
+  border-color: rgb(255 255 255 / .75);
+  box-shadow: inset 0 1px 2px rgb(255 255 255 / .9), inset 0 -1px 1px rgb(75 102 139 / .17), 0 3px 8px rgb(28 43 68 / .11);
+}
+.dark .smart-dock-selection {
+  --lens-fill: rgb(194 218 250 / .18);
+  border-color: rgb(255 255 255 / .28);
+}
+.smart-symbol { display: block; flex-shrink: 0; overflow: visible; }
+.smart-symbol-secondary { transform-origin: center; transform-box: fill-box; }
+.smart-symbol-primary { transform-origin: center; transform-box: fill-box; }
+@media (prefers-reduced-motion: no-preference) {
+  .smart-symbol-secondary { transition: opacity 240ms var(--ease-out), transform 320ms var(--ease-spring); }
+  .smart-symbol-primary { transition: stroke-width 180ms ease, transform 320ms var(--ease-spring); }
+  .smart-dock-tab:active .smart-symbol-primary { transform: scale(.91); }
+  .smart-dock-tab[aria-current="page"] .smart-symbol-secondary { animation: smart-symbol-layer-in 370ms var(--ease-out) both; }
+  @keyframes smart-symbol-layer-in { from { transform: scale(.82); opacity: .2; } to { transform: scale(1); } }
+}
+@media (prefers-contrast: more), (prefers-reduced-transparency: reduce) {
+  .smart-spatial-sidebar, .smart-spatial-dock, .smart-dock-selection { background: rgb(var(--bg-surface)); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .smart-symbol-secondary { opacity: 1; }
+}
+html:is(.high-contrast,.reduced-transparency) :is(.smart-spatial-sidebar,.smart-spatial-dock,.smart-dock-selection) { background: rgb(var(--bg-surface)); backdrop-filter: none; -webkit-backdrop-filter: none; }
+html.high-contrast .smart-symbol-secondary { opacity: 1; }
