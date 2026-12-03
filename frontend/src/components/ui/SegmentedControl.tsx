@@ -36,15 +36,32 @@ export function SegmentedControl<T extends string>({
 }: SegmentedControlProps<T>) {
   const reduceMotion = useReducedMotion()
   const autoId = React.useId()
-  const indicatorId = layoutId || `seg-${autoId}`
+  const indicatorId = (layoutId || 'seg') + '-' + autoId
+  const [pressed, setPressed] = React.useState<T | null>(null)
+  const [moving, setMoving] = React.useState(false)
+  const selectedRef = React.useRef<HTMLButtonElement | null>(null)
+  React.useEffect(() => {
+    const node = selectedRef.current
+    if (!node) return
+    const track = node.parentElement
+    if (!track) return
+    const left = node.offsetLeft
+    const right = left + node.offsetWidth
+    if (left < track.scrollLeft || right > track.scrollLeft + track.clientWidth) {
+      track.scrollTo({ left: Math.max(0, left - (track.clientWidth - node.offsetWidth) / 2), behavior: reduceMotion ? 'instant' : 'smooth' })
+    }
+  }, [value, reduceMotion])
 
   return (
     <LiquidSurface
       size="compact"
       fluid
       role="tablist"
+      data-moving={moving || undefined}
+      onPointerCancel={() => setPressed(null)}
       aria-label={ariaLabel}
       onKeyDown={(e) => {
+        if (!options.length) return
         const i = options.findIndex((o) => o.value === value)
         let n = -1
         if (e.key === 'ArrowRight' || e.key === 'ArrowDown') n = (i + 1) % options.length
@@ -69,7 +86,13 @@ export function SegmentedControl<T extends string>({
             key={opt.value}
             role="tab"
             type="button"
+            ref={selected ? selectedRef : undefined}
             aria-selected={selected}
+            data-pressed={pressed === opt.value || undefined}
+            onPointerDown={() => setPressed(opt.value)}
+            onPointerUp={() => setPressed(null)}
+            onPointerLeave={() => setPressed(null)}
+            onBlur={() => setPressed(null)}
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(opt.value)}
             className={cn(
@@ -84,7 +107,9 @@ export function SegmentedControl<T extends string>({
               <motion.span
                 layoutId={indicatorId}
                 transition={reduceMotion ? { duration: 0 } : SPRING_SNAPPY}
-                className="absolute inset-0 z-0 rounded-full liquid-segment-indicator"
+                onLayoutAnimationStart={() => setMoving(true)}
+                onLayoutAnimationComplete={() => setMoving(false)}
+                className="absolute inset-0 z-0 rounded-full liquid-segment-indicator smart-segment-lens"
               />
             )}
             {opt.icon && <span className="relative z-10 shrink-0">{opt.icon}</span>}
