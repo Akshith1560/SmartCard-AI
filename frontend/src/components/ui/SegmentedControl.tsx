@@ -39,6 +39,11 @@ export function SegmentedControl<T extends string>({
   const indicatorId = (layoutId || 'seg') + '-' + autoId
   const [pressed, setPressed] = React.useState<T | null>(null)
   const [moving, setMoving] = React.useState(false)
+  const [dragPreview, setDragPreview] = React.useState<T | null>(null)
+  const drag = React.useRef<{ pointer: number; x: number; target: T; moved: boolean } | null>(null)
+  const suppressClick = React.useRef(false)
+  const cancelDrag = () => { drag.current = null; setPressed(null); setDragPreview(null) }
+
   const selectedRef = React.useRef<HTMLButtonElement | null>(null)
   React.useEffect(() => {
     const node = selectedRef.current
@@ -48,7 +53,7 @@ export function SegmentedControl<T extends string>({
     const left = node.offsetLeft
     const right = left + node.offsetWidth
     if (left < track.scrollLeft || right > track.scrollLeft + track.clientWidth) {
-      track.scrollTo({ left: Math.max(0, left - (track.clientWidth - node.offsetWidth) / 2), behavior: reduceMotion ? 'instant' : 'smooth' })
+      track.scrollTo({ left: Math.max(0, left - (track.clientWidth - node.offsetWidth) / 2), behavior: reduceMotion ? 'auto' : 'smooth' })
     }
   }, [value, reduceMotion])
 
@@ -57,8 +62,8 @@ export function SegmentedControl<T extends string>({
       size="compact"
       fluid
       role="tablist"
-      data-moving={moving || undefined}
-      onPointerCancel={() => setPressed(null)}
+      data-moving={(moving || dragPreview !== null) || undefined}
+      onPointerCancel={cancelDrag}
       aria-label={ariaLabel}
       onKeyDown={(e) => {
         if (!options.length) return
@@ -81,6 +86,7 @@ export function SegmentedControl<T extends string>({
     >
       {options.map((opt) => {
         const selected = opt.value === value
+        const lensSelected = opt.value === (dragPreview ?? value)
         return (
           <button
             key={opt.value}
@@ -89,12 +95,37 @@ export function SegmentedControl<T extends string>({
             ref={selected ? selectedRef : undefined}
             aria-selected={selected}
             data-pressed={pressed === opt.value || undefined}
-            onPointerDown={() => setPressed(opt.value)}
-            onPointerUp={() => setPressed(null)}
-            onPointerLeave={() => setPressed(null)}
+            data-segment-value={opt.value}
+            onPointerDown={(e) => {
+              suppressClick.current = false
+              setPressed(opt.value)
+              if (!selected || e.button !== 0) return
+              drag.current = { pointer: e.pointerId, x: e.clientX, target: opt.value, moved: false }
+              e.currentTarget.setPointerCapture(e.pointerId)
+            }}
+            onPointerMove={(e) => {
+              const d = drag.current
+              if (!d || d.pointer !== e.pointerId) return
+              if (!d.moved && Math.abs(e.clientX - d.x) < 6) return
+              d.moved = true
+              const node = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLButtonElement>('[data-segment-value]')
+              const next = options.find(o => o.value === node?.dataset.segmentValue)
+              if (node && e.currentTarget.parentElement?.contains(node) && next) d.target = next.value
+              setDragPreview(d.target)
+            }}
+            onPointerUp={(e) => {
+              const d = drag.current
+              if (d && d.pointer === e.pointerId && d.moved) {
+                suppressClick.current = true
+                if (d.target !== value) onChange(d.target)
+              }
+              cancelDrag()
+            }}
+            onLostPointerCapture={cancelDrag}
+            onPointerLeave={() => { if (!drag.current) setPressed(null) }}
             onBlur={() => setPressed(null)}
             tabIndex={selected ? 0 : -1}
-            onClick={() => onChange(opt.value)}
+            onClick={(e) => { if (suppressClick.current && e.detail !== 0) { suppressClick.current = false; return }; onChange(opt.value) }}
             className={cn(
               'segment-tab relative inline-flex items-center justify-center gap-1.5 font-medium rounded-full shrink-0 transition-colors select-none focus-ring whitespace-nowrap cursor-pointer',
               size === 'sm' ? 'min-h-[36px] px-3.5 text-xs' : 'min-h-[38px] px-3.5 text-xs sm:text-sm',
@@ -103,7 +134,7 @@ export function SegmentedControl<T extends string>({
                 : 'text-[rgb(var(--text-secondary))] hover:text-[rgb(var(--text-primary))]'
             )}
           >
-            {selected && (
+            {lensSelected && (
               <motion.span
                 layoutId={indicatorId}
                 transition={reduceMotion ? { duration: 0 } : SPRING_SNAPPY}
