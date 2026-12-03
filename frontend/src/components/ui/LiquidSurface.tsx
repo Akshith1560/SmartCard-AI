@@ -10,11 +10,17 @@ type LiquidSurfaceProps = React.HTMLAttributes<HTMLElement> & {
   fluid?: boolean
 }
 
+const lensCache = new Map<string, string>()
+const MAX_LENS_CACHE = 32
+
 // Red and green encode the horizontal and vertical direction of refraction.
 // A neutral centre leaves content untouched. The curved rim bends it inward.
 function makeLensMap(width: number, height: number, radius: number) {
+  const key = [width, height, radius].join(':')
+  const cached = lensCache.get(key)
+  if (cached) return cached
   const canvas = document.createElement('canvas')
-  const resolution = Math.min(1, 480 / Math.max(width, height))
+  const resolution = Math.min(1, 384 / Math.max(width, height))
   canvas.width = Math.max(1, Math.round(width * resolution))
   canvas.height = Math.max(1, Math.round(height * resolution))
   const context = canvas.getContext('2d')
@@ -41,7 +47,13 @@ function makeLensMap(width: number, height: number, radius: number) {
     }
   }
   context.putImageData(pixels, 0, 0)
-  return canvas.toDataURL()
+  const map = canvas.toDataURL()
+  if (lensCache.size >= MAX_LENS_CACHE) {
+    const oldest = lensCache.keys().next().value
+    if (oldest !== undefined) lensCache.delete(oldest)
+  }
+  lensCache.set(key, map)
+  return map
 }
 
 function LensDefinition({ id, map, strength }: { id: string; map: string; strength: number }) {
@@ -68,18 +80,48 @@ export const LiquidSurface = React.forwardRef<HTMLElement, LiquidSurfaceProps>(f
   useEffect(() => {
     const node = ref.current
     if (!node || !window.ResizeObserver || !CSS.supports('backdrop-filter', 'url("#lens")')) return
+    const transparency = window.matchMedia('(prefers-reduced-transparency: reduce)')
+    const contrast = window.matchMedia('(prefers-contrast: more)')
     let lastSize = ''
-    const observer = new ResizeObserver(() => {
-      const width = node.offsetWidth
-      const height = node.offsetHeight
-      const radius = parseFloat(getComputedStyle(node).borderTopLeftRadius) || 0
-      const key = [width, height, radius].join(',')
-      if (!width || !height || key === lastSize) return
-      lastSize = key
-      setMap(makeLensMap(width, height, radius))
-    })
+    let frame = 0
+    const sample = () => {
+      if (frame) window.cancelAnimationFrame(frame)
+      frame = window.requestAnimationFrame(() => {
+        frame = 0
+        if (transparency.matches || contrast.matches ||
+          document.documentElement.matches('.reduced-transparency,.high-contrast')) {
+          lastSize = ''
+          setMap('')
+          return
+        }
+        const width = node.offsetWidth
+        const height = node.offsetHeight
+        const rawRadius = getComputedStyle(node).borderTopLeftRadius
+        const radius = rawRadius.endsWith('%')
+          ? Math.min(width, height) * (parseFloat(rawRadius) / 100)
+          : parseFloat(rawRadius) || 0
+        const key = [width, height, radius].join(',')
+        if (!width || !height || key === lastSize) return
+        lastSize = key
+        setMap(makeLensMap(width, height, radius))
+      })
+    }
+    const observer = new ResizeObserver(sample)
     observer.observe(node)
-    return () => observer.disconnect()
+    const preferenceObserver = new MutationObserver(sample)
+    preferenceObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
+    transparency.addEventListener('change', sample)
+    contrast.addEventListener('change', sample)
+    window.addEventListener('liquid-surface-resample', sample)
+    sample()
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame)
+      observer.disconnect()
+      preferenceObserver.disconnect()
+      transparency.removeEventListener('change', sample)
+      contrast.removeEventListener('change', sample)
+      window.removeEventListener('liquid-surface-resample', sample)
+    }
   }, [])
 
   return (
