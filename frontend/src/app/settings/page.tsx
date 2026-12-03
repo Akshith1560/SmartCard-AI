@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useTheme } from 'next-themes'
-import { Check, Moon, Shield, Sun, Monitor, Sliders } from 'lucide-react'
+import { Check, Moon, Shield, Sun, Monitor, Sliders, Box } from 'lucide-react'
 import { AppShell } from '@/components/layout/AppShell'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
@@ -12,7 +12,13 @@ import { SegmentedControl } from '@/components/ui/SegmentedControl'
 import { Select } from '@/components/ui/Select'
 import { Switch } from '@/components/ui/Switch'
 import { authApi, nextgenApi } from '@/lib/api/endpoints'
+import { getStoredToken } from '@/lib/api/client'
 import { useAuthStore } from '@/lib/stores/authStore'
+import {
+  resolveEffectiveSpatialTier,
+  useSpatialQualityStore,
+  type SpatialQualityMode,
+} from '@/lib/stores/spatialQualityStore'
 
 const WIDGET_OPTIONS = [
   ['savings_summary', 'Monthly Savings Metric Cards'],
@@ -24,6 +30,16 @@ const WIDGET_OPTIONS = [
 export default function SettingsPage() {
   const { theme, setTheme } = useTheme()
   const { user, setUser } = useAuthStore()
+  const {
+    qualityMode,
+    capabilities,
+    downgradedTier,
+    measuredFps,
+    hydrated: spatialHydrated,
+    hydrate: hydrateSpatial,
+    setQualityMode,
+    resetDowngrade,
+  } = useSpatialQualityStore()
   const [mounted, setMounted] = useState(false)
   const [fullName, setFullName] = useState('Aarav Mehta')
   const [upiOnly, setUpiOnly] = useState(false)
@@ -58,6 +74,10 @@ export default function SettingsPage() {
   }, [user])
 
   useEffect(() => {
+    if (!spatialHydrated) hydrateSpatial()
+  }, [spatialHydrated, hydrateSpatial])
+
+  useEffect(() => {
     let saved = false
     try {
       saved = window.localStorage.getItem('smartcard-reduced-transparency') === 'true'
@@ -83,6 +103,7 @@ export default function SettingsPage() {
   }, [highContrast])
 
   useEffect(() => {
+    if (!getStoredToken()) return
     nextgenApi
       .getPersonalisation()
       .then((p) => {
@@ -155,6 +176,55 @@ export default function SettingsPage() {
               { value: 'system', label: 'Adaptive', icon: <Monitor className="w-4 h-4" /> },
             ]}
           />
+        </Card>
+
+        <Card className="space-y-4">
+          <div>
+            <h2 className="text-headline flex items-center gap-2">
+              <Box className="w-4 h-4 text-primary-600 dark:text-primary-400" aria-hidden="true" /> Spatial 3D &amp; Graphics Quality
+            </h2>
+            <p className="text-footnote text-[rgb(var(--text-secondary))] mt-0.5">
+              Choose how interactive card geometry and optical highlights render in Wallet Studio. Saved locally per device.
+            </p>
+          </div>
+          <div className="overflow-x-auto no-scrollbar pb-1">
+            <SegmentedControl
+              layoutId="settings-spatial-quality"
+              ariaLabel="Spatial 3D graphics quality"
+              value={spatialHydrated ? qualityMode : 'auto'}
+              onChange={(nextQuality) => {
+                resetDowngrade()
+                setQualityMode(nextQuality as SpatialQualityMode)
+              }}
+              options={[
+                { value: 'auto', label: 'Auto' },
+                { value: 'high', label: 'High (Reflections)' },
+                { value: 'balanced', label: 'Balanced (WebGL2)' },
+                { value: 'off', label: 'Off (2.5D CSS)' },
+              ]}
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-xs text-[rgb(var(--text-secondary))]">
+            <span className="px-2.5 py-1 rounded-full hairline-border bg-[rgb(var(--bg-surface-sub))]">
+              Active tier:{' '}
+              <strong className="text-[rgb(var(--text-primary))]">
+                {spatialHydrated
+                  ? resolveEffectiveSpatialTier(qualityMode, capabilities, downgradedTier).toUpperCase()
+                  : 'AUTO'}
+              </strong>
+            </span>
+            <span className="px-2.5 py-1 rounded-full hairline-border bg-[rgb(var(--bg-surface-sub))]">
+              WebGL2: {capabilities.webgl2Supported ? 'Supported' : 'Unavailable (2.5D fallback)'}
+            </span>
+            <span className="px-2.5 py-1 rounded-full hairline-border bg-[rgb(var(--bg-surface-sub))]">
+              WebGPU Probe: {capabilities.webgpuSupported ? 'Adapter Detected' : 'Unavailable'}
+            </span>
+            {measuredFps !== null && (
+              <span className="px-2.5 py-1 rounded-full hairline-border bg-[rgb(var(--bg-surface-sub))] tabular-nums">
+                Measured: {measuredFps} fps
+              </span>
+            )}
+          </div>
         </Card>
 
         <Card>

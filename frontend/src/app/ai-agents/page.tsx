@@ -107,6 +107,19 @@ function statusBadgeVariant(status: string): BadgeVariant {
   }
 }
 
+function providerStatusLabel(status: string): string {
+  switch (status) {
+    case 'MISSING_API_KEY':
+      return 'Configuration Required'
+    case 'AUTHENTICATION_FAILED':
+      return 'Authentication Failed'
+    case 'RATE_LIMITED':
+      return 'Rate Limited'
+    default:
+      return status
+  }
+}
+
 export default function AIAgentsHubPage() {
   const [liveStatus, setLiveStatus] = useState<Record<string, unknown> | null>(null)
   const [backendOffline, setBackendOffline] = useState(false)
@@ -522,8 +535,13 @@ export default function AIAgentsHubPage() {
                       {isFallback ? 'Non-Generative Deterministic Fallback' : 'External Generative AI Adapter'}
                     </span>
                   </div>
-                  <Badge variant={statusBadgeVariant(st)}>{st}</Badge>
+                  <Badge variant={statusBadgeVariant(st)}>{providerStatusLabel(st)}</Badge>
                 </div>
+                {st === 'MISSING_API_KEY' && (
+                  <p className="text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                    Missing API key on backend server — deterministic fallback remains active.
+                  </p>
+                )}
                 <p className="text-[11px] font-mono text-[rgb(var(--text-secondary))] break-all">{String(p.billing_mode)}</p>
                 <p className="text-xs text-[rgb(var(--text-secondary))]">{String(p.notes)}</p>
                 {availModels.length > 0 && prov !== 'mock' && (

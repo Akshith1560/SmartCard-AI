@@ -3,6 +3,8 @@
 > **Purpose:** Dedicated living R&D registry under the **SmartCard Continuous Innovation Directive** to evolve SmartCard AI into a universal financial intelligence platform helping people make better decisions **before, during, and after spending**.
 >
 > **Core Rule:** Every proposal is evaluated for genuine financial utility, mathematical accuracy, reliability, privacy, and accessibility—never futuristic fluff.
+>
+> **Verified Live Implementation Status (`2026-12-03`):** All 10 proposals (`IL-01`–`IL-10`) are seeded in `innovation_proposals`, served at `GET /api/v1/innovation/proposals` & `/innovation-lab` with expandable specification disclosures across 11 filter categories, and support authenticated idempotent per-user voting (`POST`/`DELETE /api/v1/innovation/proposals/{proposal_id}/upvote` backed by `innovation_proposal_votes` from Alembic `a4d8e2c19f01`). Note: Several concepts explored in these proposals (`IL-02` descriptor decoding, `IL-07` break-even calculator, `IL-09` household planner, `IL-10` 5-language localiser + voice guide) have shipped MVP implementations across Features 76–134, while `IL-03` (split-tender solver), `IL-05` (browser extension), `IL-06` (live RBI AA FIU onboarding), and `IL-08` (live ONDC feed) remain **Planned / Experimental**.
 
 ---
 

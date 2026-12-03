@@ -4,6 +4,6 @@
 .studio p {color:#d1e9e3;line-height:1.5;max-width:31ch;font-size:15px}
 .action {display:inline-flex;align-items:center;min-height:44px;gap:8px;padding:0 16px;border-radius:99px;color:#fff;background:linear-gradient(132deg,#ffffff26,#ffffff05 45%,#ffffff21);border:1px solid #ddfff05e;box-shadow:inset 0 1px 1px #ffffff82,0 4px 12px #0012143d;backdrop-filter:url(#sc-control-lens) saturate(1.4);font-size:14px;font-weight:600;}
 .action:hover {background-color:#ffffff20}
-@media(max-width:580px){.studio {grid-template-columns:1fr;padding:24px;gap:4px}.art {grid-row:1;max-width:280px;width:100%;justify-self:center}.studio h2 {font-size:42px}}
+@media(max-width:740px){.studio {grid-template-columns:1fr;padding:24px;gap:14px}.art {grid-row:1;max-width:360px;width:100%;justify-self:center}.studio h2 {font-size:38px}}
 @media(prefers-reduced-transparency:reduce){.action {background:#275049;backdrop-filter:none}}
 :global(html.reduced-transparency) .action {background:#275049;backdrop-filter:none}
