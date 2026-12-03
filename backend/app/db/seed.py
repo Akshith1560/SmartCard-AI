@@ -17,6 +17,7 @@ from decimal import Decimal
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.security import get_password_hash
 from app.db.base import AsyncSessionLocal, create_all_tables
 from app.models.analytics import SavingsRecord, UserTransaction
@@ -61,6 +62,9 @@ from app.models.users import AdminUser, User, UserPreferences
 
 
 async def seed_if_empty(db: AsyncSession) -> None:
+    # Startup must never populate production with public demo credentials or synthetic offers.
+    if settings.ENVIRONMENT.strip().lower() == "production":
+        return
     count = (await db.execute(select(func.count(Bank.id)))).scalar() or 0
     if count > 0:
         return
@@ -68,6 +72,9 @@ async def seed_if_empty(db: AsyncSession) -> None:
 
 
 async def run_seed(db: AsyncSession) -> None:
+    # Defense in depth for direct callers of the demo seeder.
+    if settings.ENVIRONMENT.strip().lower() == "production":
+        raise RuntimeError("Demonstration data seeding is forbidden in production.")
     now = datetime.now(timezone.utc)
 
     # 1. Users (Demo + Admin + UPI-only)
