@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "status": "proposed mapping; not wired into runtime",
+  "source": [
+    "frontend/src/styles/globals.css",
+    "frontend/src/lib/motion.ts"
+  ],
+  "spacingPx": {
+    "xs": 4,
+    "sm": 8,
+    "md": 16,
+    "lg": 24,
+    "xl": 32
+  },
+  "radiusPx": {
+    "control": 12,
+    "card": 20,
+    "sheet": 28,
+    "pill": 999
+  },
+  "type": {
+    "family": "system-ui, sans-serif",
+    "bodyPx": 16,
+    "captionPx": 13,
+    "headingPx": 24
+  },
+  "color": {
+    "light": {
+      "surface": "#FFFFFF",
+      "text": "#172033",
+      "accent": "#0058B5"
+    },
+    "dark": {
+      "surface": "#171A22",
+      "text": "#F4F6FA",
+      "accent": "#75B5FF"
+    }
+  },
+  "motion": {
+    "snappy": {
+      "stiffness": 440,
+      "damping": 34,
+      "mass": 0.85
+    },
+    "smooth": {
+      "stiffness": 300,
+      "damping": 30,
+      "mass": 0.9
+    },
+    "gentle": {
+      "stiffness": 220,
+      "damping": 28,
+      "mass": 1
+    },
+    "ease": [
+      0.22,
+      1,
+      0.36,
+      1
+    ]
+  },
+  "accessibility": {
+    "targetPx": 44,
+    "normalTextContrast": 4.5,
+    "largeTextContrast": 3,
+    "reducedMotion": "no spatial or continuous decorative movement"
+  },
+  "material": {
+    "fallback": "opaque semantic surface",
+    "maxInteractiveTiltDeg": 4
+  }
+}
