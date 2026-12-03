@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useTheme } from 'next-themes'
+import { motion, useReducedMotion } from 'framer-motion'
 import {
   Award,
   BarChart3,
@@ -99,7 +100,8 @@ export function AppShell({
 }) {
   const pathname = usePathname()
   const router = useRouter()
-  const { theme, resolvedTheme, setTheme } = useTheme()
+  const { resolvedTheme, setTheme } = useTheme()
+  const reduceMotion = useReducedMotion()
   const { user, isDemoMode, isOfflineFallback, initialize, enterDemoMode, logout } = useAuthStore()
   const [voiceActive, setVoiceActive] = useState(false)
   const [quickJumpOpen, setQuickJumpOpen] = useState(false)
@@ -185,7 +187,7 @@ export function AppShell({
     <div className="min-h-screen text-[rgb(var(--text-primary))] flex">
       {/* The document backdrop continues beneath the floating sidebar. */}
 
-      <LiquidSurface as="aside" size="large" className="hidden lg:flex lg:w-[256px] lg:flex-col lg:fixed lg:top-3 lg:bottom-3 lg:left-3 rounded-[28px] px-3.5 py-4 justify-between z-30">
+      <LiquidSurface as="aside" size="large" className="hidden lg:flex lg:w-[256px] lg:flex-col lg:fixed lg:top-3 lg:bottom-3 lg:left-3 smart-spatial-sidebar rounded-[28px] px-3.5 py-4 justify-between z-30">
         <div className="space-y-3 flex-1 min-h-0 flex flex-col">
           <div className="flex items-center justify-between gap-2 px-2 shrink-0">
             <Link href="/dashboard" className="flex items-center gap-2.5 focus-ring rounded-xl py-0.5">
@@ -314,7 +316,7 @@ export function AppShell({
       {/* Main Content Canvas */}
       <div className="flex-1 flex flex-col min-w-0 pb-24 lg:pb-10">
         {/* Floating Translucent Header */}
-        <LiquidSurface as="header" size="large" className="sticky top-0 z-20 min-h-[60px] border-b border-black/[0.06] dark:border-white/[0.08] liquid-header px-3 sm:px-8 lg:pl-[284px] py-2.5 flex items-center justify-between gap-2 sm:gap-4 max-w-full">
+        <LiquidSurface as="header" size="large" className="sticky top-0 z-20 min-h-[60px] border-b border-black/[0.06] dark:border-white/[0.08] liquid-header smart-spatial-header px-3 sm:px-8 lg:pl-[284px] py-2.5 flex items-center justify-between gap-2 sm:gap-4 max-w-full">
           <div className="min-w-0 flex-1 flex items-center gap-2.5">
             <LiquidSurface as="button" type="button" size="compact" fluid
               aria-label="Open navigation menu"
@@ -377,7 +379,7 @@ export function AppShell({
               type="button"
               aria-label="Toggle appearance"
               onClick={() => {
-                setTheme(theme === 'dark' ? 'light' : 'dark')
+                setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')
                 const resample = () => window.dispatchEvent(new Event('liquid-surface-resample'))
                 window.requestAnimationFrame(() => window.requestAnimationFrame(resample))
                 window.setTimeout(resample, 380)
@@ -451,7 +453,7 @@ export function AppShell({
         aria-label="Mobile navigation"
         className="lg:hidden fixed bottom-2.5 inset-x-2.5 z-30 flex items-center gap-2 max-w-[460px] mx-auto safe-pb pointer-events-none"
       >
-        <LiquidSurface size="compact" fluid className="rounded-full p-1 grid grid-cols-4 flex-1 min-w-0 pointer-events-auto">
+        <LiquidSurface size="compact" fluid className="smart-spatial-dock rounded-full p-1 grid grid-cols-4 flex-1 min-w-0 pointer-events-auto">
           {MOBILE_TABS.map((tab) => {
             const active = pathname === tab.href || pathname.startsWith(`${tab.href}/`)
             const Icon = tab.icon
@@ -461,14 +463,15 @@ export function AppShell({
                 href={tab.href}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'flex flex-col items-center justify-center gap-0.5 min-h-[46px] px-1 text-[10px] font-medium transition-all rounded-full focus-ring min-w-0',
+                  'smart-dock-tab relative isolate flex flex-col items-center justify-center gap-0.5 min-h-[48px] px-1 text-[10px] font-medium rounded-full focus-ring min-w-0',
                   active
-                    ? 'bg-[rgb(var(--bg-surface))] text-primary-600 dark:text-primary-400 font-semibold shadow-card'
+                    ? 'text-primary-600 dark:text-primary-400 font-semibold'
                     : 'text-[rgb(var(--text-secondary))] hover:text-[rgb(var(--text-primary))]'
                 )}
               >
-                <Icon className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
-                <span className="truncate max-w-full">{tab.label}</span>
+                {active && <motion.span aria-hidden="true" layoutId="smart-dock-selection" transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 440, damping: 34 }} className="smart-dock-selection absolute inset-0 -z-10 rounded-full liquid-segment-indicator" />}
+                <Icon className="smart-dock-symbol w-[20px] h-[20px] shrink-0" aria-hidden="true" />
+                <span className="relative truncate max-w-full">{tab.label}</span>
               </Link>
             )
           })}
