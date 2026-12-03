@@ -8,3 +8,43 @@
     radial-gradient(ellipse 640px 420px at 5% 18rem, rgb(46 113 108 / .33), transparent 80%),
     radial-gradient(ellipse 580px 320px at 4% 44rem, rgb(88 76 135 / .28), transparent 80%);
 }
+
+
+/* SmartCard spatial chrome — keep financial content on legible opaque surfaces. */
+.smart-spatial-sidebar {
+  --lens-fill: rgb(248 250 255 / .54);
+  --rim-light: rgb(255 255 255 / .96);
+  --lens-shadow: rgb(29 44 79 / .22);
+  box-shadow: inset 1px 1px 1px var(--rim-light), inset -1px -1px 1px rgb(255 255 255 / .35), 0 16px 48px -16px var(--lens-shadow);
+}
+.dark .smart-spatial-sidebar { --lens-fill: rgb(25 31 42 / .62); --rim-light: rgb(255 255 255 / .32); --lens-shadow: rgb(0 0 0 / .62); }
+.smart-spatial-header {
+  --lens-fill: rgb(248 250 255 / .72);
+  -webkit-backdrop-filter: saturate(1.35) blur(8px);
+  backdrop-filter: var(--lens-filter) blur(8px);
+}
+.dark .smart-spatial-header { --lens-fill: rgb(18 23 32 / .76); }
+.smart-spatial-dock {
+  --lens-fill: rgb(248 250 255 / .68);
+  padding: 5px;
+  box-shadow: inset 1px 1px 1px var(--rim-light), inset -1px -1px 1px rgb(255 255 255 / .26), 0 10px 32px rgb(22 34 56 / .18);
+}
+.dark .smart-spatial-dock { --lens-fill: rgb(32 40 52 / .70); }
+.smart-dock-selection {
+  --lens-fill: rgb(255 255 255 / .62);
+  border: 1px solid rgb(255 255 255 / .62);
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / .85), 0 3px 8px rgb(28 43 68 / .11);
+}
+.dark .smart-dock-selection { --lens-fill: rgb(208 226 250 / .19); border-color: rgb(255 255 255 / .25); box-shadow: inset 0 1px 1px rgb(255 255 255 / .3); }
+.smart-dock-symbol { stroke-width: 1.8; }
+.smart-dock-tab[aria-current="page"] .smart-dock-symbol { stroke-width: 2.4; filter: drop-shadow(0 1px 1px rgb(var(--accent-primary) / .16)); }
+@media (prefers-reduced-motion: no-preference) {
+  .smart-dock-symbol { transition: transform 230ms var(--ease-spring), stroke-width 180ms ease; }
+  .smart-dock-tab:active .smart-dock-symbol { transform: scale(.86); }
+  .smart-dock-tab[aria-current="page"] .smart-dock-symbol { animation: smart-symbol-select 340ms var(--ease-out) both; }
+  @keyframes smart-symbol-select { 0% { transform: scale(.88); } 55% { transform: scale(1.12); } 100% { transform: scale(1); } }
+}
+@media (prefers-contrast: more), (prefers-reduced-transparency: reduce) {
+  .smart-spatial-sidebar, .smart-spatial-header, .smart-spatial-dock, .smart-dock-selection { background: rgb(var(--bg-surface)); backdrop-filter: none; -webkit-backdrop-filter: none; border-color: rgb(var(--separator) / .58); }
+}
+html:is(.high-contrast,.reduced-transparency) :is(.smart-spatial-sidebar,.smart-spatial-header,.smart-spatial-dock,.smart-dock-selection) { background: rgb(var(--bg-surface)); backdrop-filter: none; -webkit-backdrop-filter: none; border-color: rgb(var(--separator) / .58); }
