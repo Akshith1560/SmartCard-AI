@@ -91,3 +91,42 @@ html:is(.high-contrast,.reduced-transparency) :is(.smart-spatial-sidebar,.smart-
 }
 html:is(.high-contrast,.reduced-transparency) :is(.smart-spatial-sidebar,.smart-spatial-dock,.smart-dock-selection) { background: rgb(var(--bg-surface)); backdrop-filter: none; -webkit-backdrop-filter: none; }
 html.high-contrast .smart-symbol-secondary { opacity: 1; }
+
+
+/* Interaction lens: geometry stays tied to the native input's fixed 40px thumb.
+   Only the visual lens expands, so minimum/maximum positions do not drift. */
+.smart-range .lg-range-thumb {
+  --lens-fill: rgb(250 253 255 / .50);
+  border-color: rgb(255 255 255 / .86);
+  box-shadow: inset 0 1px 2px rgb(255 255 255 / .95), inset 0 -2px 3px rgb(75 102 139 / .17), 0 3px 9px rgb(28 43 68 / .18);
+  transition: width 300ms var(--ease-spring), height 300ms var(--ease-spring), background-color 180ms ease, box-shadow 180ms ease;
+}
+.dark .smart-range .lg-range-thumb { --lens-fill: rgb(200 224 250 / .23); border-color: rgb(255 255 255 / .32); }
+.smart-range[data-dragging] .lg-range-thumb {
+  width: calc(54px + var(--lens-stretch, 0) * 14px);
+  height: 34px;
+  --lens-fill: rgb(244 252 255 / .18);
+  box-shadow: inset 0 1px 2px rgb(255 255 255 / .85), inset 0 -2px 4px rgb(75 102 139 / .15), 0 6px 15px rgb(28 43 68 / .18);
+}
+.dark .smart-range[data-dragging] .lg-range-thumb { --lens-fill: rgb(184 217 250 / .13); }
+.segment-track { position: relative; scroll-padding-inline: 8px; }
+.smart-segment-lens {
+  --lens-fill: rgb(255 255 255 / .42);
+  border-color: rgb(255 255 255 / .78);
+  box-shadow: inset 0 1px 2px rgb(255 255 255 / .9), inset 0 -1px 2px rgb(75 102 139 / .15), 0 3px 9px rgb(28 43 68 / .16);
+  transition: scale 270ms var(--ease-spring), background-color 180ms ease;
+}
+.dark .smart-segment-lens { --lens-fill: rgb(210 228 250 / .21); border-color: rgb(255 255 255 / .28); }
+.segment-track[data-moving] .smart-segment-lens, .segment-tab[data-pressed] .smart-segment-lens { scale: 1.035 1.12; --lens-fill: rgb(248 252 255 / .20); }
+.dark .segment-track[data-moving] .smart-segment-lens, .dark .segment-tab[data-pressed] .smart-segment-lens { --lens-fill: rgb(210 228 250 / .13); }
+.smart-sidebar-selection { --lens-fill: rgb(255 255 255 / .64); box-shadow: inset 0 1px 1px rgb(255 255 255 / .86), 0 2px 7px rgb(28 43 68 / .11); }
+.dark .smart-sidebar-selection { --lens-fill: rgb(210 228 250 / .16); }
+@media (prefers-reduced-motion: reduce) {
+  .smart-range .lg-range-thumb, .smart-segment-lens { transition: none; }
+  .segment-track[data-moving] .smart-segment-lens, .segment-tab[data-pressed] .smart-segment-lens { scale: 1; }
+  .smart-range[data-dragging] .lg-range-thumb { width: 40px; height: 26px; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .smart-range .lg-range-thumb, .smart-segment-lens, .smart-sidebar-selection { background: rgb(var(--bg-surface)); backdrop-filter: none; -webkit-backdrop-filter: none; border-color: rgb(var(--separator) / .58); }
+}
+html:is(.high-contrast,.reduced-transparency) :is(.smart-range .lg-range-thumb,.smart-segment-lens,.smart-sidebar-selection) { background: rgb(var(--bg-surface)); backdrop-filter: none; -webkit-backdrop-filter: none; border-color: rgb(var(--separator) / .58); }
