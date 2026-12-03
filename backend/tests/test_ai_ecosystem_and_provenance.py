@@ -60,7 +60,14 @@ def test_production_secret_safety_guard():
     with pytest.raises(RuntimeError):
         unsafe.validate_production_safety()
 
-    safe = Settings(ENVIRONMENT="production", SECRET_KEY="a" * 64)
+    safe = Settings(
+        _env_file=None,
+        ENVIRONMENT="production",
+        SECRET_KEY="test-only-0123456789-abcdefgh-ABCDEFGH",
+        DATABASE_URL="postgresql+asyncpg://test:test@localhost/test",
+        ALLOWED_ORIGINS=["https://example.com"],
+        DEBUG=False,
+    )
     safe.validate_production_safety()
 
 
