@@ -236,13 +236,15 @@ export function AppShell({
                       <Link
                         key={item.href}
                         href={item.href}
+                        aria-current={active ? 'page' : undefined}
                         className={cn(
-                          'flex items-center gap-2.5 px-2.5 min-h-[33px] rounded-[10px] text-[13px] font-medium transition-all focus-ring',
+                          'smart-sidebar-item relative isolate flex items-center gap-2.5 px-2.5 min-h-[36px] rounded-[12px] text-[13px] font-medium transition-colors focus-ring',
                           active
-                            ? 'bg-[rgb(var(--bg-surface))] text-[rgb(var(--text-primary))] font-semibold shadow-card'
+                            ? 'text-[rgb(var(--text-primary))] font-semibold'
                             : 'text-[rgb(var(--text-secondary))] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] hover:text-[rgb(var(--text-primary))]'
                         )}
                       >
+                        {active && <motion.span aria-hidden="true" layoutId="smart-sidebar-selection" transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 440, damping: 34 }} className="smart-sidebar-selection absolute inset-0 -z-10 liquid-segment-indicator rounded-[12px]" />}
                         <Icon
                           className={cn(
                             'w-4 h-4 shrink-0',
