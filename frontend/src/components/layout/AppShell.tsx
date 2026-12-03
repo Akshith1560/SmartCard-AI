@@ -44,6 +44,7 @@ import { Badge } from '@/components/ui/Badge'
 import { Sheet } from '@/components/ui/Sheet'
 import { LiveActivityCapsule } from '@/components/layout/LiveActivityCapsule'
 import { LiquidSurface } from '@/components/ui/LiquidSurface'
+import { SmartSymbol, type SmartSymbolName } from '@/components/ui/SmartSymbol'
 
 interface NavItem {
   href: string
@@ -80,11 +81,11 @@ const SECTIONS: NavItem['section'][] = [
   'AI & Ecosystem',
 ]
 
-const MOBILE_TABS = [
-  { href: '/dashboard', label: 'Home', icon: Home },
-  { href: '/analyse', label: 'Smart Pay', icon: Sparkles },
-  { href: '/wallet', label: 'Wallet', icon: CreditCard },
-  { href: '/offers', label: 'Offers', icon: Compass },
+const MOBILE_TABS: { href: string; label: string; symbol: SmartSymbolName }[] = [
+  { href: '/dashboard', label: 'Home', symbol: 'home' },
+  { href: '/analyse', label: 'Smart Pay', symbol: 'intelligence' },
+  { href: '/wallet', label: 'Wallet', symbol: 'wallet' },
+  { href: '/offers', label: 'Offers', symbol: 'offers' },
 ]
 
 export function AppShell({
@@ -456,7 +457,6 @@ export function AppShell({
         <LiquidSurface size="compact" fluid className="smart-spatial-dock rounded-full p-1 grid grid-cols-4 flex-1 min-w-0 pointer-events-auto">
           {MOBILE_TABS.map((tab) => {
             const active = pathname === tab.href || pathname.startsWith(`${tab.href}/`)
-            const Icon = tab.icon
             return (
               <Link
                 key={tab.href}
@@ -470,7 +470,7 @@ export function AppShell({
                 )}
               >
                 {active && <motion.span aria-hidden="true" layoutId="smart-dock-selection" transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 440, damping: 34 }} className="smart-dock-selection absolute inset-0 -z-10 rounded-full liquid-segment-indicator" />}
-                <Icon className="smart-dock-symbol w-[20px] h-[20px] shrink-0" aria-hidden="true" />
+                <SmartSymbol name={tab.symbol} active={active} mode={active ? 'gradient' : 'hierarchical'} className="smart-dock-symbol w-[22px] h-[22px] shrink-0" />
                 <span className="relative truncate max-w-full">{tab.label}</span>
               </Link>
             )
@@ -482,7 +482,7 @@ export function AppShell({
           aria-expanded={mobileMoreOpen}
           className="w-12 h-12 rounded-full flex items-center justify-center text-[rgb(var(--text-primary))] focus-ring shrink-0 pointer-events-auto"
         >
-          <LayoutGrid className="w-5 h-5 text-primary-600 dark:text-primary-400" aria-hidden="true" />
+          <SmartSymbol name="workspaces" mode="hierarchical" className="w-[22px] h-[22px]" />
         </LiquidSurface>
       </nav>
 
