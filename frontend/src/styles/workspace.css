@@ -130,3 +130,22 @@ html.high-contrast .smart-symbol-secondary { opacity: 1; }
   .smart-range .lg-range-thumb, .smart-segment-lens, .smart-sidebar-selection { background: rgb(var(--bg-surface)); backdrop-filter: none; -webkit-backdrop-filter: none; border-color: rgb(var(--separator) / .58); }
 }
 html:is(.high-contrast,.reduced-transparency) :is(.smart-range .lg-range-thumb,.smart-segment-lens,.smart-sidebar-selection) { background: rgb(var(--bg-surface)); backdrop-filter: none; -webkit-backdrop-filter: none; border-color: rgb(var(--separator) / .58); }
+
+
+/* The selected control captures an intentional drag; other options still
+   allow the horizontally overflowing strip to be scrolled normally. */
+.segment-tab[aria-selected="true"] { touch-action: pan-y; }
+.segment-track[data-moving] .smart-segment-lens {
+  z-index: 20;
+  pointer-events: none;
+  background-image: linear-gradient(155deg, rgb(255 255 255 / .10), transparent 62%);
+  --lens-fill: rgb(248 252 255 / .11);
+}
+.dark .segment-track[data-moving] .smart-segment-lens { --lens-fill: rgb(210 228 250 / .08); }
+@media (prefers-contrast: more), (prefers-reduced-transparency: reduce) {
+  .segment-track[data-moving] .smart-segment-lens { z-index: 0; background: rgb(var(--bg-surface)); }
+}
+html:is(.high-contrast,.reduced-transparency) .segment-track[data-moving] .smart-segment-lens { z-index: 0; background: rgb(var(--bg-surface)); }
+@media (forced-colors: active) {
+  .smart-segment-lens, .smart-sidebar-selection { border: 2px solid Highlight; background: Canvas; }
+}
