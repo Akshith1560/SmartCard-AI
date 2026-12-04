@@ -17,6 +17,7 @@ from sqlalchemy.orm import selectinload
 from app.models.ai_ecosystem import FinancialDataReviewItem
 from app.models.banks import CardProduct
 from app.models.offers import Offer, VerificationStatus
+from app.services.intelligence.source_provenance import classify_source_url
 
 SOURCE_TIER_HIERARCHY = [
     ("TIER_1_OFFICIAL_BANK", 1, "Official Bank / Issuer Website"),
@@ -35,21 +36,7 @@ class FinancialDataPipeline:
 
     @staticmethod
     def classify_source_tier(source_url: Optional[str]) -> str:
-        if not source_url:
-            return "TIER_5_SECONDARY"
-        low = source_url.lower()
-        if ".pdf" in low or "terms" in low or "mitc" in low:
-            return "TIER_2_OFFICIAL_TC"
-        bank_domains = (
-            "hdfcbank", "sbicard", "icicibank", "axisbank", "kotak", "yesbank",
-            "indusind", "rblbank", "idfcfirstbank", "federalbank", "aubank",
-            "sc.com", "americanexpress", "hsbc", "npci.org.in", "rbi.org.in",
-        )
-        if any(dom in low for dom in bank_domains):
-            return "TIER_1_OFFICIAL_BANK"
-        if any(dom in low for dom in ("amazon.in", "flipkart.com", "swiggy.com", "zomato.com", "croma.com")):
-            return "TIER_4_AUTHORIZED_PROVIDER"
-        return "TIER_5_SECONDARY"
+        return classify_source_url(source_url)
 
     async def list_cards_with_provenance(self, limit: int = 50) -> list[dict[str, Any]]:
         res = await self.db.execute(

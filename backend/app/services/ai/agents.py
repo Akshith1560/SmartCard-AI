@@ -399,17 +399,19 @@ class AgentOrchestrator:
             "detail": f"{len(freshness_issues)} matching offers older than 14 days / unverified",
         })
 
-        unverified_claim = not trusted_primary or not source_url
-        auto_stage = bool(payload.get("stage_for_review", False))
+        # A trusted-looking origin is not evidence that the submitted claim
+        # appears in the source. This agent currently searches the local
+        # catalog, not the contents of the submitted URL. Keep claims pending.
+        unverified_claim = True
         staged_id = None
-        if auto_stage or unverified_claim:
+        if unverified_claim:
             item = await self.pipeline.enqueue_review(
                 entity_type="OFFER",
                 entity_label=str(payload.get("entity_label") or claim[:80]),
                 source_tier=tier,
                 source_url=source_url or None,
                 candidate_payload={"claim": claim, "merchant_hint": merchant_hint},
-                conflict_reason="Missing Tier 1–3 official source URL or secondary claim queued for human approval.",
+                conflict_reason="Submitted claim has not been independently checked against source content.",
             )
             staged_id = str(item.id)
             tool_trace.append({
@@ -420,7 +422,7 @@ class AgentOrchestrator:
 
         warnings: list[str] = []
         if unverified_claim:
-            warnings.append("Claim lacks a verified Tier 1–3 official issuer/bank URL; staged for mandatory human review.")
+            warnings.append("Source origin is classified, but claim content is unverified; staged for human review.")
         if freshness_issues:
             warnings.append(f"{len(freshness_issues)} related catalog offer(s) require freshness re-verification.")
 
@@ -432,7 +434,7 @@ class AgentOrchestrator:
             "matched_cards_count": len(matching_cards),
             "matched_offers": [o.title for o in matching_offers],
             "stale_offers_flagged": freshness_issues,
-            "policy_note": "Secondary or unsourced financial claims never modify active rules without admin verification.",
+            "policy_note": "URL classification is not claim verification; submitted claims require evidence and human review.",
         }
         summary = (
             f"Research audit classified source as {tier} (trusted_primary={trusted_primary}, "
