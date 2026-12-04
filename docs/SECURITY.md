@@ -1,75 +1,71 @@
 # SmartCard AI — Security, Privacy & Regulatory Governance
 
-> **Scope:** Security architecture, sensitive data prohibitions, encryption controls, DPDP Act & RBI alignment notes, and responsible disclosure.  
-> **Honesty Standard:** SmartCard AI implements industry-standard security controls by design. It does **not** claim formal ISO 27001, SOC 2, or PCI-DSS certification unless independently audited and certified.
+> **Authoritative Code References:** [`backend/app/core/security.py`](../backend/app/core/security.py), [`backend/app/core/config.py`](../backend/app/core/config.py), [`backend/app/middleware/security_headers.py`](../backend/app/middleware/security_headers.py), [`backend/app/services/ai/router.py`](../backend/app/services/ai/router.py)  
+> **Reconciled:** 2026-12-03  
+> **Honesty Standard:** Controls documented here are verified directly in application code and automated tests. SmartCard AI does **not** claim external SOC 2 Type II, ISO 27001, or PCI-DSS QSA certification unless independently audited.
 
 ---
 
-## 1. Strict Data Non-Collection Policy (Zero Sensitive Credential Storage)
+## 1. Strict Zero-Credential Policy (Out of PCI-DSS CDE Scope by Design)
 
-SmartCard AI is architected to remain **out of PCI-DSS Cardholder Data Environment (CDE) scope** by design. The platform **NEVER collects, processes, transmits, or stores**:
-
-- Full 15/16/19-digit credit or debit card numbers (PAN)
+SmartCard AI **never collects, transmits, logs, or stores**:
+- Full 12–19 digit credit or debit card numbers (PAN)
 - CVV / CVC / CID security codes
-- ATM or UPI PINs / MPINs
+- ATM PINs, MPINs, or UPI PINs
 - One-Time Passwords (OTPs)
 - Internet banking usernames or passwords
-- Aadhaar or raw PAN numbers
+- Aadhaar or raw Income Tax PAN identifiers
 
-### What Payment Method Metadata IS Stored
-Only non-sensitive classification attributes needed for deterministic offer eligibility:
-- Payment rail type (`CREDIT_CARD`, `DEBIT_CARD`, `UPI`, `NET_BANKING`, `WALLET`)
-- Issuing bank and card product variant (e.g., *HDFC Bank — Millennia*)
-- Card network (`VISA`, `MASTERCARD`, `RUPAY`, `AMEX`, `DINERS`)
-- Optional user nickname and **optional last 4 digits** (strictly validated as `^\d{4}$` and masked in UI as `•••• •••• •••• 1234`)
-
----
-
-## 2. Authentication, Session & Access Control
-
-- **Password Hashing:** `bcrypt` via `passlib` with per-password random salt. Plaintext passwords are never logged or persisted.
-- **Token Architecture:** Short-lived JWT access tokens (`HS256`, configurable expiry, default 60 min) paired with refresh tokens (`type: "access"` vs `type: "refresh"` strictly separated to prevent token-type confusion).
-- **Role-Based Access Control (RBAC):**
-  - Standard users can access only their own wallet, recommendations, transactions, analytics, and notifications (`user_id == current_user.id` enforced on every query and mutation).
-  - Administrative routes (`/api/v1/admin/*`) strictly require `is_admin = True` via `get_current_admin_user`.
-- **Minor Protection (Under-18 Safeguard):** If a user's `date_of_birth` indicates age < 18, credit-product recommendations and credit-card addition prompts are restricted in favour of an age-appropriate financial education and UPI/debit/prepaid experience.
+### What Wallet Metadata Is Stored (`payment_methods`)
+- Rail classification (`CREDIT_CARD`, `DEBIT_CARD`, `UPI`, `NET_BANKING`, `WALLET`)
+- Bank and canonical `CardProduct` reference (`card_product_id`)
+- Network (`VISA`, `MASTERCARD`, `RUPAY`, `AMEX`, `DINERS`, `UPI`)
+- User nickname and **optional last 4 digits only**, strictly validated as `^\d{4}$` at Pydantic/API boundaries (verified by `test_full_card_number_rejected_by_validation` rejecting full card numbers).
 
 ---
 
-## 3. Transport, Storage & Application Security Controls
+## 2. Authentication, Passwords, JWTs & RBAC (`security.py`)
 
-- **In-Transit Security:** TLS 1.3 enforced at reverse proxy / edge in production; HTTP security headers (`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`) applied on both Next.js and FastAPI layers.
-- **Input Validation & Sanitisation:** Strict Pydantic v2 schemas (length bounds, regex validation, `Decimal` positivity constraints) and React/Zod client validation prevent XSS and malformed payloads.
-- **SQL Injection Defence:** Parameterised SQLAlchemy 2.0 ORM queries everywhere; zero raw interpolated SQL.
-- **Rate Limiting:** Configurable per-client sliding-window rate limiter middleware protecting auth, recommendation, and AI endpoints against brute-force or abuse.
-- **Audit Logging:** All authentication events, admin mutations, offer verifications, data exports, and account deletions write structured entries to `audit_logs`.
+- **Password Hashing:** Direct `bcrypt` (`rounds=12`, UTF-8 encoded up to 72 bytes per bcrypt limit) via `get_password_hash()` and `verify_password()`. Plaintext passwords never leave registration/login handlers.
+- **Stateless JWT Architecture (`HS256`):**
+  - Access token default TTL: **`60` minutes** (`ACCESS_TOKEN_EXPIRE_MINUTES=60`), tagged `{"type": "access", "sub": "<user_uuid>", "exp": ...}`.
+  - Refresh token default TTL: **`30` days** (`REFRESH_TOKEN_EXPIRE_DAYS=30`), tagged `{"type": "refresh", "sub": "<user_uuid>", "exp": ...}`.
+  - Strict token-type check prevents refresh tokens from authenticating access routes.
+- **Startup Production Secret Guard (`Settings.validate_production_safety`):**
+  - When `ENVIRONMENT` is `production` (case-insensitive) and `SECRET_KEY` matches `CHANGE-THIS-IN-PRODUCTION-USE-256-BIT-KEY` or is shorter than `32` characters, FastAPI raises `RuntimeError` during lifespan startup and refuses to boot (verified by `test_production_secret_safety_guard`).
+- **Role-Based Access Control (RBAC) & Resource Scoping:**
+  - User-owned resources (`payment_methods`, `recommendations/history`, `analytics`, `notifications`, `vault`, `mandates`, `cash_expenses`, `household_groups`, `shopping_passports`, `api_access_grants`) filter strictly by `user_id == current_user.id`.
+  - Admin endpoints (`/api/v1/admin/*`, `PUT /api/v1/ecosystem-ai/models/*`, `PATCH /review-queue/*`, `PATCH /offer-conflicts/*`, `POST /innovation/proposals`) enforce `get_current_admin_user` (`is_admin=True`, `403 Forbidden` otherwise).
+  - Innovation Lab voting requires authentication (`401` when unauthenticated) and enforces atomic DB uniqueness via `UniqueConstraint("proposal_id", "user_id")` on `innovation_proposal_votes` (`a4d8e2c19f01`).
+- **Under-18 Minor Protection (`is_user_minor`):** Users whose `date_of_birth` indicates age `< 18` are blocked from adding `CREDIT_CARD` payment methods (`test_minor_blocked_from_adding_credit_card`) and receive age-appropriate debit/UPI/educational guidance.
+
+---
+
+## 3. Transport, HTTP Security Headers & Rate Limiting
+
+- **Production TLS:** Railway edge proxy (`railway-hikari`) terminates HTTPS for both `frontend-production-aaf3eef2.up.railway.app` and `backend-production-2a4c75aa.up.railway.app`.
+- **FastAPI Middleware (`SecurityAndRateLimitMiddleware` in `security_headers.py`):**
+  - Injects `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, and `Permissions-Policy: camera=(), microphone=(), geolocation=()` on responses. (Next.js `next.config.js` mirrors `X-Frame-Options`, `X-Content-Type-Options`, and `Referrer-Policy`.)
+  - Implements a per-IP per-route-scope bounded sliding window (`60s` window; `RATE_LIMIT_PER_MINUTE=120` default, tightened to `max(20, RATE_LIMIT_PER_MINUTE // 2)` on `/api/v1/auth/login` and `/register`; returns HTTP `429` with `Retry-After: 60`; evicts stale buckets older than `120s` when `len(_buckets) > MAX_BUCKETS (2000)`). Exempt paths: `/health`, `/health/ready`, `/openapi.json`, `/docs`, `/redoc`.
+  - **Architectural Limitation:** Because `_buckets` is process-local memory (not Redis), horizontal multi-worker/multi-replica deployments do not share rate-limit counters without a shared store upgrade.
+- **SQL Injection Defence:** Parameterised SQLAlchemy 2.0 async queries across all endpoints and services (`alembic` uses bound `sa.text`).
 
 ---
 
 ## 4. Indian Regulatory Alignment (DPDP Act 2023 & RBI Guidelines)
 
-- **Digital Personal Data Protection (DPDP) Act Alignment:**
-  - **Explicit Consent:** Registration captures explicit `consent_data_processing` and separate optional `consent_marketing` booleans.
-  - **Consent Management:** Users can toggle non-essential consents anytime in **Settings → Privacy & Security** (`/settings/privacy`).
-  - **Right to Access / Data Portability:** Users can download a complete JSON export of their profile, payment method metadata, queries, recommendations, and transaction records via `GET /api/v1/auth/me/export`.
-  - **Right to Erasure:** Users can permanently delete/deactivate their account and purge personal records via `DELETE /api/v1/auth/me`.
-- **RBI Guidelines & Financial Data Integrity:**
-  - SmartCard AI acts solely as an informational payment optimisation calculator—not a payment aggregator, NBFC, or credit bureau.
-  - Future direct bank/statement synchronisation is scoped exclusively through RBI-licensed Account Aggregators (Sahamati AA ecosystem) rather than credential sharing or unauthorised inbox scraping.
-  - **Note:** Formal legal/compliance sign-off is required before live commercial launch or partner API onboarding.
+- **Explicit Registration Consent:** `users` stores explicit `consent_data_processing` and optional `consent_marketing`, editable via `/settings/privacy`.
+- **Right to Access & Data Portability:**
+  - `GET /api/v1/auth/me/export` returns complete user JSON snapshot.
+  - `GET /api/v1/nextgen/experience/portability-export` supports JSON and CSV bundle export across Vault items, Cash expenses, Logged transactions, and Mandates.
+- **Right to Erasure:** `DELETE /api/v1/auth/me` purges/deactivates the user account cleanly (verified end-to-end in `test_auth_register_login_and_dpdp_export_delete`).
+- **Scope Boundary:** SmartCard AI operates as a transparent informational calculation aid—not a regulated Payment Aggregator (PA), issuer, NBFC, or Licensed FIU. RBI Account Aggregator integration (`IL-06`) remains explicitly `Planned` pending licensed Sahamati TSP/FIU onboarding and legal review.
 
 ---
 
-## 5. AI Safety & Grounding Guardrails
+## 5. AI Privacy & Grounding Safeguards (`router.py`)
 
-- **AI Safety & Grounding Guardrails:**
-  - The Smart Payment Assistant and all **10 specialized AI agents** never invent financial figures.
-  - Natural language intent and classification are routed by [`MultiModelRouter`](../backend/app/services/ai/router.py) with automatic **PII redaction (`redact_pii`)** masking PAN numbers, UPI IDs, emails, and mobile numbers before external calls.
-  - All rupee savings, caps, fees, GST, and EMI figures come directly from `RecommendationEngine`, verified via `verify_numeric_grounding()`.
-- **Production Environment Guardrail:** Setting `ENVIRONMENT=production` with the default placeholder `SECRET_KEY` or a key under 32 characters fails fast at startup (`Settings.validate_production_safety()`).
-
----
-
-## 6. Responsible Disclosure
-
-If you discover a security vulnerability in SmartCard AI, please report it responsibly to **security@smartcard.ai** with reproduction steps and without accessing other users' data.
+Before any prompt reaches an external LLM provider (`google`, `openai`, `ollama`):
+1. `inspect_and_redact_pii()` masks **9 sensitive categories**: `BANK_ACCOUNT`, `CARD_DIGITS`, `IFSC`, `UPI_HANDLE`, `EMAIL`, `PHONE`, `TRANSACTION_REF`, `ADDRESS`, and `PERSON_NAME` while preserving INR monetary values (`₹25,000`, `Rs. 1,500`) needed for calculation routing.
+2. `verify_numeric_grounding()` verifies every cited rupee figure in LLM outputs is a subset of figures computed deterministically by `RecommendationEngine` / backend intelligence services.
+3. API keys (`GEMINI_API_KEY`, `GOOGLE_AI_API_KEY`, `OPENAI_API_KEY`) live only in environment/secret storage and are never returned by `/providers/status`, `/providers/{provider}/verify`, or telemetry logs.

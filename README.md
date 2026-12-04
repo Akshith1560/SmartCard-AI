@@ -1,121 +1,100 @@
 # SmartCard AI — Intelligent Universal Payment Optimisation Platform
 
-> **One purchase. Every possible payment option. One intelligent recommendation.**
+> **One purchase. Every possible payment option. One intelligent recommendation.**  
+> **Live Production Web App:** https://frontend-production-aaf3eef2.up.railway.app  
+> **Live Backend API & Swagger:** https://backend-production-2a4c75aa.up.railway.app/docs  
+> **GitHub Repository:** https://github.com/Akshith1560/SmartCard-AI *(Live production tracks `feature/wallet-liquid-glass` @ `39d3635`)*
 
-SmartCard AI is a transparent, privacy-first fintech platform for India that calculates **real net rupee savings** before you pay—covering **Credit Cards, Debit Cards, UPI, RuPay-on-UPI, Net Banking, Digital Wallets, Gift Cards, Coupons, and EMI vs Full Payment**.
+SmartCard AI is a transparent, privacy-first fintech platform for India that calculates **real net rupee savings** in `Decimal` precision before you pay—covering **Credit Cards, Debit Cards, UPI, RuPay-on-UPI, Net Banking, Digital Wallets, Gift Cards, Coupons, and EMI vs Full Payment**.
 
-Unlike legacy credit-card-only apps, SmartCard AI includes dedicated pathways for **UPI-only users, debit-only users, students, no-card users, and under-18 educational accounts**, never stores CVV/PIN/OTP/full card numbers, and never allows commercial sponsorships to override recommendation rankings.
-
----
-
-## Core Architecture
-
-- **Frontend:** Next.js 14 (App Router), React 18, TypeScript, Tailwind CSS, Framer Motion, Recharts, Zustand, PWA (`public/manifest.json`)
-- **Backend:** FastAPI (async Python), SQLAlchemy 2.0, Pydantic v2, Alembic migrations, JWT + bcrypt auth, sliding-window rate limiting
-- **Database:** PostgreSQL 16 (Docker / production) with portable SQLite (`aiosqlite`) support for zero-setup local development and automated tests
-- **Intelligence Core:** Deterministic `Decimal`-exact financial calculation engine + Pluggable AI Assistant (`mock` deterministic NLP, `openai`, or `google`) grounded strictly in computed figures
+Unlike credit-card-only apps, SmartCard AI includes first-class pathways for **UPI-only users, debit-only users, students, no-card users, and under-18 educational accounts**, never stores CVV/PIN/OTP/full card numbers, and forbids commercial sponsorships from overriding net benefit rankings.
 
 ---
 
-## Key Capabilities & Screens
+## Core Architecture & Status (`v2.0.0`, Reconciled `2026-12-03`)
 
-| Screen | Route | Purpose |
-|---|---|---|
-| Landing | `/` | Product overview, live example math, competitor comparison, FAQ |
-| Authentication | `/auth` | Sign-in, registration with age check & DPDP consent, demo mode |
-| Onboarding | `/onboarding` | 5-step setup (including UPI-only, debit-only, and under-18 safe mode) |
-| Dashboard | `/dashboard` | Monthly savings metrics, wallet overview, active offers |
-| Smart Payment Assistant | `/analyse` | Form & conversational assistant ranking every eligible payment rail |
-| Purchase Audit Trail | `/analyse/[id]` | Step-by-step `Decimal` calculation audit log |
-| Smart Wallet | `/wallet` & `/wallet/add` | Masked payment method inventory (zero CVV/PIN/PAN) |
-| Offer Discovery & Details | `/offers` & `/offers/[id]` | Search, filter, sort, personalised wallet filtering, source & freshness |
-| Rewards & Fee Intelligence | `/rewards` | Conservative 85% realisable point valuations & fee-waiver progress |
-| EMI Intelligence | `/emi` | Full payment vs No-Cost EMI vs Regular reducing-balance EMI + 18% GST |
-| Spending Analytics | `/analytics` | Category pie chart, monthly savings trend, payment-rail breakdown |
-| Missed Savings Detector | `/analytics/missed` | Retrospective savings audit distinguishing estimates vs verified losses |
-| Notifications | `/notifications` | Offer expiry, reward expiry, fee milestones, missed-savings alerts |
-| Financial Education | `/learn` | Plain-English guides, interactive point calculator, financial glossary |
-| Profile, Settings & Privacy | `/profile`, `/settings`, `/settings/privacy` | Personalisation Studio (134), DPDP & CSV/JSON Portability Centre (129), erasure |
-| Checkout & Cart Intelligence | `/checkout-lab` | Offer stacking, acceptance predictor, FX/DCC trap, delivery & refund tools (71–75, 86–91) |
-| Financial Intelligence Lab | `/financial-lab` | Break-even, devaluation tracker, compatibility matrix, calendar & forecasts (76–85) |
-| Trust, Proof & Protection | `/trust` | Offer authenticity, T&C translator, Savings Proof, RBI disputes & bias audits (92–98) |
-| Ecosystem Innovations | `/ecosystem` | Payment graph, shopping passport, marketplace, scoped API keys & FX guide (99–104) |
-| Records & Payment Safety | `/records-safety` | Transaction decoder, invoice AI, searchable vault, QR/scam/mandates & health (105–116) |
-| Price & Household Hub | `/price-intel` | Unit price, fake-discount check, bundles, SKU/regional prices, cash & family planner (117–125) |
-| Platform Studio | `/platform-studio` | Rule change simulator, offer conflict resolver, MCC intel & integration health (130–133) |
-| **Multi-Model AI & Agents Hub** | `/ai-agents` | Authorized AI provider routing (`mock`/`google`/`openai`/`ollama`), PII masking, 10 tool-grounded agents |
-| Admin Operations | `/admin` | Role-gated (`is_admin`) offer verification, AI model router config, human review queue & card provenance |
-| **Innovation Lab** | `/innovation-lab` | Living R&D backlog with 10-point feasibility & security specifications |
+- **Frontend:** Next.js `14.2.35` (`30` App Router page routes / `31` build targets), React 18, TypeScript 5 (`strict`), Tailwind CSS `3.4.1`, Framer Motion `11`, Recharts, Zustand, PWA (`public/manifest.json`), Apple-HIG-inspired Liquid Glass optical controls (canvas lens normal maps + SVG `<feDisplacementMap>`), and Adaptive WebGL2 Spatial 3D card stage with CSS 2.5D fallback.
+- **Backend:** FastAPI `2.0.0` (async Python `3.11+`/`3.13`), SQLAlchemy 2.0, Pydantic v2, `6` Alembic migrations (head `b9c4e1a27d03`), `142` OpenAPI HTTP operations (`2` health + `140` `/api/v1/*`), JWT + bcrypt auth (`rounds=12`), bounded sliding-window rate limiter (`MAX_BUCKETS=2000`).
+- **Database:** PostgreSQL 18 SSL on Railway (`46` ORM tables + `alembic_version`), PostgreSQL 16 in Docker Compose, and SQLite (`aiosqlite`) for local dev/tests.
+- **Deterministic & AI Intelligence:** Authoritative Python `Decimal` `RecommendationEngine`, Features 71–134 across 6 intelligence labs, and a Multi-Model AI Router + 10 tool-grounded agents (`/ai-agents`) with 9-category PII masking and deterministic `mock` fallback.
+- **Offline ML Lab & Mobile:** `research/` (`11` Jupyter notebooks + `3` zero-PII CSVs) mirrored in Google Drive `SmartCard_AI_Cloud`; `mobile/` Flutter MVVM client for Android & iOS.
 
 ---
 
 ## Quick Start
 
-### Option A: Docker Compose (PostgreSQL + Redis + Backend + Frontend)
+### Option A — Hosted Cloud URL (Zero Local Setup)
+- Open **https://frontend-production-aaf3eef2.up.railway.app** (or inspect live OpenAPI at `https://backend-production-2a4c75aa.up.railway.app/docs`).
+
+### Option B — Local Development (SQLite)
+```bash
+# 1. Backend
+cd backend
+pip install -r requirements.txt
+cp .env.example .env
+alembic upgrade head
+python -m app.db.seed
+uvicorn app.main:app --reload --port 8000
+
+# 2. Frontend (new terminal)
+cd frontend
+npm install
+cp .env.example .env.local
+npm run dev
+```
+
+### Option C — Docker Compose (PostgreSQL 16 + Redis + Backend + Frontend)
 ```bash
 cp backend/.env.example backend/.env
 docker-compose up -d --build
 docker-compose exec backend alembic upgrade head
 docker-compose exec backend python -m app.db.seed
 ```
-- Frontend: `http://localhost:3000`
-- Backend API & Swagger Docs: `http://localhost:8000/docs`
 
-### Option B: Local Development
-#### 1. Backend
-```bash
-cd backend
-pip install -r requirements.txt
-cp .env.example .env
-# Leave DATABASE_URL=sqlite+aiosqlite:///./smartcard_ai.db for local SQLite or configure PostgreSQL
-alembic upgrade head
-python -m app.db.seed
-uvicorn app.main:app --reload --port 8000
-```
-
-#### 2. Frontend
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-### Demo Credentials
+### Seeded Demo Accounts (Local Dev & Staging Demo Only)
 - **Standard User:** `demo@smartcard.ai` / `SmartCard@2024`
 - **Admin User:** `admin@smartcard.ai` / `Admin@SmartCard2024`
-- **UPI-Only Student User:** `upi.student@smartcard.ai` / `Student@2024`
+- **UPI-Only Student:** `upi.student@smartcard.ai` / `Student@2024`
 
 ---
 
-## Testing & Verification
+## Verification Commands
 
 ```bash
-# Backend unit, recommendation engine, security & API integration tests
-cd backend && pytest tests/ -v
+# Backend pytest suite (33 tests in checkout atop 39d3635)
+cd backend && pytest tests/ -q
 
-# Frontend TypeScript & production build check
-cd frontend && npm run type-check && npm run build
+# Frontend checks
+cd frontend && npm run type-check && npm run lint && npm run build
+
+# Offline research validation
+python research/scripts/verify_notebooks.py
 ```
 
 ---
 
-## Documentation Index
+## Documentation & Knowledge Hub
 
-- [Technical Architecture](docs/ARCHITECTURE.md)
-- [Multi-Model AI & 10-Agent Architecture](docs/AI_AGENTS.md)
-- [Google Colab Research Lab](docs/COLAB_LAB.md)
-- [Flutter Mobile Companion (Android & iOS)](docs/MOBILE_FLUTTER.md)
-- [Tool Availability & Cost Optimization](docs/COST_AND_TOOLS.md)
-- [Database ER Schema & Tables](docs/DATABASE.md)
-- [API Reference](docs/API.md)
-- [Competitor Research & Feature Matrix](docs/COMPETITOR_ANALYSIS.md)
-- [Innovation Lab & Continuous R&D](docs/INNOVATION_LAB.md)
-- [Master Feature Inventory](docs/FEATURE_INVENTORY.md)
-- [Security, Privacy & DPDP Governance](docs/SECURITY.md)
-- [User Guide](docs/USER_GUIDE.md)
-- [Deployment Guide](docs/DEPLOYMENT.md)
+Start with the central map: **[PROJECT_KNOWLEDGE_INDEX.md](PROJECT_KNOWLEDGE_INDEX.md)** · Agent Guides: **[AGENTS.md](AGENTS.md)** · **[CLAUDE.md](CLAUDE.md)** · Reconciliation Report: **[knowledge-reconciliation-report.md](knowledge-reconciliation-report.md)**
 
----
+| Subject | Authoritative Document |
+|---|---|
+| System Architecture | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
+| API Contracts (`142` ops) | [docs/API.md](docs/API.md) |
+| Database Schema (`46` ORM tables) | [docs/DATABASE.md](docs/DATABASE.md) |
+| Deterministic Financial Rules | [docs/FINANCIAL_RULES_AND_ENGINE.md](docs/FINANCIAL_RULES_AND_ENGINE.md) |
+| Feature Inventory (`1–134` + `v2.0`) | [docs/FEATURE_INVENTORY.md](docs/FEATURE_INVENTORY.md) |
+| Multi-Model AI & 10 Agents | [docs/AI_AGENTS.md](docs/AI_AGENTS.md) |
+| Apple Design, Liquid Glass & Motion | [docs/APPLE_DESIGN_AND_GLASS_SYSTEM.md](docs/APPLE_DESIGN_AND_GLASS_SYSTEM.md) |
+| Testing, CI/CD & Bug Ledger | [docs/TESTING_AND_QUALITY.md](docs/TESTING_AND_QUALITY.md) |
+| Security, Privacy & DPDP | [docs/SECURITY.md](docs/SECURITY.md) |
+| Environment, Railway & GCP Deployment | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) |
+| Connectors & Cost Optimization | [docs/COST_AND_TOOLS.md](docs/COST_AND_TOOLS.md) |
+| Competitor Research Matrix | [docs/COMPETITOR_ANALYSIS.md](docs/COMPETITOR_ANALYSIS.md) |
+| Innovation Lab Roadmap (`IL-01`–`IL-10`) | [docs/INNOVATION_LAB.md](docs/INNOVATION_LAB.md) |
+| Flutter Mobile App | [docs/MOBILE_FLUTTER.md](docs/MOBILE_FLUTTER.md) |
+| Google Colab Research Lab | [docs/COLAB_LAB.md](docs/COLAB_LAB.md) |
+| Consumer User Guide | [docs/USER_GUIDE.md](docs/USER_GUIDE.md) |
 
 ## License
 
