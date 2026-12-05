@@ -1,0 +1,170 @@
+[
+ {
+  "input": [
+   10000,
+   6,
+   15,
+   199,
+   0
+  ],
+  "expected": {
+   "purchase_amount": "10000.00",
+   "emi_months": 6,
+   "monthly_emi": "1740.34",
+   "total_payment": "10442.04",
+   "total_interest": "442.04",
+   "processing_fee": "199.00",
+   "gst_on_processing_fee": "35.82",
+   "total_emi_cost": "676.86",
+   "full_payment_net_cost": "10000.00",
+   "emi_additional_cost": "676.86",
+   "is_emi_beneficial": false,
+   "recommendation_summary": "Full payment saves ₹676.86 compared to 6-month EMI (including ₹442.04 interest, ₹234.82 fees+GST, and ₹0.00 foregone benefits).",
+   "break_even_months": null
+  }
+ },
+ {
+  "input": [
+   49999,
+   12,
+   0,
+   0,
+   500
+  ],
+  "expected": {
+   "purchase_amount": "49999.00",
+   "emi_months": 12,
+   "monthly_emi": "4166.58",
+   "total_payment": "49999.00",
+   "total_interest": "0.00",
+   "processing_fee": "0.00",
+   "gst_on_processing_fee": "0.00",
+   "total_emi_cost": "0.00",
+   "full_payment_net_cost": "49499.00",
+   "emi_additional_cost": "500.00",
+   "is_emi_beneficial": false,
+   "recommendation_summary": "Full payment saves ₹500.00 compared to 12-month EMI (including ₹0.00 interest, ₹0.00 fees+GST, and ₹500.00 foregone benefits).",
+   "break_even_months": null
+  }
+ },
+ {
+  "input": [
+   125000,
+   9,
+   13.5,
+   999,
+   1250
+  ],
+  "expected": {
+   "purchase_amount": "125000.00",
+   "emi_months": 9,
+   "monthly_emi": "14681.79",
+   "total_payment": "132136.11",
+   "total_interest": "7136.11",
+   "processing_fee": "999.00",
+   "gst_on_processing_fee": "179.82",
+   "total_emi_cost": "8314.93",
+   "full_payment_net_cost": "123750.00",
+   "emi_additional_cost": "9564.93",
+   "is_emi_beneficial": false,
+   "recommendation_summary": "Full payment saves ₹9,564.93 compared to 9-month EMI (including ₹7,136.11 interest, ₹1,178.82 fees+GST, and ₹1,250.00 foregone benefits).",
+   "break_even_months": null
+  }
+ },
+ {
+  "input": [
+   7999,
+   3,
+   16,
+   0,
+   0
+  ],
+  "expected": {
+   "purchase_amount": "7999.00",
+   "emi_months": 3,
+   "monthly_emi": "2737.75",
+   "total_payment": "8213.25",
+   "total_interest": "214.25",
+   "processing_fee": "0.00",
+   "gst_on_processing_fee": "0.00",
+   "total_emi_cost": "214.25",
+   "full_payment_net_cost": "7999.00",
+   "emi_additional_cost": "214.25",
+   "is_emi_beneficial": false,
+   "recommendation_summary": "Full payment saves ₹214.25 compared to 3-month EMI (including ₹214.25 interest, ₹0.00 fees+GST, and ₹0.00 foregone benefits).",
+   "break_even_months": null
+  }
+ },
+ {
+  "input": [
+   250000,
+   24,
+   14,
+   1499,
+   0
+  ],
+  "expected": {
+   "purchase_amount": "250000.00",
+   "emi_months": 24,
+   "monthly_emi": "12003.22",
+   "total_payment": "288077.28",
+   "total_interest": "38077.28",
+   "processing_fee": "1499.00",
+   "gst_on_processing_fee": "269.82",
+   "total_emi_cost": "39846.10",
+   "full_payment_net_cost": "250000.00",
+   "emi_additional_cost": "39846.10",
+   "is_emi_beneficial": false,
+   "recommendation_summary": "Full payment saves ₹39,846.10 compared to 24-month EMI (including ₹38,077.28 interest, ₹1,768.82 fees+GST, and ₹0.00 foregone benefits).",
+   "break_even_months": null
+  }
+ },
+ {
+  "input": [
+   3333,
+   3,
+   0,
+   0,
+   0
+  ],
+  "expected": {
+   "purchase_amount": "3333.00",
+   "emi_months": 3,
+   "monthly_emi": "1111.00",
+   "total_payment": "3333.00",
+   "total_interest": "0.00",
+   "processing_fee": "0.00",
+   "gst_on_processing_fee": "0.00",
+   "total_emi_cost": "0.00",
+   "full_payment_net_cost": "3333.00",
+   "emi_additional_cost": "0.00",
+   "is_emi_beneficial": false,
+   "recommendation_summary": "EMI and full payment have identical total cost.",
+   "break_even_months": null
+  }
+ },
+ {
+  "input": [
+   18500,
+   6,
+   0,
+   299,
+   925
+  ],
+  "expected": {
+   "purchase_amount": "18500.00",
+   "emi_months": 6,
+   "monthly_emi": "3083.33",
+   "total_payment": "18500.00",
+   "total_interest": "0.00",
+   "processing_fee": "299.00",
+   "gst_on_processing_fee": "53.82",
+   "total_emi_cost": "352.82",
+   "full_payment_net_cost": "17575.00",
+   "emi_additional_cost": "1277.82",
+   "is_emi_beneficial": false,
+   "recommendation_summary": "Full payment saves ₹1,277.82 compared to 6-month EMI (including ₹0.00 interest, ₹352.82 fees+GST, and ₹925.00 foregone benefits).",
+   "break_even_months": null
+  }
+ }
+]

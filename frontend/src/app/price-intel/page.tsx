@@ -28,6 +28,7 @@ import { Input } from '@/components/ui/Input'
 import { SegmentedControl } from '@/components/ui/SegmentedControl'
 import { Select } from '@/components/ui/Select'
 import { Slider } from '@/components/ui/Slider'
+import { PanelStatus, usePanelRequests } from '@/components/ui/PanelStatus'
 import { Symbol } from '@/components/ui/Symbol'
 import { trackActivity } from '@/lib/stores/activityStore'
 import { useAuthStore } from '@/lib/stores/authStore'
@@ -109,42 +110,19 @@ export default function PriceHouseholdPage() {
   const [planMember, setPlanMember] = useState('Aarav Mehta')
   const [authNeeded, setAuthNeeded] = useState(false)
 
-  const loadProducts = async (q = skuSearch, reg = regionFilter) => {
-    try {
-      const r = await trackActivity(reg ? 'Regional price checking' : 'SKU matching', () => nextgenApi.productMatch(q || undefined, reg || undefined), {
-        successDetail: (x) => `${((x as Record<string, unknown>).products as unknown[] | undefined)?.length ?? 0} product(s) matched`,
-      })
-      if (r) setSkuRes(r)
-    } catch {
-      setSkuRes(null)
-    }
-  }
-
+  const { states, run } = usePanelRequests()
+  const visited = React.useRef(new Set<PriceTab>())
+  const loadProducts = (q = skuSearch, reg = regionFilter) => run('products', () => nextgenApi.productMatch(q || undefined, reg || undefined), setSkuRes, () => setSkuRes(null))
+  const loadBridge = () => run('bridge', () => nextgenApi.cashDigitalBridge(), setBridgeData, () => setBridgeData(null))
+  const loadHousehold = () => run('household', () => nextgenApi.getHousehold(), setHhData, () => setHhData(null))
   useEffect(() => {
-    let cancelled = false
-    const init = async () => {
-      try {
-        const pm = await nextgenApi.productMatch()
-        if (!cancelled) setSkuRes(pm)
-      } catch {
-        // ignore
-      }
-      try {
-        const [cd, hh] = await Promise.all([nextgenApi.cashDigitalBridge(), nextgenApi.getHousehold()])
-        if (!cancelled) {
-          setAuthNeeded(false)
-          setBridgeData(cd)
-          setHhData(hh)
-        }
-      } catch {
-        if (!cancelled) setAuthNeeded(true)
-      }
-    }
-    init()
-    return () => {
-      cancelled = true
-    }
-  }, [])
+    if (visited.current.has(tab)) return
+    visited.current.add(tab)
+    if (tab === 'sku_region') void loadProducts()
+    if (tab === 'cash_bridge') void loadBridge()
+    if (tab === 'household') void loadHousehold()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab])
 
   const runUnitCompare = async () => {
     try {
@@ -308,7 +286,7 @@ export default function PriceHouseholdPage() {
         </span>
       </div>
 
-      {authNeeded && (
+      {(authNeeded || Object.values(states).some(s => s.auth)) && (
         <Card className="border-amber-200 dark:border-amber-900/40 bg-amber-50/70 dark:bg-amber-950/20 flex items-center justify-between gap-2 text-xs text-amber-800 dark:text-amber-200">
           <span>Sign in to save offline cash entries or coordinate Shared Household plans.</span>
           <Link href="/auth"><Button size="sm" variant="outline">Sign In</Button></Link>
@@ -550,6 +528,7 @@ export default function PriceHouseholdPage() {
           </Card>
 
           <div className="space-y-4">
+            <PanelStatus state={states.products} empty={!((skuRes?.products as unknown[]) || []).length} onRetry={() => loadProducts()} />
             {((skuRes?.products as Record<string, unknown>[]) || []).map((p) => (
               <Card key={String(p.sku)} variant="glass" className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -597,7 +576,7 @@ export default function PriceHouseholdPage() {
           <Card variant="glass" className="space-y-3">
             <h3 className="text-headline">Cash vs Digital Spend Visibility</h3>
             {!bridgeData ? (
-              <p className="text-xs text-[rgb(var(--text-secondary))]">Sign in to combine manual cash logs with your digital spend records.</p>
+              <PanelStatus state={states.bridge} empty onRetry={loadBridge} />
             ) : (
               <>
                 <div className="grid grid-cols-3 gap-2 text-xs tabular-nums">
@@ -635,7 +614,7 @@ export default function PriceHouseholdPage() {
       {tab === 'household' && (
         <div className="space-y-5">
           {!hhData ? (
-            <Card variant="glass"><p className="text-xs text-[rgb(var(--text-secondary))]">Sign in to coordinate your Shared Household Purchase Planner.</p></Card>
+            <Card variant="glass"><PanelStatus state={states.household} empty onRetry={loadHousehold} /></Card>
           ) : (
             <div className="grid lg:grid-cols-2 gap-6 stagger">
               <Card variant="glass" className="space-y-4">

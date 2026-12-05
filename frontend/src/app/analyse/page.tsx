@@ -22,7 +22,6 @@ import { SegmentedControl } from '@/components/ui/SegmentedControl'
 import { RecommendationCard } from '@/components/ui/RecommendationCard'
 import { EmptyState, LoadingSkeleton } from '@/components/ui/LoadingSkeleton'
 import { assistantApi } from '@/lib/api/endpoints'
-import { computeDemoRecommendations } from '@/lib/api/demoFallback'
 import { useRecommendationStore } from '@/lib/stores/recommendationStore'
 import type { RecommendationResult } from '@/lib/types'
 import { formatINR } from '@/lib/utils'
@@ -37,7 +36,9 @@ interface ChatMsg {
 }
 
 export default function AnalysePage() {
-  const { currentResult, isLoading, runQuery } = useRecommendationStore()
+  const { currentResult: storedResult, isLoading, runQuery, clear, error } = useRecommendationStore()
+  const [submitted, setSubmitted] = useState(false)
+  const currentResult = submitted ? storedResult : null
   const [mode, setMode] = useState<'form' | 'chat'>('form')
 
   const [amount, setAmount] = useState('25000')
@@ -60,6 +61,7 @@ export default function AnalysePage() {
     e.preventDefault()
     const num = Number(amount)
     if (!num || num <= 0) return
+    setSubmitted(true)
     await runQuery({
       amount: num,
       merchant_name: merchantName || undefined,
@@ -88,20 +90,10 @@ export default function AnalysePage() {
         { role: 'assistant', content: resp.reply, recs: resp.recommendations || undefined },
       ])
     } catch {
-      const amtMatch = text.match(/(\d[\d,]*)/)
-      const parsedAmt = amtMatch ? Number(amtMatch[1].replace(/,/g, '')) : 5000
-      const demo = computeDemoRecommendations(parsedAmt, text.toLowerCase().includes('flipkart') ? 'Flipkart' : 'Amazon India')
-      const best = demo.best_recommendation
-      setMessages([
-        ...updated,
-        {
-          role: 'assistant',
-          content: best
-            ? `Based on SmartCard's calculation engine for ${formatINR(parsedAmt)}: **${best.rail_label}** delivers the highest net benefit of **${formatINR(best.net_benefit)}** (payable now: ${formatINR(best.final_payable_amount)}, confidence: ${best.confidence_level}).`
-            : 'Add a payment method in Smart Wallet to personalise recommendations.',
-          recs: demo.recommendations,
-        },
-      ])
+      setMessages([...updated, {
+        role: 'assistant',
+        content: 'The payment assistant is unavailable. Please check your connection and sign-in, then try again.',
+      }])
     } finally {
       setChatLoading(false)
     }
@@ -135,7 +127,7 @@ export default function AnalysePage() {
               </p>
             </div>
 
-            <form onSubmit={handleAnalyse} className="space-y-4">
+            <form onChangeCapture={() => { clear(); setSubmitted(false) }} onSubmit={handleAnalyse} className="space-y-4">
               <Input
                 label="Purchase Amount (₹)"
                 type="number"
@@ -207,7 +199,8 @@ export default function AnalysePage() {
           <div className="lg:col-span-7 space-y-4">
             {isLoading && <LoadingSkeleton rows={3} />}
 
-            {!isLoading && !currentResult && (
+            {submitted && error && <Card role="alert">{error}</Card>}
+            {!isLoading && !currentResult && !(submitted && error) && (
               <EmptyState
                 title="Ready to Optimise"
                 description="Submit a purchase amount and merchant to rank every payment method by real net savings after caps, fees, GST, and point realisability."
@@ -336,7 +329,7 @@ export default function AnalysePage() {
                   <div className="mt-3 w-full">
                     <RecommendationCard
                       rec={msg.recs[0]}
-                      purchaseAmount={Number(msg.recs[0].final_payable_amount + msg.recs[0].instant_discount)}
+                      purchaseAmount={Number(msg.recs[0].final_payable_amount) + Number(msg.recs[0].instant_discount)}
                     />
                   </div>
                 )}

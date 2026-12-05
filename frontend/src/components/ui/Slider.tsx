@@ -18,13 +18,17 @@ interface SliderProps {
 }
 
 /**
- * Apple-style slider: white pill thumb, filled active track, muted inactive track.
+ * Clear lens over a track with native range interaction.
  * Native range input underneath so keyboard (arrows, Home/End, PageUp/Down),
  * touch and screen readers work without custom handling.
  */
 export function Slider({ label, value, onChange, onCommit, min, max, step = 1, format, hint, className }: SliderProps) {
   const id = React.useId()
-  const pct = max === min ? 0 : ((value - min) / (max - min)) * 100
+  const [dragging, setDragging] = React.useState(false)
+  const [stretch, setStretch] = React.useState(0)
+  const previous = React.useRef({ value, time: 0 })
+  const endInteraction = () => { setDragging(false); setStretch(0) }
+  const pct = max > min ? Math.max(0, Math.min(100, (value - min) / (max - min) * 100)) : 0
   const text = format ? format(value) : String(value)
   return (
     <div className={cn('space-y-1.5', className)}>
@@ -36,24 +40,48 @@ export function Slider({ label, value, onChange, onCommit, min, max, step = 1, f
           {text}
         </output>
       </div>
-      <input
-        id={id}
-        type="range"
-        className="lg-range"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        style={{ ['--p' as string]: `${pct}%` }}
-        aria-valuetext={text}
-        onChange={(e) => onChange(Number(e.target.value))}
-        onPointerUp={(e) => onCommit?.(Number((e.target as HTMLInputElement).value))}
-        onKeyUp={(e) => {
-          if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'].includes(e.key))
-            onCommit?.(Number((e.target as HTMLInputElement).value))
-        }}
-      />
-      {hint && <p className="text-caption text-[rgb(var(--text-secondary))]">{hint}</p>}
+      <div className="lg-range-control smart-range" data-dragging={dragging || undefined} style={{ '--p': `${pct}%`, '--lens-stretch': stretch } as React.CSSProperties}>
+        <input
+          id={id}
+          type="range"
+          className="lg-range"
+          min={min}
+          max={max}
+          step={step}
+          value={value}
+          aria-describedby={hint ? id + '-hint' : undefined}
+          aria-valuetext={text}
+          onChange={(e) => {
+            const next = Number(e.currentTarget.value)
+            const now = performance.now()
+            const elapsed = Math.max(16, now - previous.current.time)
+            if (dragging) setStretch(Math.min(1, Math.abs(next - previous.current.value) / Math.max(1, max - min) * 1000 / elapsed))
+            previous.current = { value: next, time: now }
+            onChange(next)
+          }}
+          onPointerDown={(e) => {
+            previous.current = { value: Number(e.currentTarget.value), time: performance.now() }
+            setDragging(true)
+            e.currentTarget.setPointerCapture?.(e.pointerId)
+          }}
+          onPointerCancel={endInteraction}
+          onLostPointerCapture={endInteraction}
+          onBlur={endInteraction}
+          onPointerUp={(e) => {
+            endInteraction()
+            onCommit?.(Number(e.currentTarget.value))
+          }}
+          onKeyUp={(e) => {
+            if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'].includes(e.key))
+              onCommit?.(Number((e.target as HTMLInputElement).value))
+          }}
+        />
+        <div className="lg-range-rail" aria-hidden="true">
+          <span className="lg-range-fill" />
+          <span className="lg-range-thumb" />
+        </div>
+      </div>
+      {hint && <p id={id + '-hint'} className="text-caption text-[rgb(var(--text-secondary))]">{hint}</p>}
     </div>
   )
 }

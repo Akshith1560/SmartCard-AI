@@ -1,11 +1,22 @@
 'use client'
 
-import React from 'react'
+import React, { useEffect } from 'react'
 import { ThemeProvider as NextThemesProvider } from 'next-themes'
 import { MotionConfig } from 'framer-motion'
 import { LiquidGlassDefinitions } from '@/components/ui/LiquidSurface'
+import { useSpatialQualityStore } from '@/lib/stores/spatialQualityStore'
 
 export function Providers({ children }: { children: React.ReactNode }) {
+  useEffect(() => {
+    try {
+      const reduced = window.localStorage.getItem('smartcard-reduced-transparency') === 'true'
+      document.documentElement.classList.toggle('reduced-transparency', reduced)
+    } catch {
+      // Ignore storage access errors when running in restricted contexts.
+    }
+    useSpatialQualityStore.getState().hydrate()
+  }, [])
+
   return (
     <NextThemesProvider attribute="class" defaultTheme="system" enableSystem>
       <MotionConfig reducedMotion="user">

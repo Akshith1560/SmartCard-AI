@@ -192,9 +192,9 @@ export default function LearnPage() {
           onChange={setTab}
           options={[
             { value: 'guides', label: 'Guides & Reward Calculator' },
-            { value: 'student', label: '123 · Student-Friendly Mode' },
-            { value: 'localise', label: '126 & 128 · Indian Languages & Voice' },
-            { value: 'glossary', label: '127 · Financial Glossary' },
+            { value: 'student', label: 'Student-Friendly Mode' },
+            { value: 'localise', label: 'Indian Languages & Voice' },
+            { value: 'glossary', label: 'Financial Glossary' },
           ]}
         />
       </div>

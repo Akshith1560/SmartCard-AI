@@ -78,7 +78,7 @@ export function Symbol({
         effect !== 'none' && effect !== 'variable' && `sym-${effect}`,
         !tile && className
       )}
-      style={{ width: size, height: size, color: tile ? undefined : undefined }}
+      style={{ width: size, height: size }}
     >
       {mode === 'multicolor' && (
         <svg width="0" height="0" className="absolute" aria-hidden>
@@ -109,6 +109,9 @@ export function Symbol({
   if (!tile) return body
   return (
     <span
+      role={label ? 'img' : undefined}
+      aria-label={label}
+      aria-hidden={label ? undefined : true}
       className={cn('sym-tile inline-grid place-items-center rounded-[10px] shrink-0', className)}
       style={{
         width: size * 1.7,

@@ -170,6 +170,8 @@ async def test_analytics_rewards_offers_and_innovation_lab(client: AsyncClient):
     verified_offers = await client.get("/api/v1/offers?verified_only=true&limit=60")
     assert verified_offers.status_code == 200
     assert all(item["verification_status"] == "VERIFIED" for item in verified_offers.json()["items"])
+    # Development sample offers are never issuer-verified, so none may pass a verified-only filter.
+    assert not any(item["title"].startswith("[Demo]") for item in verified_offers.json()["items"])
 
     proposals = await client.get("/api/v1/innovation/proposals")
     assert proposals.status_code == 200

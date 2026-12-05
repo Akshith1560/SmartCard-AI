@@ -9,7 +9,6 @@ Features 71–75: Next-Generation Payment Intelligence
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Optional
 
@@ -17,7 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.ecosystem import MerchantPaymentAcceptance
-from app.models.offers import Offer, OfferType, VerificationStatus
+from app.models.offers import OfferType
 from app.models.payment_methods import PaymentMethod
 from app.services.recommendation.engine import GST_RATE, RecommendationEngine
 
@@ -151,45 +150,21 @@ class PaymentIntelligenceService:
             if item["accepted"]
         }
         eligible_methods = [
-            pm for pm in user_methods if not accepted_ids or str(pm.id) in accepted_ids
+            pm for pm in user_methods if str(pm.id) in accepted_ids
         ]
 
         recs = await self.rec_engine.calculate_for_purchase(
             amount=amount,
             category_code=category,
-            user_payment_methods=eligible_methods or user_methods,
+            user_payment_methods=eligible_methods,
             coupon_code=coupon_code,
             is_minor=is_minor,
             merchant_name_raw=merchant_name,
         )
 
-        # Feature 74: Evaluate non-double-counted stackable combos
-        now = datetime.now(timezone.utc)
-        offer_res = await self.db.execute(
-            select(Offer).where(
-                Offer.is_active == True,  # noqa: E712
-                Offer.valid_until >= now,
-                Offer.verification_status != VerificationStatus.EXPIRED,
-            )
-        )
-        active_offers = list(offer_res.scalars().all())
-        coupons = [
-            o for o in active_offers
-            if o.offer_type == OfferType.COUPON_CODE
-            and (not o.min_transaction_amount or amount >= o.min_transaction_amount)
-        ]
-        bank_offers = [
-            o for o in active_offers
-            if o.offer_type in (OfferType.INSTANT_DISCOUNT, OfferType.CASHBACK)
-            and (not o.min_transaction_amount or amount >= o.min_transaction_amount)
-        ]
-
         stack_scenarios = []
         best_base = recs[0] if recs else None
         if best_base:
-            base_card_reward = best_base.reward_monetary_value + (
-                best_base.cashback_amount if best_base.offer is None else Decimal("0.00")
-            )
             stack_scenarios.append(
                 {
                     "scenario_name": f"Best Single Rail: {best_base.rail_label}",
@@ -203,31 +178,30 @@ class PaymentIntelligenceService:
                 }
             )
 
-        if coupons and bank_offers:
-            c = coupons[0]
-            b = bank_offers[0]
-            c_val = min(c.discount_value, c.max_discount_amount or c.discount_value)
-            rem = max(Decimal("0.00"), amount - c_val)
-            b_val = (
-                _r2(rem * b.discount_value / Decimal("100"))
-                if b.discount_type.value == "PERCENTAGE"
-                else b.discount_value
-            )
-            if b.max_discount_amount:
-                b_val = min(b_val, b.max_discount_amount)
-            combined = _r2(c_val + b_val)
-            stack_scenarios.append(
-                {
-                    "scenario_name": f"Coupon ({c.coupon_code}) + Bank Offer",
-                    "layers": [
-                        f"1. Apply merchant coupon {c.coupon_code}: -₹{c_val:,.2f}",
-                        f"2. Pay remaining ₹{rem:,.2f} with bank offer ({b.title}): -₹{b_val:,.2f}",
-                    ],
-                    "combined_net_savings": float(combined),
-                    "final_payable": float(_r2(amount - combined)),
-                    "stacking_rule": "CONDITIONAL — Bank discount applies only on post-coupon net cart value; never double-counted on gross cart.",
-                }
-            )
+        # The catalogue records single-offer eligibility, but has no issuer rule
+        # certifying that two specific offers may be combined. Report eligible
+        # pairs on the same instrument without pricing an unconfirmed discount.
+        paired_offers = set()
+        for coupon in recs:
+            if not coupon.offer or coupon.offer.offer_type != OfferType.COUPON_CODE or not coupon.payment_method:
+                continue
+            remaining = amount - coupon.instant_discount
+            for bank in recs:
+                if (not bank.offer or bank.offer.offer_type != OfferType.INSTANT_DISCOUNT
+                        or not bank.offer.bank_id or bank.payment_method != coupon.payment_method
+                        or remaining < (bank.offer.min_transaction_amount or 0)):
+                    continue
+                key = (coupon.offer.id, bank.offer.id, coupon.payment_method.id)
+                if key in paired_offers:
+                    continue
+                paired_offers.add(key)
+                stack_scenarios.append({
+                    "scenario_name": f"Check stacking on {coupon.rail_label}",
+                    "layers": [coupon.offer.title, bank.offer.title],
+                    "combined_net_savings": None,
+                    "final_payable": None,
+                    "stacking_rule": "UNCONFIRMED — Each offer qualifies separately. Confirm combinability at checkout.",
+                })
 
         stack_scenarios.append(
             {

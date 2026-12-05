@@ -1,0 +1,10 @@
+.stage { position: relative; isolation: isolate; width: min(84%, 350px); aspect-ratio: 1.65; margin: 38px auto 28px; transform: rotate(-8deg); }
+.front,.middle,.rear { position:absolute; inset:0; overflow:hidden; border-radius: 6% / 10%; border: 1px solid #ffffff76; box-shadow: inset 0 1px 0 #ffffffb0, 3px 14px 23px #001b2a45; transform-origin: 85% 80%; }
+.rear { transform: rotate(14deg) translate(3%, -11%); background: linear-gradient(125deg,#d5ceef,#968ac3 35%,#c5cfe4 70%,#6378a8); }
+.middle { transform: rotate(7deg) translate(2%, -5%); background: linear-gradient(125deg,#c6f7e0,#6aa99b 40%,#c8ecb9 76%,#55867d); }
+.front { color: #ecfff9; background: linear-gradient(118deg,#386a74 0%,#183942 35%,#224958 60%,#397978 83%,#7aa698 100%); }
+.engraving { position:absolute; inset:-65% -35% -50% 23%; border-radius:45%; transform:rotate(24deg); background:repeating-radial-gradient(ellipse at 67% 40%,transparent 0 5px,#bdf5df73 5.6px,transparent 6.5px); mask-image:linear-gradient(100deg, transparent,#000 48%); }
+.wordmark {position:absolute; left:8%; top:12%; display:flex; align-items:center; gap:7px; font-weight:600; font-size:clamp(13px,1.6vw,18px); letter-spacing:-.045em;}
+.chip { position:absolute; left:9%; top:46%; width:14%; height:17%; border:1px solid #e3e5ba; border-radius:22%; background:linear-gradient(90deg,transparent 29%,#777b66 30% 32%,transparent 33% 65%,#777b66 66% 68%,transparent 69%),linear-gradient(0deg,transparent 45%,#777b66 46% 49%,transparent 50%),linear-gradient(125deg,#828b7c,#edeac8 48%,#a1ae97); }
+.contactless {position:absolute; left:26%;top:48%;transform:rotate(90deg);opacity:.8}
+.signature {position:absolute; right:8%;bottom:7%;font:italic 600 32px Georgia,serif;letter-spacing:-.12em;color:#dcf5e3}

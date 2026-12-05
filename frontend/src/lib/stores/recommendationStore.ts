@@ -2,7 +2,6 @@
 
 import { create } from 'zustand'
 import { recommendationsApi } from '@/lib/api/endpoints'
-import { computeDemoRecommendations } from '@/lib/api/demoFallback'
 import type { RecommendationQueryResponse } from '@/lib/types'
 
 interface RecommendationState {
@@ -16,9 +15,11 @@ interface RecommendationState {
     category?: string
     coupon_code?: string
     product_url?: string
-  }) => Promise<RecommendationQueryResponse>
+  }) => Promise<void>
   clear: () => void
 }
+
+let latestRequest = 0
 
 export const useRecommendationStore = create<RecommendationState>((set) => ({
   currentResult: null,
@@ -27,17 +28,20 @@ export const useRecommendationStore = create<RecommendationState>((set) => ({
   error: null,
 
   runQuery: async (payload) => {
-    set({ isLoading: true, error: null })
+    const request = ++latestRequest
+    set({ currentResult: null, isLoading: true, error: null })
     try {
       const res = await recommendationsApi.query(payload)
-      set({ currentResult: res, isDemoMode: false, isLoading: false })
-      return res
+      if (request === latestRequest) set({ currentResult: res, isDemoMode: false, isLoading: false })
     } catch {
-      const demo = computeDemoRecommendations(payload.amount, payload.merchant_name)
-      set({ currentResult: demo, isDemoMode: true, isLoading: false })
-      return demo
+      if (request === latestRequest) {
+        set({ error: 'Could not retrieve recommendations. Check your connection and sign-in, then try again.', isLoading: false })
+      }
     }
   },
 
-  clear: () => set({ currentResult: null, error: null }),
+  clear: () => {
+    latestRequest++
+    set({ currentResult: null, isLoading: false, error: null })
+  },
 }))
