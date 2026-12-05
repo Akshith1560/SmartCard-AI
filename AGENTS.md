@@ -1,7 +1,7 @@
 # AGENTS.md — SmartCard AI Agent Operating Guide
 
-> **Canonical Sibling Instructions:** [CLAUDE.md](CLAUDE.md) · **Central Knowledge Hub:** [PROJECT_KNOWLEDGE_INDEX.md](PROJECT_KNOWLEDGE_INDEX.md)  
-> **Reconciliation Ledger:** [knowledge-reconciliation-report.md](knowledge-reconciliation-report.md)
+> **Onboarding Entry:** [START_HERE.md](START_HERE.md) · **Canonical Sibling Instructions:** [CLAUDE.md](CLAUDE.md) · **Central Knowledge Hub:** [PROJECT_KNOWLEDGE_INDEX.md](PROJECT_KNOWLEDGE_INDEX.md)  
+> **Roadmap & Targets:** [docs/ROADMAP.md](docs/ROADMAP.md) (Private V1.0 **January 2, 2027**; First Mid Exam **January 5, 2027**) · **Reconciliation Ledger:** [knowledge-reconciliation-report.md](knowledge-reconciliation-report.md)
 
 ---
 
@@ -10,7 +10,7 @@
 - **Authoritative Upstream:** `https://github.com/Akshith1560/SmartCard-AI`
   - `main`: Baseline merged production history (`3b082ff`, PRs #1–#3, CI runs `#1`–`#7` `success`)
   - `feature/wallet-liquid-glass`: Active Railway production deployment target (`39d3635`, Open PR #4)
-  - `sync/knowledge-reconciliation-spatial-3d`: Authoritative documentation reconciliation + adaptive WebGL2 Spatial 3D + provider UX branch created cleanly on top of `39d3635`
+  - `sync/knowledge-reconciliation-spatial-3d`: Authoritative documentation reconciliation + adaptive WebGL2 Spatial 3D + provider UX branch (`ae776a0`+) created cleanly on top of `39d3635`
 - **History Discipline:** Never force-push shared branches, overwrite newer upstream code with older cold backups, or silently drop existing comments/tests.
 - **Zero-Secret Discipline:** Never commit `.env`, API keys (`GEMINI_API_KEY`, `OPENAI_API_KEY`, `SECRET_KEY`), DB credentials, or internal session tokens to Git, docs, frontend code, or logs.
 

@@ -1,7 +1,8 @@
 # SmartCard AI — Project Knowledge Index (`PROJECT_KNOWLEDGE_INDEX.md`)
 
 > **Central Authoritative Navigation Hub** for the SmartCard AI repository, cloud infrastructure, design system, financial rules, testing, and Claude knowledge configuration.  
-> **Last Reconciled:** 2026-12-03  
+> **Onboarding Entry:** [START_HERE.md](START_HERE.md) · **Target Milestones:** Private V1.0 **January 2, 2027** · First Mid Exam **January 5, 2027** ([docs/ROADMAP.md](docs/ROADMAP.md))  
+> **Last Reconciled:** 2026-12-05 (`sync/knowledge-reconciliation-spatial-3d` @ `ae776a0`+)  
 > **Live Production:** [`https://frontend-production-aaf3eef2.up.railway.app`](https://frontend-production-aaf3eef2.up.railway.app) · **API Swagger:** [`https://backend-production-2a4c75aa.up.railway.app/docs`](https://backend-production-2a4c75aa.up.railway.app/docs) · **GitHub:** [`Akshith1560/SmartCard-AI`](https://github.com/Akshith1560/SmartCard-AI)
 
 **Status Legend:** `existing` (reused verified) · `updated` (reconciled against live code/infra) · `consolidated` (merged duplicate/scattered truths) · `newly created` (added where no equivalent existed) · `inaccessible` (`ACCESS_REQUIRED` / unauthenticated plugin)
@@ -27,7 +28,7 @@
 | 13 | **Testing** | [docs/TESTING_AND_QUALITY.md](docs/TESTING_AND_QUALITY.md) | `newly created` |
 | 14 | **Deployment** | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) §§2–4 | `updated` |
 | 15 | **Production readiness** | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) §5 | `consolidated` |
-| 16 | **Development roadmap** | [docs/INNOVATION_LAB.md](docs/INNOVATION_LAB.md) & [CLAUDE.md](CLAUDE.md) | `updated` |
+| 16 | **Development roadmap** | [docs/ROADMAP.md](docs/ROADMAP.md) · [PROJECT_STATUS.md](PROJECT_STATUS.md) · [docs/INNOVATION_LAB.md](docs/INNOVATION_LAB.md) | `updated` |
 
 ---
 
@@ -35,7 +36,10 @@
 
 | Resource | Authoritative Location | Status | Notes |
 |---|---|---|---|
-| Platform Entry Guide | [README.md](README.md) | `updated` | Overview, quickstart, live URLs, verified test/build summary |
+| Platform Entry Guide | [START_HERE.md](START_HERE.md) · [README.md](README.md) | `updated` | Onboarding entry, quickstart, live URLs, verified test/build summary |
+| Project Status & Handoff | [PROJECT_STATUS.md](PROJECT_STATUS.md) · [SESSION_HANDOFF.md](SESSION_HANDOFF.md) | `newly created` | Measurable gate status, Jan 2 / Jan 5 milestones, and session handoff |
+| Connected Platforms & Sync | [CONNECTED_PLATFORM_REGISTRY.md](CONNECTED_PLATFORM_REGISTRY.md) · [PLATFORM_SYNC_STATUS.md](PLATFORM_SYNC_STATUS.md) | `newly created` | Authoritative platform inventory, commit drift, and Drive file IDs |
+| Phase 1 Test Results | [TEST_RESULTS.md](TEST_RESULTS.md) | `newly created` | Exact backend/frontend/research test outputs & live browser baseline |
 | Master Feature Inventory | [docs/FEATURE_INVENTORY.md](docs/FEATURE_INVENTORY.md) | `updated` | Features `1–134`, `v2.0` ecosystem modules, PR #1–#4 state, exclusions |
 | Innovation Lab R&D Specs | [docs/INNOVATION_LAB.md](docs/INNOVATION_LAB.md) | `updated` | `IL-01`–`IL-10` 10-point specs + live PostgreSQL voting note (`a4d8e2c19f01`) |
 | Competitor Research Matrix | [docs/COMPETITOR_ANALYSIS.md](docs/COMPETITOR_ANALYSIS.md) | `existing` | CRED, CheQ, Kiwi, super.money, SaveSage, CardKhata, MaxRewards, CardPointers, Kudos, Curve, Snoop |

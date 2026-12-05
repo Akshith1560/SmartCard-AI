@@ -111,3 +111,43 @@ Starts `postgres:16-alpine` (`5432`), `redis:7-alpine` (`6379`), FastAPI `backen
 | GitHub Branch Reconciliation (`main` vs PR #4) | **SYNCHRONIZED IN SYNC BRANCH** | `sync/knowledge-reconciliation-spatial-3d` built cleanly atop `feature/wallet-liquid-glass` (`39d3635`); PR ready without force-pushing or overwriting upstream |
 | Demo Account Credentials on Live Site | **ACTION REQUIRED BEFORE PUBLIC LAUNCH** | Rotate/disable seeded demo credentials (`demo@smartcard.ai`, `admin@smartcard.ai`, `upi.student@smartcard.ai`) before opening to untrusted traffic |
 | Multi-Worker Shared Rate Limiting | **PLANNED** | Back `SecurityAndRateLimitMiddleware` with Redis if scaling `backend` beyond 1 worker/replica |
+
+---
+
+## 6. Coordinated Railway Deployment & Rollback Proposal (Phase 1 Baseline -> V1.0)
+
+> **Status:** Proposal only — do **not** modify Railway `production` (`87791502-ca6c-4adf-9dfc-ca5c7e74c312`) until release candidate verification passes.
+
+### A. Current Drift & Target Release Identifiers
+- **Local / GitHub Sync Branch (`sync/knowledge-reconciliation-spatial-3d`):** `ae776a0e07d03c1a1fd5c6761fd773d46e7081ea` (parent `c632525d944f83163839532e2f1e6f02564bf6af`).
+- **GitHub `main`:** `3b082ff535cd0f94c393a1bec0486cf708ac8ef1` (behind `feature/wallet-liquid-glass` and `sync/knowledge-reconciliation-spatial-3d`).
+- **Live Railway `production`:**
+  - `backend` (`d32a6a41-e0fc-417d-a30f-56d314f751c8`): deployment `a041a482-f5e2-4757-ae70-d3997f1e6048` on `feature/wallet-liquid-glass` @ `39d3635e28f8032180ff9766b455d6a3991e58ee` (auto-deploy trigger on `feature/wallet-liquid-glass`).
+  - `frontend` (`4362e66e-d8d9-4a22-83d1-849e1096fb6d`): deployment `521bbd98-7a16-4492-a0cc-e020f66e2802` on `design/smartcard-spatial-craft` @ `191b601207af0033addccb65e889274007f19d8a` (no `production` `repoTrigger` configured).
+  - `Postgres` (`0c6a9f66-6aa0-423f-a3cc-305ad788eb8b`): deployment `afe599a6-fd96-4872-bd85-a39f98c4de15` (`postgres-ssl:18`).
+
+### B. Pre-Deploy Database Backup & Restore Validation
+1. Take a Railway volume/service backup of `Postgres` (`0c6a9f66-6aa0-423f-a3cc-305ad788eb8b`) **and** an encrypted logical dump via `pg_dump "$DATABASE_URL" -Fc -f pre_deploy_$(date -u +%Y%m%dT%H%M%SZ).dump` (never commit dumps to git or Drive).
+2. Validate the dump in a scratch local/ephemeral Postgres instance (`pg_restore --list` + test restore + `alembic current` check) before touching `production`.
+
+### C. Pre-Deploy Compatibility & Access-Control Verification
+1. **API & Schema Compatibility:** Confirm `backend` Alembic head (`b9c4e1a27d03` or newer) is backward-compatible with `frontend/src/lib/api/endpoints.ts` (`19` v1 router modules) and `NEXT_PUBLIC_API_URL=https://backend-production-2a4c75aa.up.railway.app`.
+2. **Access-Control & Private Release Gates:**
+   - Verify `ENVIRONMENT=production`, `DEBUG=false`, `SECRET_KEY` >= 32 random chars, and `ALLOWED_ORIGINS` strictly scoped to `https://frontend-production-aaf3eef2.up.railway.app` (plus approved private origins).
+   - Rotate/disable seeded demo credentials (`demo@smartcard.ai`, `admin@smartcard.ai`, `upi.student@smartcard.ai`) or gate registration/demo login before any non-private exposure.
+
+### D. Coordinated Rollout Sequence
+1. Merge/fast-forward the independently verified release candidate commit into `main` (never force-push).
+2. Point Railway `production` `repoTriggers` for both `backend` (`d32a6a41-e0fc-417d-a30f-56d314f751c8`) and `frontend` (`4362e66e-d8d9-4a22-83d1-849e1096fb6d`) to `main` so both services track the same release SHA.
+3. Deploy **`backend` first** (runs `alembic upgrade head` pre-deploy). Verify:
+   - `GET https://backend-production-2a4c75aa.up.railway.app/health` -> `HTTP/2 200` (`status: "healthy"`)
+   - `GET https://backend-production-2a4c75aa.up.railway.app/health/ready` -> `HTTP/2 200` (`database: "connected"`)
+4. Deploy **`frontend` second**. Verify:
+   - `GET https://frontend-production-aaf3eef2.up.railway.app/` -> `HTTP/2 200`
+   - Direct hard-reload on `/wallet`, `/ai-agents`, `/settings`, `/settings/privacy` returns `200` with zero `ChunkLoadError` / 404 static asset failures.
+
+### E. Exact Rollback Procedure
+If any health, migration, or smoke check fails:
+1. **Frontend rollback:** Redeploy/rollback Railway `frontend` (`4362e66e-d8d9-4a22-83d1-849e1096fb6d`) to pre-deploy baseline deployment `521bbd98-7a16-4492-a0cc-e020f66e2802` (`191b601207af0033addccb65e889274007f19d8a`).
+2. **Backend rollback:** If an Alembic migration ran, execute `alembic downgrade <previous_revision>` against `DATABASE_URL` first (or restore `Postgres` from the pre-deploy `pg_dump`/Railway backup if schema changes are destructive), then rollback Railway `backend` (`d32a6a41-e0fc-417d-a30f-56d314f751c8`) to deployment `a041a482-f5e2-4757-ae70-d3997f1e6048` (`39d3635e28f8032180ff9766b455d6a3991e58ee`).
+3. Re-run `/health` and `/health/ready` checks to confirm `200 OK` recovery.

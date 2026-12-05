@@ -1,7 +1,8 @@
 # CLAUDE.md — SmartCard AI Engineering & Knowledge Contract
 
 > **Role:** Authoritative operating instructions for Claude Code, Claude Projects, and AI coding assistants working on **SmartCard AI**.  
-> **Sibling Agent & Package Entry Guides:** [AGENTS.md](AGENTS.md) · [docs/PROJECT_CONTEXT.md](docs/PROJECT_CONTEXT.md) · [docs/MASTER_PROMPT.md](docs/MASTER_PROMPT.md) · **Central Knowledge Index:** [PROJECT_KNOWLEDGE_INDEX.md](PROJECT_KNOWLEDGE_INDEX.md)
+> **Onboarding Entry:** [START_HERE.md](START_HERE.md) · **Sibling Agent & Package Entry Guides:** [AGENTS.md](AGENTS.md) · [docs/PROJECT_CONTEXT.md](docs/PROJECT_CONTEXT.md) · [docs/MASTER_PROMPT.md](docs/MASTER_PROMPT.md) · **Central Knowledge Index:** [PROJECT_KNOWLEDGE_INDEX.md](PROJECT_KNOWLEDGE_INDEX.md)  
+> **Target Milestones:** Private V1.0 Release **January 2, 2027** · First Mid Examination **January 5, 2027** ([docs/ROADMAP.md](docs/ROADMAP.md))
 
 ---
 
@@ -14,7 +15,7 @@
     - Backend (`FastAPI 2.0.0`): `https://backend-production-2a4c75aa.up.railway.app`
     - Database: Railway `postgres-ssl:18` (Alembic head `b9c4e1a27d03`, `46` ORM tables + `alembic_version`)
   - `docs/smartcard-intelligence-package` (`57188770`, Open PR #5 against `main@3b082ff`): Contributed 33 intelligence-package specs (expanded and source-validated during reconciliation).
-  - `sync/knowledge-reconciliation-spatial-3d`: Authoritative sync branch built cleanly atop `39d3635` uniting PR #4 runtime/glass fixes, all 32 expanded PR #5 `docs/*` specs, `AGENTS.md`, `PROJECT_KNOWLEDGE_INDEX.md`, `knowledge-reconciliation-report.md`, provider `"Configuration Required"` polish, and adaptive WebGL2 Spatial 3D card rendering (`SpatialCardCanvas.tsx`).
+  - `sync/knowledge-reconciliation-spatial-3d`: Authoritative sync branch (`ae776a0`+) built cleanly atop `39d3635` uniting PR #4 runtime/glass fixes, all 32 expanded PR #5 `docs/*` specs, `START_HERE.md`, `AGENTS.md`, `PROJECT_KNOWLEDGE_INDEX.md`, `PROJECT_STATUS.md`, `TEST_RESULTS.md`, `PLATFORM_SYNC_STATUS.md`, `CONNECTED_PLATFORM_REGISTRY.md`, `SESSION_HANDOFF.md`, `docs/CLOUD_MIGRATION_PLAN.md`, provider `"Configuration Required"` polish, and adaptive WebGL2 Spatial 3D card rendering (`SpatialCardCanvas.tsx`).
 - **Pre-Sync Snapshot Backup:** Local `2026-11-30` cold scratch copy archived safely in tarball before syncing into Git (`backup-pre-sync-2026-12-03.tar.gz`).
 - **Google Drive Cold Archive (`SmartCard_AI_Cloud`, ID `1qdJmuQVBrcDqA8zP4T8ryUIQuRXlrj6G`):**
   - Holds `2026-11-30` cold source archives (`smartcard-ai-v2-ecosystem-src.tar.gz`) & SQLite seed backups (cold backup only, no runtime workloads).

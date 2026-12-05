@@ -1,9 +1,10 @@
 # SmartCard AI — Intelligent Universal Payment Optimisation Platform
 
 > **One purchase. Every possible payment option. One intelligent recommendation.**  
-> **Live Production Web App:** https://frontend-production-aaf3eef2.up.railway.app  
+> **Start Here:** **[START_HERE.md](START_HERE.md)** · **Live Production Web App:** https://frontend-production-aaf3eef2.up.railway.app  
 > **Live Backend API & Swagger:** https://backend-production-2a4c75aa.up.railway.app/docs  
-> **GitHub Repository:** https://github.com/Akshith1560/SmartCard-AI *(Live production tracks `feature/wallet-liquid-glass` @ `39d3635`)*
+> **GitHub Repository:** https://github.com/Akshith1560/SmartCard-AI *(Authoritative Phase 1 branch: `sync/knowledge-reconciliation-spatial-3d` @ `ae776a0`; Railway `backend` tracks `39d3635` & `frontend` tracks `191b601`)*  
+> **Target Milestones:** Private V1.0 Release **January 2, 2027** · First Mid Examination **January 5, 2027**
 
 SmartCard AI is a transparent, privacy-first fintech platform for India that calculates **real net rupee savings** in `Decimal` precision before you pay—covering **Credit Cards, Debit Cards, UPI, RuPay-on-UPI, Net Banking, Digital Wallets, Gift Cards, Coupons, and EMI vs Full Payment**.
 
@@ -11,7 +12,7 @@ Unlike credit-card-only apps, SmartCard AI includes first-class pathways for **U
 
 ---
 
-## Core Architecture & Status (`v2.0.0`, Reconciled `2026-12-03`)
+## Core Architecture & Status (`v2.0.0`, Reconciled `2026-12-05`)
 
 - **Frontend:** Next.js `14.2.35` (`30` App Router page routes / `31` build targets), React 18, TypeScript 5 (`strict`), Tailwind CSS `3.4.1`, Framer Motion `11`, Recharts, Zustand, PWA (`public/manifest.json`), Apple-HIG-inspired Liquid Glass optical controls (canvas lens normal maps + SVG `<feDisplacementMap>`), and Adaptive WebGL2 Spatial 3D card stage with CSS 2.5D fallback.
 - **Backend:** FastAPI `2.0.0` (async Python `3.11+`/`3.13`), SQLAlchemy 2.0, Pydantic v2, `6` Alembic migrations (head `b9c4e1a27d03`), `142` OpenAPI HTTP operations (`2` health + `140` `/api/v1/*`), JWT + bcrypt auth (`rounds=12`), bounded sliding-window rate limiter (`MAX_BUCKETS=2000`).
@@ -75,7 +76,7 @@ python research/scripts/verify_notebooks.py
 
 ## Documentation & Knowledge Hub
 
-Start with the central map: **[PROJECT_KNOWLEDGE_INDEX.md](PROJECT_KNOWLEDGE_INDEX.md)** · Agent Guides: **[AGENTS.md](AGENTS.md)** · **[CLAUDE.md](CLAUDE.md)** · Reconciliation Report: **[knowledge-reconciliation-report.md](knowledge-reconciliation-report.md)**
+Start with **[START_HERE.md](START_HERE.md)** and the central map: **[PROJECT_KNOWLEDGE_INDEX.md](PROJECT_KNOWLEDGE_INDEX.md)** · Status: **[PROJECT_STATUS.md](PROJECT_STATUS.md)** · Roadmap: **[docs/ROADMAP.md](docs/ROADMAP.md)** · Test Results: **[TEST_RESULTS.md](TEST_RESULTS.md)** · Agent Guides: **[AGENTS.md](AGENTS.md)** · **[CLAUDE.md](CLAUDE.md)**
 
 | Subject | Authoritative Document |
 |---|---|

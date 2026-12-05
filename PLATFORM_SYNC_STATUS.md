@@ -2,7 +2,7 @@
 
 > **Purpose:** Tracks exact commit, schema, and artifact synchronization across local workspaces, GitHub, Railway, Google Drive, and GCP.  
 > **Rule:** No platform is marked `SYNCED` without direct verification.  
-> **Last Verified:** 2026-12-05 (from `#5`, `#7`, `#12`)
+> **Last Verified:** 2026-12-05 (from `#5`, `#7`, `#12`, `#20`, `#21`, `#27`)
 
 ---
 
@@ -10,14 +10,14 @@
 
 | Platform / Target | Current State / Ref / Timestamp | Sync Status vs Authoritative Branch | Drift / Gap Details |
 |---|---|---|---|
-| **Local Authoritative Repo** (`/home/akshith/.gemini/antigravity/scratch/smartcard-ai-sync-checkout`) | Branch `sync/knowledge-reconciliation-spatial-3d` @ `c632525d944f83163839532e2f1e6f02564bf6af` | **AUTHORITATIVE WORKING COPY** | Contains reconciled docs, Spatial 3D WebGL2 stage, and Phase 1 documentation updates (uncommitted until Phase 1 review). |
-| **Local Snapshot Dir** (`/home/akshith/.gemini/antigravity/scratch/smartcard-ai`) | No `.git` directory (`2026-11-30` snapshot) | **STALE / UNTRACKED** | Missing `AGENTS.md`, `32+` docs, `LiquidSurface.tsx`, `SpatialCardCanvas.tsx`, `SpatialWalletStage.tsx`, and `39d3635`/`c632525` updates. Do not edit. |
-| **GitHub `main`** | `3b082ff5` | **BEHIND** | Behind `feature/wallet-liquid-glass` (`39d3635e`) and `sync/knowledge-reconciliation-spatial-3d` (`c632525d`). |
-| **GitHub `feature/wallet-liquid-glass`** | `39d3635e` (PR #4) | **BEHIND `sync`** | Base of `sync/knowledge-reconciliation-spatial-3d`; lacks `9a4529d` + `c632525` + Phase 1 docs. |
+| **Local Authoritative Repo** (`/home/akshith/.gemini/antigravity/scratch/smartcard-ai-sync-checkout`) | Branch `sync/knowledge-reconciliation-spatial-3d` @ `ae776a0e07d03c1a1fd5c6761fd773d46e7081ea` (+ Phase 1 closure docs) | **AUTHORITATIVE WORKING COPY** | Phase 1 baseline `ae776a0` committed & pushed to `origin`; Phase 1 closure docs (`START_HERE.md`, `docs/test_logs/phase1_pytest.log`, reconciled `K-01`–`K-08` & index docs) pending final closure commit. |
+| **Local Snapshot Dir** (`/home/akshith/.gemini/antigravity/scratch/smartcard-ai`) | No `.git` directory (`2026-11-30` snapshot) | **STALE / UNTRACKED** | Missing `AGENTS.md`, `32+` docs, `LiquidSurface.tsx`, `SpatialCardCanvas.tsx`, `SpatialWalletStage.tsx`, and `39d3635`/`ae776a0` updates. Do not edit. |
+| **GitHub `main`** | `3b082ff5` | **BEHIND** | Behind `feature/wallet-liquid-glass` (`39d3635e`) and `sync/knowledge-reconciliation-spatial-3d` (`ae776a0e`). Open PRs: `#4`, `#5`, `#6`, `#7` (`#27`). |
+| **GitHub `feature/wallet-liquid-glass`** | `39d3635e` (PR #4) | **BEHIND `sync`** | Base of `sync/knowledge-reconciliation-spatial-3d`; lacks `9a4529d`, `c632525`, and `ae776a0`. |
 | **Railway `backend` (`production`)** | `feature/wallet-liquid-glass` @ `39d3635e` (Deployment `a041a482-f5e2-4757-ae70-d3997f1e6048`) | **LIVE, BEHIND `sync`** | `/health` & `/health/ready` return `HTTP 200` (`ai_default_provider: "mock"`). `repoTriggers` do NOT include `sync/knowledge-reconciliation-spatial-3d` or `main`. |
-| **Railway `frontend` (`production`)** | `design/smartcard-spatial-craft` @ `191b6012` (Deployment `521bbd98-7a16-4492-a0cc-e020f66e2802`) | **LIVE, BEHIND `39d3635` & `sync`** | Returns `HTTP 200`. Currently lags both `feature/wallet-liquid-glass` (`39d3635e`) and `sync` (`c632525d`). |
+| **Railway `frontend` (`production`)** | `design/smartcard-spatial-craft` @ `191b6012` (Deployment `521bbd98-7a16-4492-a0cc-e020f66e2802`) | **LIVE, BEHIND `39d3635` & `sync`** | Returns `HTTP 200`, but exhibits `K-08` (`/ai-agents` hard-reload 404 chunk crash, mobile overflow/clipping). Lags both `39d3635e` and `ae776a0e`. |
 | **Railway `Postgres` (`production`)** | `postgres-ssl:18`, Alembic head `b9c4e1a27d03` (`46` tables) | **SCHEMA SYNCED** | Matches Alembic head `b9c4e1a27d03` in `sync/knowledge-reconciliation-spatial-3d`. |
-| **Google Drive (`SmartCard_AI_Cloud`)** | Cold archive (`2026-11-30`, ID `1qdJmuQVBrcDqA8zP4T8ryUIQuRXlrj6G`) | **STALE (Nov 30)** | `00_Project_Management` & `05_Documentation` hold Nov 30 files; must be updated with Phase 1 & V1.0 docs after verification. |
+| **Google Drive (`SmartCard_AI_Cloud`)** | Cold archive (`1qdJmuQVBrcDqA8zP4T8ryUIQuRXlrj6G`); Phase 1 docs synced `2026-12-05` (`#21`) | **DOCS SYNCED (`2026-12-05`), CODE ARCHIVE STALE (`2026-11-30`)** | All 9 Phase 1 docs synced (`#21`); Phase 1 closure docs (`START_HERE.md` + reconciled docs) queued for Drive update (`#26`). Code tarball remains `2026-11-30`. |
 | **Google Cloud Platform (GCP)** | `infra/terraform/` (`asia-south1`) | **NOT PROVISIONED** | Terraform not applied; `gcloud` unauthenticated; `vars.ENABLE_GCP_DEPLOY` not enabled. |
 
 ---

@@ -1,8 +1,8 @@
 # Test & Build Verification Results (`TEST_RESULTS.md`)
 
 > **Repository:** `/home/akshith/.gemini/antigravity/scratch/smartcard-ai-sync-checkout`  
-> **Branch / Commit:** `sync/knowledge-reconciliation-spatial-3d` @ `c632525d944f83163839532e2f1e6f02564bf6af`  
-> **Recorded:** 2026-12-05 (from `#13` `@repo-auditor` execution)
+> **Branch / Commit:** `sync/knowledge-reconciliation-spatial-3d` @ `ae776a0e07d03c1a1fd5c6761fd773d46e7081ea` (+ Phase 1 closure docs)  
+> **Recorded:** 2026-12-05 (from `#13`, `#16`, `#27`)
 
 ---
 
@@ -10,13 +10,14 @@
 
 | Suite / Check | Command | Exit Code | Result | Environment / Notes |
 |---|---|---:|---|---|
-| **Backend Pytest** | `cd backend && .venv/bin/pytest tests/ -v` | `0` | **33 passed, 3 warnings** (`30.55s`) | `python3 3.13.5`, `pytest 9.2.0` in `backend/.venv`, async SQLite fixtures; 3 SQLAlchemy `SAWarning` autoflush notices in `test_recommendation_engine.py`, 1 `PytestDeprecationWarning` on `asyncio_default_fixture_loop_scope`. |
+| **Backend Pytest** | `cd backend && .venv/bin/pytest tests/ -v > ../docs/test_logs/phase1_pytest.log 2>&1` | `0` | **33 passed, 3 warnings** (`28.97s`) | `python3 3.13.5`, `pytest 9.2.0` in `backend/.venv`, async SQLite (`sqlite+aiosqlite:///:memory:`). Log: [docs/test_logs/phase1_pytest.log](docs/test_logs/phase1_pytest.log). Exact 3 `SAWarning` autoflush notices in `test_recommendation_engine.py` (`test_cashback_cap_enforced`, `test_reward_point_conversion_and_realisability`, `test_fuel_surcharge_and_gst_deducted_when_no_waiver`), plus 1 `PytestDeprecationWarning` (`asyncio_default_fixture_loop_scope`) in pytest header. |
+| **PostgreSQL Pytest / Migration** | *N/A* | *N/A* | **NOT RUN** | `psql`, `pg_isready`, and `docker` are not installed in this container; both `backend/tests/conftest.py` and `.github/workflows/ci-cd.yml` currently run against SQLite. |
 | **Frontend TypeScript** | `cd frontend && npm run type-check` (`tsc --noEmit`) | `0` | **PASS** | `node v20.18.1`, `npm 10.8.2` |
 | **Frontend ESLint** | `cd frontend && npm run lint` (`next lint`) | `0` | **PASS** (`✔ No ESLint warnings or errors`) | `node v20.18.1`, `npm 10.8.2` |
 | **Frontend Production Build** | `cd frontend && npm run build` (`next build`) | `0` | **PASS** (`Compiled successfully`, `Generating static pages (31/31)`) | Next.js `14.2.35` |
-| **Research Notebook Audit** | `python3 research/scripts/verify_notebooks.py` | `1` | **FAIL (Missing Dep)** | `ModuleNotFoundError: No module named 'matplotlib'` in system `python3` (`matplotlib` is not in `backend/requirements.txt`). |
+| **Research Notebook Audit** | `research/.venv/bin/python research/scripts/verify_notebooks.py` | `0` | **PASS** | `RESEARCH_VERIFIED: {"notebooks_verified": 11, "cards_evaluated": 8, "zero_pii_verified": true, "best_base_card": "SBI Cashback", "chart_artifact": "card_base_returns.png"}` (`research/.venv` with `matplotlib`). |
 | **Mobile Flutter Tests** | `mobile/test/payment_models_test.dart` | *N/A* | **NOT EXECUTED** | `flutter` and `dart` SDKs are not installed in this Linux/WSL container. |
-| **Live Railway Smoke Check** | `curl -sS -m 15 -i` on `/health`, `/health/ready`, `/` | `0` | **HTTP/2 200** | `backend` (`39d3635e`): `healthy` / `ready` (`database: connected`, `ai_default_provider: mock`); `frontend` (`191b6012`): `200 OK` (`x-nextjs-cache: HIT`). Note: Railway runs behind `sync` (`c632525`). |
+| **Live Railway Smoke Check** | `curl -sS -m 15 -i` on `/health`, `/health/ready`, `/` | `0` | **HTTP/2 200** | `backend` (`39d3635e`): `healthy` / `ready` (`database: connected`, `ai_default_provider: mock`); `frontend` (`191b6012`): `200 OK` (`x-nextjs-cache: HIT`). Note: Railway runs behind `sync`. |
 
 ---
 
@@ -44,9 +45,9 @@
 
 ---
 
-## 4. Open Verification Gaps (Honest Ledger)
+## 4. Open Verification Gaps & CI/PR Snapshot
 
-- **PostgreSQL Migration Test in Local/CI:** Local `pytest` ran against SQLite; PostgreSQL `16/18` CI test job is planned for Dec 8–12 (`K-05`).
-- **Research Notebooks (`verify_notebooks.py`):** Requires `matplotlib` (and notebook dependencies) to execute in a research virtualenv.
-- **Mobile (`mobile/`):** Requires Flutter/Dart SDK (and macOS/Xcode for iOS).
-- **Browser E2E & Accessibility (`320px–1440px`):** Playwright / `axe` multi-viewport verification scheduled for Dec 8–23 & Dec 23–30.
+- **PostgreSQL Migration Test (`NOT RUN`):** Local `pytest` and `.github/workflows/ci-cd.yml` run against SQLite; PostgreSQL `16/18` CI test job is planned for Dec 8–12 (`K-05`).
+- **Mobile (`mobile/`):** Requires Flutter/Dart SDK (and macOS/Xcode for iOS) (`K-05`).
+- **Browser E2E & Accessibility (`320px–1440px`):** Full Playwright / `axe` verification and fixes for `K-08` scheduled for Dec 8–23 & Dec 23–30.
+- **GitHub CI Snapshot (`api.github.com/repos/Akshith1560/SmartCard-AI/actions/runs?per_page=10`):** Latest `Spatial frontend validation` (`Run #7` on `design/smartcard-spatial-craft@191b601`) and `Production safety runtime gate` (`Runs #2–#4` on `release/production-safety-foundation`) passed (`success`); earlier runs `#1`–`#6` on `design/smartcard-spatial-craft` were `cancelled`/`failure`. Open PRs: `#4`, `#5`, `#6`, `#7`.
