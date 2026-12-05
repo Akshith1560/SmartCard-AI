@@ -29,5 +29,5 @@
 ## 2. Immediate Next Actions (Dec 6–16, 2026)
 
 1. **Commit, PR & Live Verification:** Commit Phase 2 changes on `sync/knowledge-reconciliation-spatial-3d`, merge PR to `main`, align Railway `production` (`backend` + `frontend`), and re-verify live browser renders (including `/ai-agents` hard reload `K-08`).
-2. **Backup Drill Execution:** Run `pg_dump -Fc` + `pg_restore` against `SmartCard-AI-pr-7` (or CI `postgres:18`) from a host with `postgresql-client` (v18) and SSH key configured (`BACKUP_AND_RECOVERY_PLAN.md`).
+2. **Backup Drill & Prod Credential Rotation (Urgent `K-06`):** Run `pg_dump -Fc` + `pg_restore` against `SmartCard-AI-pr-7` (or CI `postgres:18`) from a host with `postgresql-client` (v18) and SSH key configured (`BACKUP_AND_RECOVERY_PLAN.md`). Rotate/disable the 3 active seeded `seed.py` accounts on Railway `production` (`#73` confirmed `HTTP 200` on `/api/v1/auth/login`).
 3. **Financial Engine Hardening (Dec 10–16) & AI/UI Engineering (Dec 8–24):** Continue `CORE-01` edge-case coverage, multi-viewport Playwright/`axe` audits, and rotate seeded backend demo credentials before public traffic (`K-06`).

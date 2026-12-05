@@ -21,7 +21,7 @@ import { OfferCard } from '@/components/ui/OfferCard'
 import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton'
 import { analyticsApi, offersApi } from '@/lib/api/endpoints'
 import { getStoredToken } from '@/lib/api/client'
-import { useAuthStore } from '@/lib/stores/authStore'
+import { isDemoModeEnabled, useAuthStore } from '@/lib/stores/authStore'
 import { useWalletStore } from '@/lib/stores/walletStore'
 import type { DashboardAnalytics, Offer } from '@/lib/types'
 import { formatINR } from '@/lib/utils'
@@ -153,13 +153,17 @@ export default function DashboardPage() {
               {isOfflineFallback ? 'Offline Illustrative Preview' : 'Guest Mode · Personal Metrics Paused'}
             </p>
             <p className="text-footnote text-[rgb(var(--text-secondary))]">
-              Sign in or click Try Demo Account to load your real database savings ledger, wallet cards, and missed-savings breakdown.
+              {isDemoModeEnabled
+                ? 'Sign in or click Try Demo Account to load your real database savings ledger, wallet cards, and missed-savings breakdown.'
+                : 'Sign in to load your persisted savings ledger, wallet cards, and missed-savings breakdown.'}
             </p>
           </div>
           <div className="flex items-center gap-2 flex-wrap shrink-0">
-            <Button size="sm" variant="secondary" onClick={() => void enterDemoMode()}>
-              Try Demo Account
-            </Button>
+            {isDemoModeEnabled && (
+              <Button size="sm" variant="secondary" onClick={() => void enterDemoMode()}>
+                Try Demo Account
+              </Button>
+            )}
             <Link href="/auth">
               <Button size="sm">Sign In</Button>
             </Link>

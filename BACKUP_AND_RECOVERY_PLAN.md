@@ -47,5 +47,5 @@
 
 - **Tested Command:** `railway ssh -p cf5d09a5-a070-4310-b7b8-d433bbf63802 -e 87791502-ca6c-4adf-9dfc-ca5c7e74c312 -s 0c6a9f66-6aa0-423f-a3cc-305ad788eb8b -- pg_dump --version`
 - **Observed Result:** **Exit `1`** — `No SSH keys found in your SSH agent or ~/.ssh/` (`Generate one with: ssh-keygen -t ed25519`).
-- **Local Tooling Gap:** `pg_dump`, `psql`, `pg_restore`, and `docker` are not installed in this Linux/WSL container.
+- **Local Tooling Gap:** `pg_dump`, `psql`, `pg_restore`, and `docker` are not installed on either Linux (`/usr/bin/`) or Windows (`/mnt/c/Program Files/PostgreSQL/*/bin/`) (`#50`, `#73`).
 - **Resolution Path:** Run `pg_dump -Fc` / `pg_restore` from a host or CI runner with `postgresql-client` (v18) installed and either an SSH key configured in `~/.ssh/` for `railway ssh` or `railway connect Postgres --tunnel-only`.
