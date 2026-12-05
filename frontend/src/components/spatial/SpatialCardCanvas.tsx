@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useEffect, useRef, useState } from 'react'
+import { WalletArtwork } from '@/components/layout/WalletArtwork'
 import type { ResolvedSpatialTier } from '@/lib/stores/spatialQualityStore'
 
 export type SpatialViewPreset = 'front' | 'perspective' | 'edge' | 'back'
@@ -394,6 +395,8 @@ export function SpatialCardCanvas({
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const [dragging, setDragging] = useState(false)
   const [flippedHint, setFlippedHint] = useState(false)
+  const [contextLost, setContextLost] = useState(false)
+  const [contextEpoch, setContextEpoch] = useState(0)
 
   const targetAnglesRef = useRef({ ...PRESET_ANGLES[preset] })
   const currentAnglesRef = useRef({ ...PRESET_ANGLES[preset] })
@@ -505,6 +508,7 @@ export function SpatialCardCanvas({
 
     let rafId = 0
     let disposed = false
+    let isContextLost = gl.isContextLost()
     let isOnScreen = true
     let isDocVisible = typeof document !== 'undefined' ? !document.hidden : true
     const startTs = performance.now()
@@ -527,12 +531,26 @@ export function SpatialCardCanvas({
 
     const handleContextLost = (e: Event) => {
       e.preventDefault()
-      onContextFallbackRef.current()
+      isContextLost = true
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId)
+        rafId = 0
+      }
+      setContextLost(true)
     }
+
+    const handleContextRestored = () => {
+      if (disposed) return
+      isContextLost = false
+      setContextLost(false)
+      setContextEpoch((epoch) => epoch + 1)
+    }
+
     canvas.addEventListener('webglcontextlost', handleContextLost)
+    canvas.addEventListener('webglcontextrestored', handleContextRestored)
 
     const requestNextFrame = () => {
-      if (disposed || rafId !== 0 || !isOnScreen || !isDocVisible) return
+      if (disposed || isContextLost || rafId !== 0 || !isOnScreen || !isDocVisible) return
       prevTs = performance.now()
       rafId = window.requestAnimationFrame(renderFrame)
     }
@@ -540,7 +558,7 @@ export function SpatialCardCanvas({
 
     const renderFrame = (now: number) => {
       rafId = 0
-      if (disposed || !isOnScreen || !isDocVisible) return
+      if (disposed || isContextLost || !isOnScreen || !isDocVisible) return
       const dt = Math.min(64, Math.max(0.1, now - prevTs))
       prevTs = now
 
@@ -655,6 +673,7 @@ export function SpatialCardCanvas({
       intersectionObserver?.disconnect()
       resizeObserver?.disconnect()
       canvas.removeEventListener('webglcontextlost', handleContextLost)
+      canvas.removeEventListener('webglcontextrestored', handleContextRestored)
       gl.deleteBuffer(vbo)
       gl.deleteBuffer(ebo)
       gl.deleteVertexArray(vao)
@@ -662,7 +681,7 @@ export function SpatialCardCanvas({
       gl.deleteShader(vs)
       gl.deleteShader(fs)
     }
-  }, [tier])
+  }, [tier, contextEpoch])
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     dragStateRef.current = { active: true, lastX: e.clientX, lastY: e.clientY }
@@ -735,6 +754,11 @@ export function SpatialCardCanvas({
 
   return (
     <div className="relative w-full h-full flex items-center justify-center select-none">
+      {contextLost && (
+        <div className="w-full py-2">
+          <WalletArtwork />
+        </div>
+      )}
       <canvas
         ref={canvasRef}
         tabIndex={0}
@@ -745,22 +769,24 @@ export function SpatialCardCanvas({
         onKeyDown={handleKeyDown}
         aria-label={`Interactive 3D SmartCard model for ${palette.label}. Drag or use arrow keys to rotate, Enter or F to flip front and back, Home to reset.`}
         className={`w-full h-[210px] sm:h-[240px] touch-none rounded-[20px] focus-ring ${
-          dragging ? 'cursor-grabbing' : 'cursor-grab'
+          contextLost ? 'hidden' : dragging ? 'cursor-grabbing' : 'cursor-grab'
         }`}
       />
       {/* Crisp Vector Overlay Readout aligned safely below edge without obscuring card mesh */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute top-2.5 left-3 right-3 flex items-center justify-between gap-2 text-[11px] font-medium text-white/90"
-      >
-        <span className="px-2.5 py-0.5 rounded-full bg-black/30 border border-white/15 backdrop-blur-md truncate max-w-[65%]">
-          {palette.label}
-          {palette.last4 ? ` · •••• ${palette.last4}` : ''}
-        </span>
-        <span className="px-2 py-0.5 rounded-full bg-black/30 border border-white/15 font-mono text-[10px]">
-          {flippedHint ? 'REAR' : palette.network || 'TITANIUM 3D'}
-        </span>
-      </div>
+      {!contextLost && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute top-2.5 left-3 right-3 flex items-center justify-between gap-2 text-[11px] font-medium text-white/90"
+        >
+          <span className="px-2.5 py-0.5 rounded-full bg-black/30 border border-white/15 backdrop-blur-md truncate max-w-[65%]">
+            {palette.label}
+            {palette.last4 ? ` · •••• ${palette.last4}` : ''}
+          </span>
+          <span className="px-2 py-0.5 rounded-full bg-black/30 border border-white/15 font-mono text-[10px]">
+            {flippedHint ? 'REAR' : palette.network || 'TITANIUM 3D'}
+          </span>
+        </div>
+      )}
     </div>
   )
 }

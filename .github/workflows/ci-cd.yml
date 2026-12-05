@@ -28,6 +28,41 @@ jobs:
           alembic upgrade head
           pytest tests/ -v --cov=app
 
+  backend-postgres-test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: smartcard
+          POSTGRES_PASSWORD: smartcard_ci_password
+          POSTGRES_DB: smartcard_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install backend dependencies
+        run: |
+          cd backend
+          pip install -r requirements.txt
+      - name: Run Alembic upgrade head & pytest against PostgreSQL 18
+        env:
+          DATABASE_URL: postgresql+asyncpg://smartcard:smartcard_ci_password@localhost:5432/smartcard_ci
+          SECRET_KEY: ci-ephemeral-secret-key-at-least-32-chars
+          AI_PROVIDER: mock
+        run: |
+          cd backend
+          alembic upgrade head
+          pytest tests/ -v
+
   frontend-check:
     runs-on: ubuntu-latest
     steps:

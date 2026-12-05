@@ -58,7 +58,7 @@ export function SegmentedControl<T extends string>({
         }
       }}
       className={cn(
-        'segment-track inline-flex max-w-full items-center gap-0.5 rounded-full p-1 overflow-x-auto no-scrollbar',
+        'segment-track inline-flex max-w-full flex-wrap sm:flex-nowrap items-center gap-0.5 rounded-[22px] sm:rounded-full p-1',
         className
       )}
     >
@@ -73,8 +73,8 @@ export function SegmentedControl<T extends string>({
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(opt.value)}
             className={cn(
-              'segment-tab relative inline-flex items-center justify-center gap-1.5 font-medium rounded-full shrink-0 transition-colors select-none focus-ring whitespace-nowrap cursor-pointer',
-              size === 'sm' ? 'min-h-[36px] px-3.5 text-xs' : 'min-h-[38px] px-3.5 text-xs sm:text-sm',
+              'segment-tab relative inline-flex min-w-0 items-center justify-center gap-1.5 font-medium rounded-full transition-colors select-none focus-ring text-center leading-tight whitespace-normal sm:whitespace-nowrap cursor-pointer',
+              size === 'sm' ? 'min-h-[36px] px-2.5 sm:px-3.5 text-[11px] sm:text-xs' : 'min-h-[38px] px-2.5 sm:px-3.5 text-xs sm:text-sm',
               selected
                 ? 'text-[rgb(var(--text-primary))] font-semibold'
                 : 'text-[rgb(var(--text-secondary))] hover:text-[rgb(var(--text-primary))]'
@@ -83,11 +83,12 @@ export function SegmentedControl<T extends string>({
             {selected && (
               <motion.span
                 layoutId={indicatorId}
+                aria-hidden="true"
                 transition={reduceMotion ? { duration: 0 } : SPRING_SNAPPY}
                 className="absolute inset-0 z-0 rounded-full liquid-segment-indicator"
               />
             )}
-            {opt.icon && <span className="relative z-10 shrink-0">{opt.icon}</span>}
+            {opt.icon && <span className="relative z-10 shrink-0" aria-hidden="true">{opt.icon}</span>}
             <span className="relative z-10">{opt.label}</span>
           </button>
         )

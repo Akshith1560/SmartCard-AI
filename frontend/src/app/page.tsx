@@ -255,7 +255,7 @@ export default function LandingPage() {
         <div className="text-center mb-10">
           <h2 className="text-title-1">Why SmartCard AI Outperforms Legacy Apps</h2>
         </div>
-        <Card className="overflow-x-auto p-0">
+        <Card className="min-w-0 max-w-full overflow-x-auto p-0">
           <table className="w-full text-sm text-left">
             <thead className="border-b border-black/[0.06] dark:border-white/[0.08] bg-[rgb(var(--bg-surface-sub))] text-xs">
               <tr>

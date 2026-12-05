@@ -6,6 +6,9 @@ import { clearStoredTokens, getStoredToken, setStoredTokens } from '@/lib/api/cl
 import { DEMO_USER } from '@/lib/api/demoFallback'
 import type { User } from '@/lib/types'
 
+export const isDemoModeEnabled =
+  process.env.NODE_ENV !== 'production' || process.env.NEXT_PUBLIC_ENABLE_DEMO_MODE === 'true'
+
 interface AuthState {
   user: User | null
   isAuthenticated: boolean
@@ -72,17 +75,6 @@ export const useAuthStore = create<AuthState>((set) => ({
       })
       return true
     } catch (err) {
-      if (email === 'demo@smartcard.ai' && password === 'SmartCard@2024') {
-        set({
-          user: DEMO_USER,
-          isAuthenticated: true,
-          isDemoMode: true,
-          isOfflineFallback: true,
-          isLoading: false,
-          error: 'Backend unreachable — using illustrative offline demo data.',
-        })
-        return true
-      }
       const message = err instanceof Error ? err.message : 'Unable to sign in'
       set({ isLoading: false, error: message })
       return false
@@ -105,6 +97,13 @@ export const useAuthStore = create<AuthState>((set) => ({
   },
 
   enterDemoMode: async () => {
+    if (!isDemoModeEnabled) {
+      set({
+        isLoading: false,
+        error: 'Demo mode is disabled in production builds. Please sign in with your account.',
+      })
+      return
+    }
     set({ isLoading: true, error: null })
     try {
       const tokens = await authApi.login('demo@smartcard.ai', 'SmartCard@2024')
@@ -125,7 +124,7 @@ export const useAuthStore = create<AuthState>((set) => ({
         isDemoMode: true,
         isOfflineFallback: true,
         isLoading: false,
-        error: 'Backend unreachable — using illustrative offline demo state.',
+        error: 'Backend unreachable — using illustrative offline demo state (unverified synthetic data).',
       })
     }
   },

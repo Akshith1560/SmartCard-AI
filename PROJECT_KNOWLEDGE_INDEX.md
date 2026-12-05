@@ -39,7 +39,8 @@
 | Platform Entry Guide | [START_HERE.md](START_HERE.md) · [README.md](README.md) | `updated` | Onboarding entry, quickstart, live URLs, verified test/build summary |
 | Project Status & Handoff | [PROJECT_STATUS.md](PROJECT_STATUS.md) · [SESSION_HANDOFF.md](SESSION_HANDOFF.md) | `newly created` | Measurable gate status, Jan 2 / Jan 5 milestones, and session handoff |
 | Connected Platforms & Sync | [CONNECTED_PLATFORM_REGISTRY.md](CONNECTED_PLATFORM_REGISTRY.md) · [PLATFORM_SYNC_STATUS.md](PLATFORM_SYNC_STATUS.md) | `newly created` | Authoritative platform inventory, commit drift, and Drive file IDs |
-| Phase 1 Test Results | [TEST_RESULTS.md](TEST_RESULTS.md) | `newly created` | Exact backend/frontend/research test outputs & live browser baseline |
+| Phase 1 & 2 Test Results | [TEST_RESULTS.md](TEST_RESULTS.md) | `updated` | `67/67` backend pytest (`0` warnings), `31/31` Next.js build, `research/.venv`, live browser baseline |
+| Phase 2 Audit & Resilience Reports | [BACKUP_AND_RECOVERY_PLAN.md](BACKUP_AND_RECOVERY_PLAN.md) · [DATABASE_HEALTH_REPORT.md](DATABASE_HEALTH_REPORT.md) · [UI_QUALITY_AUDIT.md](UI_QUALITY_AUDIT.md) | `newly created` | Postgres 18 backup/restore options, SSL/pool/bootstrap hardening, and `30`-route UI audit |
 | Master Feature Inventory | [docs/FEATURE_INVENTORY.md](docs/FEATURE_INVENTORY.md) | `updated` | Features `1–134`, `v2.0` ecosystem modules, PR #1–#4 state, exclusions |
 | Innovation Lab R&D Specs | [docs/INNOVATION_LAB.md](docs/INNOVATION_LAB.md) | `updated` | `IL-01`–`IL-10` 10-point specs + live PostgreSQL voting note (`a4d8e2c19f01`) |
 | Competitor Research Matrix | [docs/COMPETITOR_ANALYSIS.md](docs/COMPETITOR_ANALYSIS.md) | `existing` | CRED, CheQ, Kiwi, super.money, SaveSage, CardKhata, MaxRewards, CardPointers, Kudos, Curve, Snoop |

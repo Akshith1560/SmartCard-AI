@@ -2,7 +2,7 @@
 
 > **Purpose:** Tracks exact commit, schema, and artifact synchronization across local workspaces, GitHub, Railway, Google Drive, and GCP.  
 > **Rule:** No platform is marked `SYNCED` without direct verification.  
-> **Last Verified:** 2026-12-05 (from `#5`, `#7`, `#12`, `#20`, `#21`, `#27`)
+> **Last Verified:** 2026-12-05 (from `#5`, `#7`, `#12`, `#20`, `#21`, `#27`, `#50`, `#54`)
 
 ---
 
@@ -10,7 +10,7 @@
 
 | Platform / Target | Current State / Ref / Timestamp | Sync Status vs Authoritative Branch | Drift / Gap Details |
 |---|---|---|---|
-| **Local Authoritative Repo** (`/home/akshith/.gemini/antigravity/scratch/smartcard-ai-sync-checkout`) | Branch `sync/knowledge-reconciliation-spatial-3d` @ `ae776a0e07d03c1a1fd5c6761fd773d46e7081ea` (+ Phase 1 closure docs) | **AUTHORITATIVE WORKING COPY** | Phase 1 baseline `ae776a0` committed & pushed to `origin`; Phase 1 closure docs (`START_HERE.md`, `docs/test_logs/phase1_pytest.log`, reconciled `K-01`–`K-08` & index docs) pending final closure commit. |
+| **Local Authoritative Repo** (`/home/akshith/.gemini/antigravity/scratch/smartcard-ai-sync-checkout`) | Branch `sync/knowledge-reconciliation-spatial-3d` (Phase 2 hardening atop `ae776a0e`) | **AUTHORITATIVE WORKING COPY** | Phase 2 backend (`67/67` pytest), CI (`backend-postgres-test`), frontend (`31/31` build), and Phase 2 docs (`BACKUP_AND_RECOVERY_PLAN.md`, `DATABASE_HEALTH_REPORT.md`, `UI_QUALITY_AUDIT.md`) ready for commit. |
 | **Local Snapshot Dir** (`/home/akshith/.gemini/antigravity/scratch/smartcard-ai`) | No `.git` directory (`2026-11-30` snapshot) | **STALE / UNTRACKED** | Missing `AGENTS.md`, `32+` docs, `LiquidSurface.tsx`, `SpatialCardCanvas.tsx`, `SpatialWalletStage.tsx`, and `39d3635`/`ae776a0` updates. Do not edit. |
 | **GitHub `main`** | `3b082ff5` | **BEHIND** | Behind `feature/wallet-liquid-glass` (`39d3635e`) and `sync/knowledge-reconciliation-spatial-3d` (`ae776a0e`). Open PRs: `#4`, `#5`, `#6`, `#7` (`#27`). |
 | **GitHub `feature/wallet-liquid-glass`** | `39d3635e` (PR #4) | **BEHIND `sync`** | Base of `sync/knowledge-reconciliation-spatial-3d`; lacks `9a4529d`, `c632525`, and `ae776a0`. |

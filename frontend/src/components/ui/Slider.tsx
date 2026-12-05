@@ -24,7 +24,43 @@ interface SliderProps {
  */
 export function Slider({ label, value, onChange, onCommit, min, max, step = 1, format, hint, className }: SliderProps) {
   const id = React.useId()
-  const pct = max > min ? Math.max(0, Math.min(100, (value - min) / (max - min) * 100)) : 0
+  const commitTimerRef = React.useRef<number | null>(null)
+  const lastCommittedRef = React.useRef<number>(value)
+  const onCommitRef = React.useRef(onCommit)
+  onCommitRef.current = onCommit
+
+  React.useEffect(() => {
+    return () => {
+      if (commitTimerRef.current !== null) {
+        window.clearTimeout(commitTimerRef.current)
+      }
+    }
+  }, [])
+
+  const flushCommit = (nextVal: number) => {
+    if (commitTimerRef.current !== null) {
+      window.clearTimeout(commitTimerRef.current)
+      commitTimerRef.current = null
+    }
+    if (!onCommitRef.current || lastCommittedRef.current === nextVal) return
+    lastCommittedRef.current = nextVal
+    onCommitRef.current(nextVal)
+  }
+
+  const scheduleDebouncedCommit = (nextVal: number) => {
+    if (!onCommitRef.current) return
+    if (commitTimerRef.current !== null) {
+      window.clearTimeout(commitTimerRef.current)
+    }
+    commitTimerRef.current = window.setTimeout(() => {
+      commitTimerRef.current = null
+      if (lastCommittedRef.current === nextVal) return
+      lastCommittedRef.current = nextVal
+      onCommitRef.current?.(nextVal)
+    }, 220)
+  }
+
+  const pct = max > min ? Math.max(0, Math.min(100, ((value - min) / (max - min)) * 100)) : 0
   const text = format ? format(value) : String(value)
   return (
     <div className={cn('space-y-1.5', className)}>
@@ -46,12 +82,20 @@ export function Slider({ label, value, onChange, onCommit, min, max, step = 1, f
           step={step}
           value={value}
           aria-describedby={hint ? id + '-hint' : undefined}
+          aria-valuemin={min}
+          aria-valuemax={max}
+          aria-valuenow={value}
           aria-valuetext={text}
-          onChange={(e) => onChange(Number(e.target.value))}
-          onPointerUp={(e) => onCommit?.(Number((e.target as HTMLInputElement).value))}
+          onChange={(e) => {
+            const nextVal = Number(e.target.value)
+            onChange(nextVal)
+            scheduleDebouncedCommit(nextVal)
+          }}
+          onPointerUp={(e) => flushCommit(Number((e.target as HTMLInputElement).value))}
+          onTouchEnd={(e) => flushCommit(Number((e.target as HTMLInputElement).value))}
           onKeyUp={(e) => {
             if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'].includes(e.key))
-              onCommit?.(Number((e.target as HTMLInputElement).value))
+              flushCommit(Number((e.target as HTMLInputElement).value))
           }}
         />
         <div className="lg-range-rail" aria-hidden="true">

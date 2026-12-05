@@ -14,6 +14,7 @@ class Settings(BaseSettings):
 
     # Database: defaults to local SQLite for zero-setup dev; override with postgresql+asyncpg:// in Docker/Cloud SQL
     DATABASE_URL: str = "sqlite+aiosqlite:///./smartcard_ai.db"
+    AUTO_BOOTSTRAP_DB: bool = False
     REDIS_URL: Optional[str] = None
 
     # JWT

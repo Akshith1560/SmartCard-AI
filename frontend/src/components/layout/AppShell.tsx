@@ -38,7 +38,7 @@ import {
   Wrench,
 } from 'lucide-react'
 import { cn, getInitials } from '@/lib/utils'
-import { useAuthStore } from '@/lib/stores/authStore'
+import { isDemoModeEnabled, useAuthStore } from '@/lib/stores/authStore'
 import { Badge } from '@/components/ui/Badge'
 import { Sheet } from '@/components/ui/Sheet'
 import { LiveActivityCapsule } from '@/components/layout/LiveActivityCapsule'
@@ -126,6 +126,18 @@ export function AppShell({
     setQuickJumpOpen(false)
   }, [pathname])
 
+  // Clear mobileMoreOpen when resizing from mobile to desktop (lg: 1024px)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return
+    const mq = window.matchMedia('(min-width: 1024px)')
+    const handleChange = (e: MediaQueryListEvent | MediaQueryList) => {
+      if (e.matches) setMobileMoreOpen(false)
+    }
+    handleChange(mq)
+    mq.addEventListener('change', handleChange)
+    return () => mq.removeEventListener('change', handleChange)
+  }, [])
+
   // Keyboard shortcut Cmd+K / Ctrl+K for Spotlight-style quick navigation
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -185,7 +197,7 @@ export function AppShell({
     <div className="min-h-screen text-[rgb(var(--text-primary))] flex">
       {/* The document backdrop continues beneath the floating sidebar. */}
 
-      <LiquidSurface as="aside" size="large" className="hidden lg:flex lg:w-[256px] lg:flex-col lg:fixed lg:top-3 lg:bottom-3 lg:left-3 rounded-[28px] px-3.5 py-4 justify-between z-30">
+      <LiquidSurface as="aside" size="large" className="hidden lg:flex lg:w-[256px] lg:flex-col lg:fixed lg:top-3 lg:bottom-3 lg:left-3 rounded-[28px] px-3.5 py-4 justify-between z-30 overflow-hidden">
         <div className="space-y-3 flex-1 min-h-0 flex flex-col">
           <div className="flex items-center justify-between gap-2 px-2 shrink-0">
             <Link href="/dashboard" className="flex items-center gap-2.5 focus-ring rounded-xl py-0.5">
@@ -218,7 +230,7 @@ export function AppShell({
             </kbd>
           </button>
 
-          <nav aria-label="Primary navigation" className="space-y-2.5 overflow-y-auto px-1 flex-1 no-scrollbar">
+          <nav aria-label="Primary navigation" className="space-y-2.5 overflow-y-auto px-1 flex-1 min-h-0 no-scrollbar">
             {SECTIONS.map((section) => {
               const sectionItems = NAV_ITEMS.filter((i) => i.section === section)
               return (
@@ -312,7 +324,7 @@ export function AppShell({
       </LiquidSurface>
 
       {/* Main Content Canvas */}
-      <div className="flex-1 flex flex-col min-w-0 pb-24 lg:pb-10">
+      <div className="flex-1 flex flex-col min-w-0 pb-[calc(7rem+env(safe-area-inset-bottom))] lg:pb-10">
         {/* Floating Translucent Header */}
         <LiquidSurface as="header" size="large" className="sticky top-0 z-20 min-h-[60px] border-b border-black/[0.06] dark:border-white/[0.08] liquid-header px-3 sm:px-8 lg:pl-[284px] py-2.5 flex items-center justify-between gap-2 sm:gap-4 max-w-full">
           <div className="min-w-0 flex-1 flex items-center gap-2.5">
@@ -355,7 +367,7 @@ export function AppShell({
               type="button"
               aria-label="Quick search navigation"
               onClick={() => setQuickJumpOpen(true)}
-              className="hidden sm:inline-flex lg:hidden min-w-[38px] min-h-[38px] rounded-[11px] bg-black/[0.05] dark:bg-white/[0.08] items-center justify-center focus-ring"
+              className="hidden sm:inline-flex lg:hidden min-w-[38px] min-h-[38px] rounded-[11px] border border-black/10 dark:border-white/[0.12] bg-black/[0.06] dark:bg-white/[0.08] text-black/80 dark:text-[rgb(var(--text-primary))] hover:bg-black/[0.1] dark:hover:bg-white/[0.14] items-center justify-center transition-colors focus-ring"
             >
               <Search className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -368,7 +380,7 @@ export function AppShell({
                 'hidden sm:inline-flex min-w-[40px] min-h-[40px] rounded-[11px] items-center justify-center transition-colors focus-ring',
                 voiceActive
                   ? 'bg-primary-600 text-white'
-                  : 'bg-black/[0.05] dark:bg-white/[0.08] hover:bg-black/[0.09] dark:hover:bg-white/[0.14]'
+                  : 'border border-black/10 dark:border-white/[0.12] bg-black/[0.06] dark:bg-white/[0.08] text-black/80 dark:text-[rgb(var(--text-primary))] hover:bg-black/[0.1] dark:hover:bg-white/[0.14]'
               )}
             >
               {voiceActive ? <VolumeX className="w-4 h-4" aria-hidden="true" /> : <Volume2 className="w-4 h-4" aria-hidden="true" />}
@@ -382,7 +394,7 @@ export function AppShell({
                 window.requestAnimationFrame(() => window.requestAnimationFrame(resample))
                 window.setTimeout(resample, 380)
               }}
-              className="min-w-[36px] min-h-[36px] sm:min-w-[40px] sm:min-h-[40px] rounded-[11px] bg-black/[0.05] dark:bg-white/[0.08] hover:bg-black/[0.09] dark:hover:bg-white/[0.14] inline-flex items-center justify-center transition-colors focus-ring"
+              className="min-w-[36px] min-h-[36px] sm:min-w-[40px] sm:min-h-[40px] rounded-[11px] border border-black/10 dark:border-white/[0.12] bg-black/[0.06] dark:bg-white/[0.08] text-black/80 dark:text-[rgb(var(--text-primary))] hover:bg-black/[0.1] dark:hover:bg-white/[0.14] inline-flex items-center justify-center transition-colors focus-ring"
             >
               <Sun className="w-4 h-4 hidden dark:block" aria-hidden="true" />
               <Moon className="w-4 h-4 block dark:hidden" aria-hidden="true" />
@@ -390,7 +402,7 @@ export function AppShell({
             <Link
               href="/notifications"
               aria-label="Notifications"
-              className="hidden min-[420px]:inline-flex min-w-[36px] min-h-[36px] sm:min-w-[40px] sm:min-h-[40px] rounded-[11px] bg-black/[0.05] dark:bg-white/[0.08] hover:bg-black/[0.09] dark:hover:bg-white/[0.14] items-center justify-center transition-colors focus-ring"
+              className="hidden min-[420px]:inline-flex min-w-[36px] min-h-[36px] sm:min-w-[40px] sm:min-h-[40px] rounded-[11px] border border-black/10 dark:border-white/[0.12] bg-black/[0.06] dark:bg-white/[0.08] text-black/80 dark:text-[rgb(var(--text-primary))] hover:bg-black/[0.1] dark:hover:bg-white/[0.14] items-center justify-center transition-colors focus-ring"
             >
               <Bell className="w-4 h-4" aria-hidden="true" />
             </Link>
@@ -402,19 +414,21 @@ export function AppShell({
                   logout()
                   router.push('/auth')
                 }}
-                className="min-w-[36px] min-h-[36px] sm:min-w-[40px] sm:min-h-[40px] rounded-[11px] bg-black/[0.05] dark:bg-white/[0.08] hover:bg-black/[0.09] dark:hover:bg-white/[0.14] inline-flex items-center justify-center transition-colors focus-ring"
+                className="min-w-[36px] min-h-[36px] sm:min-w-[40px] sm:min-h-[40px] rounded-[11px] border border-black/10 dark:border-white/[0.12] bg-black/[0.06] dark:bg-white/[0.08] text-black/80 dark:text-[rgb(var(--text-primary))] hover:bg-black/[0.1] dark:hover:bg-white/[0.14] inline-flex items-center justify-center transition-colors focus-ring"
               >
                 <LogOut className="w-4 h-4" aria-hidden="true" />
               </button>
             ) : (
               <div className="flex items-center gap-1.5 sm:gap-2">
-                <button
-                  type="button"
-                  onClick={() => void enterDemoMode()}
-                  className="hidden sm:inline-flex items-center min-h-[40px] text-xs font-medium px-3 rounded-[11px] bg-black/[0.05] dark:bg-white/[0.08] hover:bg-black/[0.09] focus-ring whitespace-nowrap"
-                >
-                  Try Demo
-                </button>
+                {isDemoModeEnabled && (
+                  <button
+                    type="button"
+                    onClick={() => void enterDemoMode()}
+                    className="hidden sm:inline-flex items-center min-h-[40px] text-xs font-medium px-3 rounded-[11px] border border-black/10 dark:border-white/[0.12] bg-black/[0.06] dark:bg-white/[0.08] text-black/80 dark:text-[rgb(var(--text-primary))] hover:bg-black/[0.1] dark:hover:bg-white/[0.14] transition-colors focus-ring whitespace-nowrap"
+                  >
+                    Try Demo
+                  </button>
+                )}
                 <Link
                   href="/auth"
                   aria-label="Sign in"
@@ -542,16 +556,26 @@ export function AppShell({
         footer={
           <div className="flex items-center justify-between gap-2">
             {!user ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMoreOpen(false)
-                  void enterDemoMode()
-                }}
-                className="flex-1 min-h-[40px] rounded-[11px] bg-primary-600/12 text-primary-700 dark:text-primary-300 text-xs font-semibold px-3 hover:bg-primary-600/20 focus-ring"
-              >
-                Try Interactive Demo
-              </button>
+              isDemoModeEnabled ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMoreOpen(false)
+                    void enterDemoMode()
+                  }}
+                  className="flex-1 min-h-[40px] rounded-[11px] bg-primary-600/12 text-primary-700 dark:text-primary-300 text-xs font-semibold px-3 hover:bg-primary-600/20 focus-ring"
+                >
+                  Try Interactive Demo
+                </button>
+              ) : (
+                <Link
+                  href="/auth"
+                  onClick={() => setMobileMoreOpen(false)}
+                  className="flex-1 min-h-[40px] rounded-[11px] bg-primary-600 text-white text-xs font-semibold px-3 inline-flex items-center justify-center focus-ring"
+                >
+                  Sign In
+                </Link>
+              )
             ) : (
               <button
                 type="button"

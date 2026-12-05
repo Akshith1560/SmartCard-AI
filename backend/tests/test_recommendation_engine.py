@@ -51,6 +51,8 @@ async def test_cashback_cap_enforced(db_session: AsyncSession):
         network=PMNetwork.VISA,
     )
     pm.card_product = card
+    db_session.add(pm)
+    await db_session.flush()
 
     offer = Offer(
         title="5% Cashback Cap ₹500",
@@ -187,6 +189,8 @@ async def test_reward_point_conversion_and_realisability(db_session: AsyncSessio
         last4="4444",
     )
     pm.card_product = card
+    db_session.add(pm)
+    await db_session.flush()
 
     engine = RecommendationEngine(db_session)
     results = await engine.calculate_for_purchase(
@@ -256,6 +260,8 @@ async def test_fuel_surcharge_and_gst_deducted_when_no_waiver(db_session: AsyncS
         last4="5555",
     )
     pm.card_product = card
+    db_session.add(pm)
+    await db_session.flush()
 
     engine = RecommendationEngine(db_session)
     results = await engine.calculate_for_purchase(

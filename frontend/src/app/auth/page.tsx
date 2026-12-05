@@ -8,15 +8,15 @@ import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { Input } from '@/components/ui/Input'
 import { SegmentedControl } from '@/components/ui/SegmentedControl'
-import { useAuthStore } from '@/lib/stores/authStore'
+import { isDemoModeEnabled, useAuthStore } from '@/lib/stores/authStore'
 
 export default function AuthPage() {
   const router = useRouter()
   const { login, register, enterDemoMode, isLoading, error } = useAuthStore()
   const [tab, setTab] = useState<'login' | 'register'>('login')
 
-  const [email, setEmail] = useState('demo@smartcard.ai')
-  const [password, setPassword] = useState('SmartCard@2024')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
   const [fullName, setFullName] = useState('')
   const [dob, setDob] = useState('')
   const [consentData, setConsentData] = useState(true)
@@ -122,7 +122,9 @@ export default function AuthPage() {
               hint={
                 tab === 'register'
                   ? `Password strength: ${passwordStrength} (minimum 8 characters)`
-                  : 'Demo user: demo@smartcard.ai / SmartCard@2024'
+                  : isDemoModeEnabled
+                    ? 'Non-production demo mode available below.'
+                    : undefined
               }
             />
 
@@ -147,17 +149,19 @@ export default function AuthPage() {
           </form>
 
           <div className="space-y-2.5 pt-3 border-t border-black/[0.06] dark:border-white/[0.08]">
-            <Button
-              type="button"
-              variant="secondary"
-              className="w-full"
-              onClick={() => {
-                enterDemoMode()
-                router.push('/dashboard')
-              }}
-            >
-              Continue Instantly in Demo Mode
-            </Button>
+            {isDemoModeEnabled && (
+              <Button
+                type="button"
+                variant="secondary"
+                className="w-full"
+                onClick={async () => {
+                  await enterDemoMode()
+                  router.push('/dashboard')
+                }}
+              >
+                Continue Instantly in Demo Mode
+              </Button>
+            )}
 
             <div className="grid grid-cols-2 gap-2">
               <button

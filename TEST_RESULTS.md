@@ -1,8 +1,8 @@
 # Test & Build Verification Results (`TEST_RESULTS.md`)
 
 > **Repository:** `/home/akshith/.gemini/antigravity/scratch/smartcard-ai-sync-checkout`  
-> **Branch / Commit:** `sync/knowledge-reconciliation-spatial-3d` @ `ae776a0e07d03c1a1fd5c6761fd773d46e7081ea` (+ Phase 1 closure docs)  
-> **Recorded:** 2026-12-05 (from `#13`, `#16`, `#27`)
+> **Branch / Commit:** `sync/knowledge-reconciliation-spatial-3d` (Phase 2 hardening atop `ae776a0e`)  
+> **Recorded:** 2026-12-05 (from `#51`, `#53`, `#54`, `#27`)
 
 ---
 
@@ -10,13 +10,14 @@
 
 | Suite / Check | Command | Exit Code | Result | Environment / Notes |
 |---|---|---:|---|---|
-| **Backend Pytest** | `cd backend && .venv/bin/pytest tests/ -v > ../docs/test_logs/phase1_pytest.log 2>&1` | `0` | **33 passed, 3 warnings** (`28.97s`) | `python3 3.13.5`, `pytest 9.2.0` in `backend/.venv`, async SQLite (`sqlite+aiosqlite:///:memory:`). Log: [docs/test_logs/phase1_pytest.log](docs/test_logs/phase1_pytest.log). Exact 3 `SAWarning` autoflush notices in `test_recommendation_engine.py` (`test_cashback_cap_enforced`, `test_reward_point_conversion_and_realisability`, `test_fuel_surcharge_and_gst_deducted_when_no_waiver`), plus 1 `PytestDeprecationWarning` (`asyncio_default_fixture_loop_scope`) in pytest header. |
-| **PostgreSQL Pytest / Migration** | *N/A* | *N/A* | **NOT RUN** | `psql`, `pg_isready`, and `docker` are not installed in this container; both `backend/tests/conftest.py` and `.github/workflows/ci-cd.yml` currently run against SQLite. |
-| **Frontend TypeScript** | `cd frontend && npm run type-check` (`tsc --noEmit`) | `0` | **PASS** | `node v20.18.1`, `npm 10.8.2` |
-| **Frontend ESLint** | `cd frontend && npm run lint` (`next lint`) | `0` | **PASS** (`✔ No ESLint warnings or errors`) | `node v20.18.1`, `npm 10.8.2` |
-| **Frontend Production Build** | `cd frontend && npm run build` (`next build`) | `0` | **PASS** (`Compiled successfully`, `Generating static pages (31/31)`) | Next.js `14.2.35` |
-| **Research Notebook Audit** | `research/.venv/bin/python research/scripts/verify_notebooks.py` | `0` | **PASS** | `RESEARCH_VERIFIED: {"notebooks_verified": 11, "cards_evaluated": 8, "zero_pii_verified": true, "best_base_card": "SBI Cashback", "chart_artifact": "card_base_returns.png"}` (`research/.venv` with `matplotlib`). |
+| **Backend Pytest (Phase 2)** | `cd backend && .venv/bin/pytest tests/ -v > ../docs/test_logs/phase2_pytest.log 2>&1` | `0` | **67 passed, 0 failed, 0 warnings** (`30.51s`) | `33` Phase 1 tests + `34` new tests in `backend/tests/test_phase2_hardening.py` (`python3 3.13.5`, `pytest 9.2.0`, async SQLite). All 3 `SAWarning`s and `PytestDeprecationWarning` resolved (`backend/pytest.ini`). Verified independently (`#54`: `67 passed` in `32.03s`, `0` warnings). Log: [docs/test_logs/phase2_pytest.log](docs/test_logs/phase2_pytest.log). |
+| **PostgreSQL Pytest / Migration** | *CI job added; local N/A* | *N/A* | **NOT RUN LOCALLY (CI Job Added)** | `psql`, `pg_isready`, and `docker` are not installed in this container. Added `backend-postgres-test` (`postgres:18` + `alembic upgrade head` + `pytest tests/ -v`) to `.github/workflows/ci-cd.yml` (`#51`). |
+| **Frontend TypeScript** | `cd frontend && npm run type-check` (`tsc --noEmit`) | `0` | **PASS** | `node v20.18.1`, `npm 10.8.2` (`#53`, `#54`) |
+| **Frontend ESLint** | `cd frontend && npm run lint` (`next lint`) | `0` | **PASS** (`✔ No ESLint warnings or errors`) | `node v20.18.1`, `npm 10.8.2` (`#53`, `#54`) |
+| **Frontend Production Build** | `cd frontend && npm run build` (`next build`) | `0` | **PASS** (`Compiled successfully`, `Generating static pages (31/31)`) | Next.js `14.2.35` (`#53`) |
+| **Research Notebook Audit** | `research/.venv/bin/python research/scripts/verify_notebooks.py` | `0` | **PASS** | `RESEARCH_VERIFIED: {"notebooks_verified": 11, "cards_evaluated": 8, "zero_pii_verified": true, "best_base_card": "SBI Cashback", "chart_artifact": "card_base_returns.png"}` (`#27`). |
 | **Mobile Flutter Tests** | `mobile/test/payment_models_test.dart` | *N/A* | **NOT EXECUTED** | `flutter` and `dart` SDKs are not installed in this Linux/WSL container. |
+| **Standalone Browser Audit (`http://127.0.0.1:3099`)** | Browser check on `9` routes (`320px–1440px`) | `0` | **PASS (`9/9` HTTP 200)** | `22/22` `_next/static/*` loaded on `/ai-agents` hard reload (`0` `ChunkLoadError`, `0` React `#423`); `0` overflow/clipping across `320x720`–`1440x900`; `ArrowLeft`/`ArrowRight` keyboard nav & `Build v1.0.0 · dev` verified (`#59`). `21/30` remaining routes + `prefers-reduced-motion` emulation queued for Phase 3/4. |
 | **Live Railway Smoke Check** | `curl -sS -m 15 -i` on `/health`, `/health/ready`, `/` | `0` | **HTTP/2 200** | `backend` (`39d3635e`): `healthy` / `ready` (`database: connected`, `ai_default_provider: mock`); `frontend` (`191b6012`): `200 OK` (`x-nextjs-cache: HIT`). Note: Railway runs behind `sync`. |
 
 ---
@@ -30,6 +31,7 @@
 | `backend/tests/test_features_71_104.py` | `5` | **PASS** | Features `71–104` intelligence endpoints |
 | `backend/tests/test_features_105_134.py` | `3` | **PASS** | Features `105–134` & atomic innovation voting |
 | `backend/tests/test_ai_ecosystem_and_provenance.py` | `7` | **PASS** | 9-category PII masking, `verify_numeric_grounding()`, `allow_fallback=False`, `5`-tier source provenance |
+| `backend/tests/test_phase2_hardening.py` | `34` | **PASS** | `_build_engine()` pool/timeouts, `_should_bootstrap_db()` prod gating, `/health` metadata, `classify_source_tier()` HTTPS/domain allowlisting, Redis/fallback rate limiter (`#51`) |
 
 ---
 

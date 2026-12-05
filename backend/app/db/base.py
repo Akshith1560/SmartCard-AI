@@ -37,6 +37,9 @@ def _build_engine():
         pool_pre_ping=True,
         pool_size=10,
         max_overflow=20,
+        pool_recycle=300,
+        pool_timeout=10,
+        connect_args={"timeout": 10, "command_timeout": 30},
     )
 
 

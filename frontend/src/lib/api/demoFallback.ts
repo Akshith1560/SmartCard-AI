@@ -204,8 +204,8 @@ export const DEMO_OFFERS: Offer[] = [
     terms_and_conditions: 'Demo dataset offer. Verify exact T&Cs on merchant checkout.',
     source_url: 'https://www.amazon.in',
     is_conditional: false,
-    verification_status: 'VERIFIED',
-    verified_at: new Date().toISOString(),
+    verification_status: 'UNVERIFIED',
+    verified_at: null,
     is_user_submitted: false,
     is_active: true,
     created_at: new Date().toISOString(),
@@ -229,11 +229,11 @@ export const DEMO_OFFERS: Offer[] = [
     exclusions: 'Excludes EMI transactions',
     valid_from: new Date(Date.now() - 86400000 * 10).toISOString(),
     valid_until: new Date(Date.now() + 86400000 * 60).toISOString(),
-    terms_and_conditions: 'Cashback credited to Amazon Pay wallet within 2 days of statement.',
+    terms_and_conditions: 'Demo dataset offer. Cashback credited to Amazon Pay wallet within 2 days of statement.',
     source_url: 'https://www.amazon.in',
     is_conditional: true,
-    verification_status: 'VERIFIED',
-    verified_at: new Date().toISOString(),
+    verification_status: 'UNVERIFIED',
+    verified_at: null,
     is_user_submitted: false,
     is_active: true,
     created_at: new Date().toISOString(),
@@ -257,11 +257,11 @@ export const DEMO_OFFERS: Offer[] = [
     exclusions: 'Valid once per user per month',
     valid_from: new Date(Date.now() - 86400000 * 5).toISOString(),
     valid_until: new Date(Date.now() + 86400000 * 4).toISOString(),
-    terms_and_conditions: 'Credited to UPI-linked bank account or cashback balance.',
+    terms_and_conditions: 'Demo dataset offer. Credited to UPI-linked bank account or cashback balance.',
     source_url: 'https://www.amazon.in',
     is_conditional: true,
-    verification_status: 'VERIFIED',
-    verified_at: new Date().toISOString(),
+    verification_status: 'UNVERIFIED',
+    verified_at: null,
     is_user_submitted: false,
     is_active: true,
     created_at: new Date().toISOString(),
@@ -385,14 +385,14 @@ export function computeDemoRecommendations(
       net_benefit: hdfcNet,
       final_payable_amount: Number((amount - hdfcDisc).toFixed(2)),
       effective_benefit_pct: amount > 0 ? Number(((hdfcNet / amount) * 100).toFixed(2)) : 0,
-      confidence_level: (hdfcDisc > 0 ? 'HIGH' : 'MEDIUM') as ConfidenceLevel,
-      explanation: `Pay with HDFC Millennia · Instant discount ₹${hdfcDisc.toLocaleString('en-IN')} + Est. cashback ₹${hdfcCb.toLocaleString('en-IN')} · Net Benefit ₹${hdfcNet.toLocaleString('en-IN')}`,
+      confidence_level: 'LOW' as ConfidenceLevel,
+      explanation: `[Illustrative Demo] Pay with HDFC Millennia · Instant discount ₹${hdfcDisc.toLocaleString('en-IN')} + Est. cashback ₹${hdfcCb.toLocaleString('en-IN')} · Net Benefit ₹${hdfcNet.toLocaleString('en-IN')}`,
       conditions: hdfcDisc > 0
-        ? ['Instant discount capped at ₹1,500', 'Minimum transaction ₹5,000 met', 'Excludes Gift Cards & gold coins']
-        : ['1% base cashback capped at ₹1,000/month'],
+        ? ['Illustrative demo calculation — live merchant/bank verification required', 'Instant discount capped at ₹1,500', 'Minimum transaction ₹5,000 met', 'Excludes Gift Cards & gold coins']
+        : ['Illustrative demo calculation — live merchant/bank verification required', '1% base cashback capped at ₹1,000/month'],
       is_recommended: true,
       is_conditional: true,
-      data_source: 'SmartCard Demo Verified Registry',
+      data_source: 'Illustrative Offline Demo Dataset (Unverified)',
       last_verified_at: new Date().toISOString(),
       offer_valid_until: DEMO_OFFERS[0].valid_until,
       calculations: [
@@ -423,12 +423,12 @@ export function computeDemoRecommendations(
       net_benefit: apayCb,
       final_payable_amount: amount,
       effective_benefit_pct: amount > 0 ? Number(((apayCb / amount) * 100).toFixed(2)) : 0,
-      confidence_level: 'HIGH' as ConfidenceLevel,
-      explanation: `Pay with Amazon Pay ICICI · Est. cashback ₹${apayCb.toLocaleString('en-IN')} as Amazon Pay Balance`,
-      conditions: ['Requires active Amazon Prime membership for 5% rate', 'Excludes EMI transactions'],
+      confidence_level: 'LOW' as ConfidenceLevel,
+      explanation: `[Illustrative Demo] Pay with Amazon Pay ICICI · Est. cashback ₹${apayCb.toLocaleString('en-IN')} as Amazon Pay Balance`,
+      conditions: ['Illustrative demo calculation — live merchant/bank verification required', 'Requires active Amazon Prime membership for 5% rate', 'Excludes EMI transactions'],
       is_recommended: false,
       is_conditional: true,
-      data_source: 'SmartCard Demo Verified Registry',
+      data_source: 'Illustrative Offline Demo Dataset (Unverified)',
       last_verified_at: new Date().toISOString(),
       calculations: [
         { step_order: 1, step_name: 'Purchase Amount', amount_inr: amount, formula_note: 'Base amount' },
@@ -457,14 +457,14 @@ export function computeDemoRecommendations(
       net_benefit: upiCb,
       final_payable_amount: amount,
       effective_benefit_pct: amount > 0 ? Number(((upiCb / amount) * 100).toFixed(2)) : 0,
-      confidence_level: (upiCb > 0 ? 'HIGH' : 'MEDIUM') as ConfidenceLevel,
+      confidence_level: 'LOW' as ConfidenceLevel,
       explanation: upiCb > 0
-        ? `Pay via UPI · Flat ₹150 cashback on ₹2,000+ orders`
-        : `Pay via UPI · Instant zero-fee settlement`,
-      conditions: ['Works without credit cards', 'Valid once per month'],
+        ? `[Illustrative Demo] Pay via UPI · Flat ₹150 cashback on ₹2,000+ orders`
+        : `[Illustrative Demo] Pay via UPI · Instant zero-fee settlement`,
+      conditions: ['Illustrative demo calculation — live merchant/bank verification required', 'Works without credit cards', 'Valid once per month'],
       is_recommended: false,
       is_conditional: upiCb > 0,
-      data_source: 'SmartCard Demo Verified Registry',
+      data_source: 'Illustrative Offline Demo Dataset (Unverified)',
       calculations: [],
       payment_method: DEMO_PAYMENT_METHODS[3],
       offer: upiCb > 0 ? DEMO_OFFERS[2] : null,
@@ -526,8 +526,8 @@ export function computeDemoEMI(
     is_emi_beneficial: addCost < 0,
     recommendation_summary:
       addCost <= 0
-        ? `EMI saves ₹${Math.abs(addCost).toLocaleString('en-IN')} vs full payment.`
-        : `Full payment saves ₹${addCost.toLocaleString('en-IN')} compared to ${months}-month EMI.`,
+        ? `[Illustrative Demo] EMI saves ₹${Math.abs(addCost).toLocaleString('en-IN')} vs full payment.`
+        : `[Illustrative Demo] Full payment saves ₹${addCost.toLocaleString('en-IN')} compared to ${months}-month EMI.`,
     break_even_months: null,
   }
 }

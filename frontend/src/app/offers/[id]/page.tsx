@@ -19,12 +19,19 @@ export default function OfferDetailsPage() {
   const id = String(params?.id || '')
   const [offer, setOffer] = useState<Offer | null>(null)
   const [loading, setLoading] = useState(true)
+  const [isFallback, setIsFallback] = useState(false)
 
   useEffect(() => {
     offersApi
       .detail(id)
-      .then(setOffer)
-      .catch(() => setOffer(DEMO_OFFERS.find((o) => o.id === id) || DEMO_OFFERS[0]))
+      .then((res) => {
+        setOffer(res)
+        setIsFallback(false)
+      })
+      .catch(() => {
+        setOffer(DEMO_OFFERS.find((o) => o.id === id) || DEMO_OFFERS[0])
+        setIsFallback(true)
+      })
       .finally(() => setLoading(false))
   }, [id])
 
@@ -41,7 +48,13 @@ export default function OfferDetailsPage() {
       {loading ? (
         <LoadingSkeleton rows={2} />
       ) : offer ? (
-        <Card className="max-w-3xl space-y-6">
+        <div className="max-w-3xl space-y-4">
+          {isFallback && (
+            <div role="status" className="rounded-[14px] border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-800 dark:text-amber-200">
+              <strong>Illustrative Offline Demo Offer:</strong> Live offer details could not be fetched from the backend; showing unverified local sample data.
+            </div>
+          )}
+          <Card className="space-y-6">
           <div className="flex items-center gap-2 flex-wrap">
             <Badge variant={offer.verification_status === 'VERIFIED' ? 'success' : 'warning'}>
               <ShieldCheck className="w-3 h-3" /> {offer.verification_status}
@@ -129,6 +142,7 @@ export default function OfferDetailsPage() {
             </div>
           </div>
         </Card>
+        </div>
       ) : null}
     </AppShell>
   )

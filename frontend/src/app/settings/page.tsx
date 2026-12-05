@@ -341,6 +341,10 @@ export default function SettingsPage() {
             </div>
           </form>
         </Card>
+
+        <p className="text-[11px] font-mono text-[rgb(var(--text-tertiary))] px-1">
+          Build v{process.env.NEXT_PUBLIC_APP_VERSION || 'dev'} · {process.env.NEXT_PUBLIC_GIT_SHA || 'dev'}
+        </p>
       </div>
     </AppShell>
   )
