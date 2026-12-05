@@ -35,12 +35,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - name: Typecheck, Lint & Build Next.js App
+      - name: Typecheck, Lint, Test & Build Next.js App
         run: |
           cd frontend
           npm ci
           npx tsc --noEmit
           npm run lint
+          npm test
           npm run build
 
   research-dataset-audit:

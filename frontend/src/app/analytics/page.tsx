@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import {
   Bar,
@@ -22,62 +22,37 @@ import { MetricCard } from '@/components/ui/MetricCard'
 import { analyticsApi } from '@/lib/api/endpoints'
 import { getStoredToken } from '@/lib/api/client'
 import { useAuthStore } from '@/lib/stores/authStore'
-import { DEMO_DASHBOARD } from '@/lib/api/demoFallback'
+import { PanelStatus, usePanelRequests } from '@/components/ui/PanelStatus'
 import type { DashboardAnalytics } from '@/lib/types'
 import { formatINR } from '@/lib/utils'
 
 const COLORS = ['#0071e3', '#1b9e3e', '#ff9f0a', '#5856d6', '#af52de']
 
-const FALLBACK_CATS = [
-  { category: 'Electronics', spent: 24999, saved: 1500 },
-  { category: 'E-Commerce', spent: 12500, saved: 625 },
-  { category: 'Travel', spent: 9400, saved: 1208 },
-  { category: 'Groceries', spent: 2450, saved: 224.5 },
-  { category: 'Food', spent: 840, saved: 8.4 },
-]
-
-const FALLBACK_TREND = [
-  { month: 'Sep', spent: 34000, saved: 1420 },
-  { month: 'Oct', spent: 42500, saved: 1890 },
-  { month: 'Nov', spent: 50189, saved: 2072 },
-]
+type CategoryRow = { category: string; spent: number; saved: number }
+type TrendRow = { month: string; spent: number; saved: number }
+type MethodRow = { method: string; spent: number; saved: number }
 
 export default function AnalyticsPage() {
-  const { isAuthenticated, enterDemoMode } = useAuthStore()
-  const [dash, setDash] = useState<DashboardAnalytics>(DEMO_DASHBOARD)
-  const [categories, setCategories] = useState(FALLBACK_CATS)
-  const [trend, setTrend] = useState(FALLBACK_TREND)
-  const [isIllustrativePreview, setIsIllustrativePreview] = useState(true)
-  const [byMethod, setByMethod] = useState([
-    { method: 'HDFC Millennia', spent: 10160, saved: 1214 },
-    { method: 'SBI Cashback', spent: 12500, saved: 625 },
-    { method: 'Amazon Pay ICICI', spent: 2450, saved: 224.5 },
-    { method: 'HDFC UPI', spent: 26999, saved: 0 },
-  ])
+  const { isAuthenticated } = useAuthStore()
+  // No illustrative numbers: every figure on this page comes from the signed-in user's own ledger.
+  const [dash, setDash] = useState<DashboardAnalytics | null>(null)
+  const [categories, setCategories] = useState<CategoryRow[]>([])
+  const [trend, setTrend] = useState<TrendRow[]>([])
+  const [byMethod, setByMethod] = useState<MethodRow[]>([])
+  const [signedIn, setSignedIn] = useState(true)
+  const { states, run } = usePanelRequests()
 
-  useEffect(() => {
-    if (!getStoredToken()) {
-      setIsIllustrativePreview(true)
-      return
-    }
-    setIsIllustrativePreview(false)
-    analyticsApi.dashboard().then(setDash).catch(() => setIsIllustrativePreview(true))
-    analyticsApi
-      .byCategory(6)
-      .then((res) => {
-        if (res.items.length > 0) setCategories(res.items as typeof FALLBACK_CATS)
-      })
-      .catch(() => {})
-    analyticsApi
-      .breakdown()
-      .then((res: Record<string, unknown>) => {
-        const m = res.by_method as typeof byMethod | undefined
-        const t = res.monthly_trend as typeof FALLBACK_TREND | undefined
-        if (m?.length) setByMethod(m)
-        if (t?.length) setTrend(t)
-      })
-      .catch(() => {})
-  }, [isAuthenticated])
+  const load = useCallback(() => {
+    if (!getStoredToken()) { setSignedIn(false); return }
+    setSignedIn(true)
+    void run('dash', () => analyticsApi.dashboard(), setDash)
+    void run('cats', () => analyticsApi.byCategory(6), (res) => setCategories(res.items as CategoryRow[]))
+    void run('breakdown', () => analyticsApi.breakdown(), (res: Record<string, unknown>) => {
+      setByMethod((res.by_method as MethodRow[] | undefined) ?? [])
+      setTrend((res.monthly_trend as TrendRow[] | undefined) ?? [])
+    })
+  }, [run])
+  useEffect(() => { load() }, [load, isAuthenticated])
 
   return (
     <AppShell
@@ -91,19 +66,17 @@ export default function AnalyticsPage() {
         </Link>
       }
     >
-      {isIllustrativePreview && (
-        <div className="rounded-[14px] border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-800 dark:text-amber-200 flex items-center justify-between gap-2 flex-wrap">
-          <span>
-            <strong>Illustrative Guest Benchmark:</strong> Sign in or load the Demo Account to view your real persisted transaction ledger analytics.
-          </span>
-          <Button size="sm" variant="secondary" onClick={() => void enterDemoMode()}>
-            Load Demo Account
-          </Button>
+      {!signedIn && (
+        <div role="status" className="rounded-[14px] hairline-border bg-[rgb(var(--bg-surface-sub))] px-4 py-3 text-sm flex items-center justify-between gap-3 flex-wrap">
+          <span>Analytics are built only from your own recorded transactions. Sign in to see them.</span>
+          <Link href="/auth"><Button size="sm" variant="secondary">Sign in</Button></Link>
         </div>
       )}
+      {signedIn && <PanelStatus state={states.dash} onRetry={load} />}
+      {dash && (
       <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <MetricCard title="Total Spent" value={Number(dash.total_spent_this_month)} accent="primary" />
-        <MetricCard title="Total Saved" value={Number(dash.total_savings_this_month)} accent="emerald" />
+        <MetricCard title="Spent This Month" value={Number(dash.total_spent_this_month)} accent="primary" />
+        <MetricCard title="Saved This Month" value={Number(dash.total_savings_this_month)} accent="emerald" />
         <MetricCard
           title="Effective Return"
           value={Number(dash.savings_rate_pct)}
@@ -119,10 +92,17 @@ export default function AnalyticsPage() {
           icon={<AlertTriangle className="w-5 h-5" />}
         />
       </div>
+      )}
 
+      {signedIn && (<>
       <div className="grid lg:grid-cols-2 gap-6">
         <Card className="space-y-4">
-          <h2 className="text-headline">Spending by Category</h2>
+          <div>
+            <h2 className="text-headline">Spending by Category</h2>
+            <p className="text-footnote text-[rgb(var(--text-secondary))]">Last 6 months</p>
+          </div>
+          <PanelStatus state={states.cats} empty={categories.length === 0} onRetry={load} />
+          {categories.length > 0 && (<>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
@@ -149,10 +129,16 @@ export default function AnalyticsPage() {
               </div>
             ))}
           </div>
+          </>)}
         </Card>
 
         <Card className="space-y-4">
-          <h2 className="text-headline">Monthly Savings Trend (₹)</h2>
+          <div>
+            <h2 className="text-headline">Monthly Savings Trend (₹)</h2>
+            <p className="text-footnote text-[rgb(var(--text-secondary))]">All recorded transactions, by month</p>
+          </div>
+          <PanelStatus state={states.breakdown} empty={trend.length === 0} onRetry={load} />
+          {trend.length > 0 && (
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={trend}>
@@ -167,11 +153,17 @@ export default function AnalyticsPage() {
               </BarChart>
             </ResponsiveContainer>
           </div>
+          )}
         </Card>
       </div>
 
       <Card className="space-y-3">
-        <h2 className="text-headline">Payment Method Breakdown</h2>
+        <div>
+          <h2 className="text-headline">Payment Method Breakdown</h2>
+          <p className="text-footnote text-[rgb(var(--text-secondary))]">All recorded transactions</p>
+        </div>
+        <PanelStatus state={states.breakdown} empty={byMethod.length === 0} onRetry={load} />
+        {byMethod.length > 0 && (
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left">
             <thead className="border-b border-[rgb(var(--separator)/var(--separator-alpha))] text-xs text-[rgb(var(--text-secondary))]">
@@ -199,7 +191,9 @@ export default function AnalyticsPage() {
             </tbody>
           </table>
         </div>
+        )}
       </Card>
+      </>)}
     </AppShell>
   )
 }

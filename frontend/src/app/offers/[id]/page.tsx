@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { ArrowLeft, Calendar, CheckCircle2, ExternalLink, ShieldCheck } from 'lucide-react'
@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton'
 import { offersApi } from '@/lib/api/endpoints'
-import { DEMO_OFFERS } from '@/lib/api/demoFallback'
+import { PanelStatus, usePanelRequests } from '@/components/ui/PanelStatus'
 import type { Offer } from '@/lib/types'
 import { formatDate, formatINR } from '@/lib/utils'
 
@@ -18,15 +18,11 @@ export default function OfferDetailsPage() {
   const params = useParams()
   const id = String(params?.id || '')
   const [offer, setOffer] = useState<Offer | null>(null)
-  const [loading, setLoading] = useState(true)
-
-  useEffect(() => {
-    offersApi
-      .detail(id)
-      .then(setOffer)
-      .catch(() => setOffer(DEMO_OFFERS.find((o) => o.id === id) || DEMO_OFFERS[0]))
-      .finally(() => setLoading(false))
-  }, [id])
+  const { states, run } = usePanelRequests()
+  // Never substitute another offer when this one cannot be loaded: show an honest, retryable state.
+  const load = useCallback(() => run('offer', () => offersApi.detail(id), setOffer, () => setOffer(null)), [id, run])
+  useEffect(() => { void load() }, [load])
+  const loading = states.offer?.phase === 'loading' || !states.offer
 
   return (
     <AppShell
@@ -129,7 +125,11 @@ export default function OfferDetailsPage() {
             </div>
           </div>
         </Card>
-      ) : null}
+      ) : (
+        <div className="max-w-3xl">
+          <PanelStatus state={states.offer} empty onRetry={load} idle="This offer could not be found." />
+        </div>
+      )}
     </AppShell>
   )
 }

@@ -3,14 +3,14 @@
 import { create } from 'zustand'
 import { authApi } from '@/lib/api/endpoints'
 import { ApiError, clearStoredTokens, getStoredToken, setStoredTokens } from '@/lib/api/client'
-import { DEMO_USER } from '@/lib/api/demoFallback'
 import type { User } from '@/lib/types'
 
 interface AuthState {
   user: User | null
   isAuthenticated: boolean
   isDemoMode: boolean
-  isOfflineFallback: boolean
+  /** Always false: offline sign-in with fabricated data was removed. Kept for API compatibility. */
+  isOfflineFallback: false
   isLoading: boolean
   error: string | null
   initialize: () => Promise<void>
@@ -81,17 +81,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       })
       return true
     } catch (err) {
-      if (email === 'demo@smartcard.ai' && password === 'SmartCard@2024') {
-        set({
-          user: DEMO_USER,
-          isAuthenticated: true,
-          isDemoMode: true,
-          isOfflineFallback: true,
-          isLoading: false,
-          error: 'Backend unreachable — using illustrative offline demo data.',
-        })
-        return true
-      }
+      // Never sign anyone in when the server cannot confirm the credentials.
       const message = err instanceof Error ? err.message : 'Unable to sign in'
       set({ isLoading: false, error: message })
       return false
@@ -131,15 +121,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         isLoading: false,
         error: null,
       })
-    } catch {
-      set({
-        user: DEMO_USER,
-        isAuthenticated: true,
-        isDemoMode: true,
-        isOfflineFallback: true,
-        isLoading: false,
-        error: 'Backend unreachable — using illustrative offline demo state.',
-      })
+    } catch (err) {
+      // The sample account exists only on non-production servers; if it cannot be reached, say so.
+      const message = err instanceof Error ? err.message : 'The sample account is unavailable right now.'
+      set({ user: null, isAuthenticated: false, isDemoMode: false, isOfflineFallback: false, isLoading: false, error: message })
     }
   },
 

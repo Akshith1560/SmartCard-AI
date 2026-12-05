@@ -103,7 +103,7 @@ export function AppShell({
   const router = useRouter()
   const { resolvedTheme, setTheme } = useTheme()
   const reduceMotion = useReducedMotion()
-  const { user, isDemoMode, isOfflineFallback, initialize, enterDemoMode, logout } = useAuthStore()
+  const { user, isDemoMode, initialize, enterDemoMode, logout } = useAuthStore()
   const [voiceActive, setVoiceActive] = useState(false)
   const [quickJumpOpen, setQuickJumpOpen] = useState(false)
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false)
@@ -367,7 +367,7 @@ export function AppShell({
                 </h1>
                 {isDemoMode && (
                   <Badge variant="info" className="hidden sm:inline-flex">
-                    {isOfflineFallback ? 'Offline sample data' : 'Demo account'}
+                    Sample account
                   </Badge>
                 )}
                 {(user?.is_minor || user?.preferences?.student_mode) && (
@@ -466,16 +466,6 @@ export function AppShell({
 
         <main className="shell-underlay relative flex-1 w-full min-w-0 py-4 sm:py-6">
           <div className="mx-auto w-full max-w-6xl px-3 sm:px-8 space-y-5 sm:space-y-6 min-w-0 lg:ml-[284px] lg:mr-auto lg:max-w-[min(88rem,calc(100%_-_284px))]">
-          {isOfflineFallback && (
-            <div className="rounded-[14px] border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-800 dark:text-amber-200 flex items-center justify-between gap-2 flex-wrap">
-              <span>
-                <strong>Offline Illustrative Preview:</strong> Live backend API was unreachable; displaying local sample data.
-              </span>
-              <Link href="/platform-studio" className="font-semibold underline">
-                Check Health
-              </Link>
-            </div>
-          )}
           {actions && <div className="sm:hidden flex flex-wrap items-center gap-2">{actions}</div>}
           {children}
           </div>

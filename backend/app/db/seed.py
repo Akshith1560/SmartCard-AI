@@ -382,7 +382,7 @@ async def run_seed(db: AsyncSession) -> None:
     def mk_offer(
         title, desc, bank_key, merch_key, pm_types, otype, dtype, dval,
         max_d=None, min_t=None, cats_list=None, excl=None, code=None,
-        card_keys=None, valid_until=None, cond=False, status=VerificationStatus.VERIFIED,
+        card_keys=None, valid_until=None, cond=False, status=VerificationStatus.UNVERIFIED,
         url=None, terms=None,
     ):
         return Offer(
@@ -402,7 +402,9 @@ async def run_seed(db: AsyncSession) -> None:
             valid_from=vf,
             valid_until=valid_until or vu,
             coupon_code=code,
-            terms_and_conditions=terms or "Demo dataset offer. Verify exact T&Cs on official merchant checkout.",
+            # Development fixtures are never issuer-verified: they must not carry a Verified badge
+            # or pass "verified only" filters (see tests/test_production_safety.py).
+            terms_and_conditions=terms or "Development sample offer. Not sourced from an issuer; do not rely on it.",
             source_url=url or (merchants[merch_key].website_url if merch_key else "https://smartcard.ai/demo-data"),
             is_conditional=cond,
             verification_status=status,

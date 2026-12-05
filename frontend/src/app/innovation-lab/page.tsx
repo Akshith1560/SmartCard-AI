@@ -23,7 +23,7 @@ import type { InnovationProposal } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
 export default function InnovationLabPage() {
-  const { isAuthenticated, isOfflineFallback, enterDemoMode } = useAuthStore()
+  const { isAuthenticated, enterDemoMode } = useAuthStore()
   const [proposals, setProposals] = useState<InnovationProposal[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -87,7 +87,7 @@ export default function InnovationLabPage() {
   }
 
   const handleVote = async (p: InnovationProposal) => {
-    if (!isAuthenticated || isOfflineFallback) {
+    if (!isAuthenticated) {
       setVoteNotice({
         type: 'auth',
         text: `Sign in required to save your vote for "${p.title}". Account-bound voting prevents duplicate counting.`,
