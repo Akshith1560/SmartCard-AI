@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { CreditCard, Plus, ShieldCheck, Smartphone, Wallet, X, ArrowUpRight } from 'lucide-react'
 import { AppShell } from '@/components/layout/AppShell'
-import { WalletArtwork } from '@/components/layout/WalletArtwork'
+import { WalletArtwork3D } from '@/components/spatial/WalletArtwork3D'
 import { useAuthStore } from '@/lib/stores/authStore'
 import styles from './Wallet.module.css'
 import { Card } from '@/components/ui/Card'
@@ -51,7 +51,7 @@ export default function WalletPage() {
             </Link>
           </div>
         </div>
-        <div className={styles.art}><WalletArtwork /></div>
+        <div className={styles.art}><WalletArtwork3D /></div>
       </section>
 
       <div className="flex items-baseline justify-between gap-4">

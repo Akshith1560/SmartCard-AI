@@ -6,7 +6,6 @@ import { AnimatePresence, motion } from 'framer-motion'
 import {
   ArrowRight,
   Calculator,
-  Check,
   ChevronDown,
   CreditCard,
   Lock,
@@ -14,13 +13,12 @@ import {
   Smartphone,
   Sparkles,
   TrendingUp,
-  X,
 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { Badge } from '@/components/ui/Badge'
 import { SPRING_SMOOTH } from '@/lib/motion'
-import { WalletArtwork } from '@/components/layout/WalletArtwork'
+import { WalletArtwork3D } from '@/components/spatial/WalletArtwork3D'
 import studio from './wallet/Wallet.module.css'
 import { LiquidSurface } from '@/components/ui/LiquidSurface'
 
@@ -137,7 +135,7 @@ export default function LandingPage() {
               <Link href="/wallet" className="py-3 text-sm font-semibold focus-ring">Open wallet</Link>
             </div>
           </div>
-          <div className={studio.art}><WalletArtwork /></div>
+          <div className={studio.art}><WalletArtwork3D /></div>
         </div>
         <div>
           {/* Grounded Math Preview */}
@@ -248,51 +246,6 @@ export default function LandingPage() {
             })}
           </div>
         </div>
-      </section>
-
-      {/* Comparison */}
-      <section className="py-16 max-w-5xl mx-auto px-4 sm:px-8">
-        <div className="text-center mb-10">
-          <h2 className="text-title-1">Why SmartCard AI Outperforms Legacy Apps</h2>
-        </div>
-        <Card className="overflow-x-auto p-0">
-          <table className="w-full text-sm text-left">
-            <thead className="border-b border-black/[0.06] dark:border-white/[0.08] bg-[rgb(var(--bg-surface-sub))] text-xs">
-              <tr>
-                <th className="py-3.5 px-5 font-semibold text-[rgb(var(--text-secondary))]">Capability</th>
-                <th className="py-3.5 px-4 font-semibold text-primary-600 dark:text-primary-400">
-                  SmartCard AI
-                </th>
-                <th className="py-3.5 px-4 font-semibold text-[rgb(var(--text-secondary))]">CRED</th>
-                <th className="py-3.5 px-4 font-semibold text-[rgb(var(--text-secondary))]">CheQ</th>
-                <th className="py-3.5 px-4 font-semibold text-[rgb(var(--text-secondary))]">Manual Search</th>
-              </tr>
-            </thead>
-            <tbody className="hairline-divider">
-              {[
-                ['Works for UPI-only & Debit users', true, false, false, true],
-                ['No 750+ credit score gatekeeping', true, false, false, true],
-                ['Calculates caps, GST & point realisability', true, false, false, false],
-                ['No email inbox / bank password access', true, false, true, true],
-                ['Verified source & confidence rating', true, false, false, false],
-                ['True No-Cost EMI vs Instant Discount math', true, false, false, false],
-              ].map(([label, sc, cred, cheq, manual], idx) => (
-                <tr key={idx}>
-                  <td className="py-3.5 px-5 font-medium">{label as string}</td>
-                  {[sc, cred, cheq, manual].map((ok, cIdx) => (
-                    <td key={cIdx} className="py-3.5 px-4">
-                      {ok ? (
-                        <Check className="w-4 h-4 text-accent-600 dark:text-accent-400" aria-label="Supported" />
-                      ) : (
-                        <X className="w-4 h-4 text-[rgb(var(--text-tertiary))]" aria-label="Not supported" />
-                      )}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
       </section>
 
       {/* Accordion FAQ */}
