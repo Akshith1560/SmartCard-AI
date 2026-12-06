@@ -29,6 +29,10 @@ async def _login(client: AsyncClient, email: str, password: str) -> dict[str, st
         "4111111111111111234",      # 19 digits
         "4111 1111 1111 1111 234",
         "123456789012",             # 12 digits (shortest PAN)
+        "4111\t1111\t1111\t1111",    # tab-separated
+        "4111\n1111\n1111\n1111",    # newline-separated
+        "card-4111111111111111",    # joined to a word by a hyphen
+        "4111111111111111-exp",
     ],
 )
 def test_every_card_length_is_masked_before_an_external_model(card: str):

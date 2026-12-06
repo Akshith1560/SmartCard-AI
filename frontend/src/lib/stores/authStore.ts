@@ -40,7 +40,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     const task = (async () => {
       try {
         const user = await authApi.me()
-        if (generation !== authGeneration || !getStoredToken()) return
+        if (generation !== authGeneration) return
+        // Another tab signed out while this check was pending: stay signed out, and stop loading.
+        if (!getStoredToken()) { set({ user: null, isAuthenticated: false, isLoading: false }); return }
         set({ user, isAuthenticated: true, isDemoMode: user.email === 'demo@smartcard.ai',
           isOfflineFallback: false, isLoading: false, error: null })
       } catch (error) {

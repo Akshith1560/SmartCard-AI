@@ -65,6 +65,23 @@ async function boundedFetch(url: string, options: RequestInit): Promise<Response
   }
 }
 
+/** Reads the account id (`sub`) from a JWT without verifying it; used only to compare two of our own tokens. */
+export function tokenSubject(jwt: string | null): string | null {
+  const payload = jwt?.split('.')[1]
+  if (!payload) return null
+  try {
+    const sub = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/')))?.sub
+    return typeof sub === 'string' && sub ? sub : null
+  } catch {
+    return null
+  }
+}
+
+export function isSameAccount(a: string | null, b: string | null): boolean {
+  const subject = tokenSubject(a)
+  return subject !== null && subject === tokenSubject(b)
+}
+
 let refreshFlight: { key: string; promise: Promise<string | null> } | null = null
 function refreshAccess(key: string): Promise<string | null> {
   if (refreshFlight?.key === key) return refreshFlight.promise
@@ -108,11 +125,13 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
       !/^\/auth\/(login|register|refresh)(?:$|[/?])/.test(path)) {
     const currentRefresh = localStorage.getItem('smartcard_refresh_token')
     const latest = getStoredToken()
-    // If another request already rotated this session, reuse its access token.
-    // Do not retry under an unrelated account after a session change.
+    const rotated = Boolean(latest && latest !== token)
+    // Same refresh token: reuse a newer access token or renew once. Different refresh token: another
+    // request already renewed, so retry only if the new token is for the same account, never for
+    // a different account that signed in meanwhile.
     const renewed = currentRefresh === initialRefresh
-      ? (latest && latest !== token ? latest : await refreshAccess(initialRefresh))
-      : null
+      ? (rotated ? latest : await refreshAccess(initialRefresh))
+      : (rotated && isSameAccount(token, latest) ? latest : null)
     if (renewed && !options.signal?.aborted) {
       headers.set('Authorization', 'Bearer ' + renewed)
       response = await boundedFetch(url, { ...options, headers })
