@@ -70,3 +70,8 @@
 .back[data-card-back="amex-low-rate-au"] .signature { left: 12%; right: 29%; }
 .back[data-card-back="amex-true-cashback-sg"] .signature { left: 28%; right: 7%; }
 .back[data-card-back="amex-cashback-everyday"] .backBrand { color: #182530; }
+
+.renderStage {
+  border-radius: 19px;
+  background: radial-gradient(ellipse at 50% 35%, rgb(var(--accent-primary) / .11), transparent 70%), rgb(var(--bg-canvas));
+}

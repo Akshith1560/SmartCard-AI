@@ -16,6 +16,8 @@ export interface SpatialCardPalette {
 }
 
 interface SpatialCardCanvasProps {
+  artworkSrc?: string
+  presetRevision?: number
   tier: Exclude<ResolvedSpatialTier, 'off'>
   palette: SpatialCardPalette
   preset: SpatialViewPreset
@@ -226,6 +228,8 @@ uniform vec3 uSecondaryColor;
 uniform vec3 uAccentColor;
 uniform float uTime;
 uniform int uHighQuality;
+uniform sampler2D uArtwork;
+uniform bool uHasArtwork;
 
 out vec4 fragColor;
 
@@ -320,6 +324,10 @@ void main() {
     lit += uAccentColor * fresnel * 0.18;
   }
 
+  if (uHasArtwork && vZone < 0.5) {
+    vec4 artwork = texture(uArtwork, vec2(vUv.x, 1.0 - vUv.y));
+    lit = mix(lit, artwork.rgb * (0.91 + ndotv * 0.09) + vec3(spec1 * 0.12), artwork.a);
+  }
   fragColor = vec4(clamp(lit, 0.0, 1.0), 1.0);
 }
 `
@@ -383,6 +391,8 @@ function modelViewAndNormal(yaw: number, pitch: number, distZ: number) {
 }
 
 export function SpatialCardCanvas({
+  artworkSrc,
+  presetRevision,
   tier,
   palette,
   preset,
@@ -419,7 +429,7 @@ export function SpatialCardCanvas({
     targetAnglesRef.current = { ...PRESET_ANGLES[preset] }
     setFlippedHint(preset === 'back')
     wakeRenderRef.current?.()
-  }, [preset])
+  }, [preset, presetRevision])
 
   useEffect(() => {
     wakeRenderRef.current?.()
@@ -502,6 +512,28 @@ export function SpatialCardCanvas({
     const uAccentColor = gl.getUniformLocation(program, 'uAccentColor')
     const uTime = gl.getUniformLocation(program, 'uTime')
     const uHighQuality = gl.getUniformLocation(program, 'uHighQuality')
+
+    const artworkTexture = gl.createTexture()
+    gl.bindTexture(gl.TEXTURE_2D, artworkTexture)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+    const uHasArtwork = gl.getUniformLocation(program, 'uHasArtwork')
+    const artwork = artworkSrc ? new Image() : null
+    let artworkReady = false
+    if (artwork && artworkSrc) {
+      artwork.onload = () => {
+        gl.bindTexture(gl.TEXTURE_2D, artworkTexture)
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, artwork)
+        gl.generateMipmap(gl.TEXTURE_2D)
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
+        artworkReady = true
+        wakeRenderRef.current?.()
+      }
+      artwork.onerror = () => onContextFallbackRef.current()
+      artwork.src = artworkSrc
+    }
 
     let rafId = 0
     let disposed = false
@@ -588,6 +620,7 @@ export function SpatialCardCanvas({
       gl.uniform3fv(uSecondaryColor, paletteRef.current.secondaryRgb)
       gl.uniform3fv(uAccentColor, paletteRef.current.accentRgb)
       gl.uniform1f(uTime, reduced ? 0.45 : elapsed)
+      gl.uniform1i(uHasArtwork, artworkReady ? 1 : 0)
       gl.uniform1i(uHighQuality, tierRef.current === 'high' ? 1 : 0)
 
       gl.drawElements(gl.TRIANGLES, geometry.indices.length, gl.UNSIGNED_SHORT, 0)
@@ -655,6 +688,8 @@ export function SpatialCardCanvas({
       intersectionObserver?.disconnect()
       resizeObserver?.disconnect()
       canvas.removeEventListener('webglcontextlost', handleContextLost)
+      if (artwork) { artwork.onload = null; artwork.onerror = null }
+      gl.deleteTexture(artworkTexture)
       gl.deleteBuffer(vbo)
       gl.deleteBuffer(ebo)
       gl.deleteVertexArray(vao)
@@ -662,7 +697,7 @@ export function SpatialCardCanvas({
       gl.deleteShader(vs)
       gl.deleteShader(fs)
     }
-  }, [tier])
+  }, [tier, artworkSrc])
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     dragStateRef.current = { active: true, lastX: e.clientX, lastY: e.clientY }
@@ -749,7 +784,7 @@ export function SpatialCardCanvas({
         }`}
       />
       {/* Crisp Vector Overlay Readout aligned safely below edge without obscuring card mesh */}
-      <div
+      {!artworkSrc && <div
         aria-hidden="true"
         className="pointer-events-none absolute top-2.5 left-3 right-3 flex items-center justify-between gap-2 text-[11px] font-medium text-white/90"
       >
@@ -760,7 +795,7 @@ export function SpatialCardCanvas({
         <span className="px-2 py-0.5 rounded-full bg-black/30 border border-white/15 font-mono text-[10px]">
           {flippedHint ? 'REAR' : palette.network || 'TITANIUM 3D'}
         </span>
-      </div>
+      </div>}
     </div>
   )
 }

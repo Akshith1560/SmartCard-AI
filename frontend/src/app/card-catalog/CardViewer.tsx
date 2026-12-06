@@ -1,6 +1,8 @@
 'use client'
 
-import { useRef, type CSSProperties } from 'react'
+import { useId, useRef, useState, type CSSProperties } from 'react'
+import { useReducedMotion } from 'framer-motion'
+import { SpatialCardCanvas, type SpatialViewPreset } from '@/components/spatial/SpatialCardCanvas'
 import Image from 'next/image'
 import type { cards } from './cards'
 import styles from './viewer.module.css'
@@ -8,13 +10,21 @@ import styles from './viewer.module.css'
 type CatalogCard = typeof cards[number]
 
 const views = [
-  { label: 'Tilt', pitch: 12, yaw: -28 },
-  { label: 'Front', pitch: 0, yaw: 0 },
-  { label: 'Edge', pitch: 0, yaw: 90 },
-  { label: 'Flip', pitch: 0, yaw: 180 },
+  { preset: 'perspective' as const, label: 'Tilt', pitch: 12, yaw: -28 },
+  { preset: 'front' as const, label: 'Front', pitch: 0, yaw: 0 },
+  { preset: 'edge' as const, label: 'Edge', pitch: 0, yaw: 90 },
+  { preset: 'back' as const, label: 'Flip', pitch: 0, yaw: 180 },
 ]
 
 export function CardViewer({ card }: { card: CatalogCard }) {
+  const helpId = useId()
+  const reducedMotion = useReducedMotion()
+  const [fallback, setFallback] = useState(false)
+  const [view, setView] = useState<{ preset: SpatialViewPreset; revision: number }>({ preset: 'front', revision: 0 })
+  const [fps, setFps] = useState<number>()
+  const finish = parseInt(card.finish.slice(1), 16)
+  const rgb: [number, number, number] = [16, 8, 0].map(shift => ((finish >> shift) & 255) / 255) as typeof rgb
+  const artworkSrc = `/card-art/${card.id}.png`
   const model = useRef<HTMLDivElement>(null)
   const drag = useRef<{ id: number; x: number; y: number; pitch: number; yaw: number } | null>(null)
   const angle = useRef({ pitch: 0, yaw: 0 })
@@ -27,10 +37,20 @@ export function CardViewer({ card }: { card: CatalogCard }) {
 
   return (
     <figure className="space-y-3">
-      <div
+      {!fallback ? (
+        <div className={styles.renderStage}>
+          <SpatialCardCanvas tier="high" artworkSrc={artworkSrc}
+            palette={{ primaryRgb: rgb, secondaryRgb: rgb, accentRgb: rgb, label: card.name, subtitle: card.issuer }}
+            preset={view.preset} presetRevision={view.revision} prefersReducedMotion={Boolean(reducedMotion)}
+            onContextFallback={() => setFallback(true)}
+            onFrameSample={(_, measuredFps) => setFps(Math.round(measuredFps))}
+            onPresetChange={preset => setView(current => ({ preset, revision: current.revision + 1 }))}
+          />
+        </div>
+      ) : <div
         role="group"
         aria-label={`Rotate ${card.name} card preview`}
-        aria-describedby={`${card.id}-viewer-help`}
+        aria-describedby={helpId}
         tabIndex={0}
         className={`${styles.stage} focus-ring`}
         onKeyDown={event => {
@@ -69,16 +89,22 @@ export function CardViewer({ card }: { card: CatalogCard }) {
           <span className={styles.bottom} aria-hidden="true" />
           <span className={styles.left} aria-hidden="true" />
           <span className={styles.right} aria-hidden="true" />
-          <Image unoptimized className={styles.face} src={`/card-art/${card.id}.png`} alt={`${card.issuer} ${card.name} issuer artwork`} fill sizes="340px" draggable={false} />
+          <Image unoptimized className={styles.face} src={artworkSrc} alt={`${card.issuer} ${card.name} issuer artwork`} fill sizes="340px" draggable={false} />
         </div>
-      </div>
+      </div>}
       <div className="flex flex-wrap gap-1.5" role="group" aria-label={`${card.name} viewing angles`}>
         {views.map(view => (
           <button key={view.label} type="button" className="liquid-surface min-h-11 rounded-full px-3 text-xs font-semibold focus-ring"
-            onClick={() => rotate(view.pitch, view.yaw)}>{view.label}</button>
+            onClick={() => {
+              if (fallback) rotate(view.pitch, view.yaw)
+              else setView(current => ({ preset: view.preset, revision: current.revision + 1 }))
+            }}>{view.label}</button>
         ))}
       </div>
-      <p id={`${card.id}-viewer-help`} className="text-xs">Drag or use the arrow keys to rotate in any direction. Home returns to the front.</p>
+      <p className="text-xs text-[rgb(var(--text-secondary))]">
+        {fallback ? 'CSS 3D' : `WebGL2 High${fps && !reducedMotion ? ` · ${fps} fps` : ''}`}
+      </p>
+      <p id={helpId} className="text-xs">Drag or use the arrow keys to rotate in any direction. Home returns to the front.</p>
       <figcaption className="text-xs text-[rgb(var(--text-secondary))]">{card.artworkNote} Back, edges, and finish are illustrative. <a className="underline" href={card.artwork}>Image source</a></figcaption>
     </figure>
   )
