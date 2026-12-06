@@ -214,8 +214,8 @@ html:is(.high-contrast,.reduced-transparency) .segment-track[data-moving] .smart
 }
 html:is(.high-contrast,.reduced-transparency) .smart-continuous-lens::after { display: none; }
 
+/* Keep the moving lens below the labels so refraction only samples the track. */
 .smart-segment-track[data-moving] .smart-continuous-lens {
-  z-index: 20;
   background: linear-gradient(160deg, rgb(255 255 255 / .30), rgb(255 255 255 / .04) 50%, rgb(148 190 227 / .13));
   border-color: rgb(255 255 255 / .90);
   box-shadow: inset 0 2px 2px rgb(255 255 255 / .90), inset 0 -2px 4px rgb(61 107 153 / .18), 0 4px 10px rgb(34 54 78 / .19);
