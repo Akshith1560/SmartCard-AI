@@ -84,25 +84,35 @@ html.high-contrast .smart-symbol-secondary { opacity: 1; }
 /* Interaction lens: geometry stays tied to the native input's fixed thumb.
    Only the visual lens expands, so minimum/maximum positions do not drift. */
 .smart-range .lg-range-thumb {
-  --lens-fill: #f6f8fa;
+  --range-scale-x: .80;
+  --range-scale-y: .88;
+  background: #fff;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-  border-color: rgb(255 255 255 / .86);
-  box-shadow: inset 0 1px 2px rgb(255 255 255 / .95), inset 0 -2px 3px rgb(75 102 139 / .17), 0 3px 9px rgb(28 43 68 / .18);
-  transition: transform 360ms var(--ease-spring), background-color 180ms ease, box-shadow 180ms ease;
+  border-color: #aebbc9;
+  box-shadow: inset 0 1px 1px #fff, 0 2px 5px #182a4a42;
+  transition: transform 300ms var(--ease-spring), box-shadow 180ms ease;
 }
-.dark .smart-range .lg-range-thumb { --lens-fill: #394654; border-color: rgb(255 255 255 / .32); }
+.dark .smart-range .lg-range-thumb {
+  background: #667588;
+  border-color: #8f9cab;
+  box-shadow: inset 0 1px 1px #ffffff42, 0 2px 5px #0008;
+}
 .smart-range[data-dragging] .lg-range-thumb {
   --range-scale-x: calc(1.1 + var(--lens-stretch, 0) * .18);
   --range-scale-y: 1.23;
-  --lens-fill: rgb(244 252 255 / .06);
+  background: rgb(244 252 255 / .06);
   backdrop-filter: var(--lens-filter);
   -webkit-backdrop-filter: saturate(1.3);
   border-color: rgb(var(--accent-primary) / .37);
-  box-shadow: inset 0 1px 2px rgb(255 255 255 / .85), inset 0 -2px 4px rgb(75 102 139 / .15), 0 6px 15px rgb(28 43 68 / .18);
+  box-shadow: inset 0 1px 2px #ffffffd9, inset 0 -2px 4px #4b668b26, 0 6px 15px #1c2b442e;
+  transition-duration: 100ms, 140ms;
 }
-.smart-range[data-dragging] .lg-range-thumb { transition-duration: 100ms, 140ms, 140ms; }
-.dark .smart-range[data-dragging] .lg-range-thumb { --lens-fill: rgb(184 217 250 / .07); }
+.dark .smart-range[data-dragging] .lg-range-thumb {
+  background: rgb(184 217 250 / .07);
+  border-color: rgb(184 217 250 / .50);
+  box-shadow: inset 0 1px 2px #ffffff87, 0 6px 15px #0007;
+}
 .segment-track { position: relative; scroll-padding-inline: 8px; }
 .smart-segment-lens {
   --lens-fill: rgb(255 255 255 / .42);
@@ -118,12 +128,12 @@ html.high-contrast .smart-symbol-secondary { opacity: 1; }
 @media (prefers-reduced-motion: reduce) {
   .smart-range .lg-range-thumb, .smart-segment-lens { transition: none; }
   .segment-track[data-moving] .smart-segment-lens, .segment-tab[data-pressed] .smart-segment-lens { scale: 1; }
-  .smart-range[data-dragging] .lg-range-thumb { --range-scale-x: 1; --range-scale-y: 1; transition: none; }
+  .smart-range[data-dragging] .lg-range-thumb { --range-scale-x: .80; --range-scale-y: .88; transition: none; }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  :is(.smart-range, .smart-range[data-dragging]) .lg-range-thumb, .smart-segment-lens, .smart-sidebar-selection { background: rgb(var(--bg-surface)); backdrop-filter: none; -webkit-backdrop-filter: none; border-color: rgb(var(--separator) / .58); }
+  :root :is(.smart-range, .smart-range[data-dragging]) .lg-range-thumb, .smart-segment-lens, .smart-sidebar-selection { background: rgb(var(--bg-surface)); backdrop-filter: none; -webkit-backdrop-filter: none; border-color: rgb(var(--separator) / .58); }
 }
-html:is(.high-contrast,.reduced-transparency) :is(.smart-range .lg-range-thumb,.smart-segment-lens,.smart-sidebar-selection) { background: rgb(var(--bg-surface)); backdrop-filter: none; -webkit-backdrop-filter: none; border-color: rgb(var(--separator) / .58); }
+html:is(.high-contrast,.reduced-transparency) :is(.smart-range .lg-range-thumb,.smart-range[data-dragging] .lg-range-thumb,.smart-segment-lens,.smart-sidebar-selection) { background: rgb(var(--bg-surface)); backdrop-filter: none; -webkit-backdrop-filter: none; border-color: rgb(var(--separator) / .58); }
 
 
 /* The selected control captures an intentional drag; other options still
