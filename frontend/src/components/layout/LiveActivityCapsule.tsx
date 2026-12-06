@@ -28,6 +28,8 @@ export function LiveActivityCapsule() {
   const { user, isDemoMode, isAuthenticated } = useAuthStore()
   const { currentResult } = useRecommendationStore()
   const [expanded, setExpanded] = useState(false)
+  const [closing, setClosing] = useState(false)
+  const shellOpen = expanded || closing
   const [health, setHealth] = useState<HealthSnapshot | null>(null)
   const [backendReachable, setBackendReachable] = useState<boolean | null>(null)
   const wrapperRef = useRef<HTMLDivElement>(null)
@@ -102,20 +104,21 @@ export function LiveActivityCapsule() {
     : 'Live Engine'
 
   const toggle = () => {
-    if (!expanded && islandRef.current) setCompactWidth(islandRef.current.offsetWidth)
+    if (expanded) setClosing(true)
+    if (!shellOpen && islandRef.current) setCompactWidth(islandRef.current.offsetWidth)
     setExpanded((v) => !v)
   }
 
   return (
-    <div ref={wrapperRef} className="relative h-9" style={{ minWidth: expanded ? compactWidth : undefined }}>
-      <LiquidSurface as="div" size={expanded ? 'large' : 'compact'} fluid
+    <div ref={wrapperRef} className="relative h-9" style={{ minWidth: shellOpen ? compactWidth : undefined }}>
+      <LiquidSurface as="div" size={shellOpen ? 'large' : 'compact'} fluid
         ref={(node: HTMLElement | null) => { islandRef.current = node }}
-        style={{ borderRadius: expanded ? 26 : 18 }}
-        data-island={expanded ? 'open' : 'closed'}
-        className={cn('liquid-glass-island overflow-hidden', expanded ? 'liquid-glass-popover island-open absolute right-0 top-0 z-50 w-[min(320px,calc(100vw-1rem))]' : 'relative inline-flex')}
+        style={{ borderRadius: shellOpen ? 26 : 18 }}
+        data-island={shellOpen ? 'open' : 'closed'}
+        className={cn('liquid-glass-island overflow-hidden', shellOpen ? 'liquid-glass-popover island-open absolute right-0 top-0 z-50 w-[min(320px,calc(100vw-1rem))]' : 'relative inline-flex')}
       >
         <button type="button" onClick={toggle} aria-expanded={expanded} aria-label="Live activity status capsule"
-          className={cn('relative z-[1] inline-flex items-center gap-1.5 min-h-[36px] px-2.5 sm:px-3 py-1 text-[11px] font-semibold tracking-tight focus-ring cursor-pointer whitespace-nowrap', expanded && 'w-full')}>
+          className={cn('relative z-[1] inline-flex items-center gap-1.5 min-h-[36px] px-2.5 sm:px-3 py-1 text-[11px] font-semibold tracking-tight focus-ring cursor-pointer whitespace-nowrap', shellOpen && 'w-full')}>
         <SymbolReplace stateKey={latest ? latest.status : 'idle'}>
             {latest?.status === 'running' ? (
               <Symbol icon={Loader2} tone="blue" mode="hierarchical" weight="semibold" size={14} effect="pulse" />
@@ -139,7 +142,7 @@ export function LiveActivityCapsule() {
             aria-hidden="true"
           />
         </button>
-        <AnimatePresence initial={false}>
+        <AnimatePresence initial={false} onExitComplete={() => setClosing(false)}>
           {expanded && (
             <motion.div key="panel" role="dialog" aria-label="SmartCard Live Activity Summary"
               initial={reduceMotion ? false : { opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}

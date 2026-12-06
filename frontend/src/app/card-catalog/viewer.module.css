@@ -22,7 +22,6 @@
   border-radius: 5.5% / 8.7%;
   transform-style: preserve-3d;
   transform: rotateX(var(--pitch, 0deg)) rotateY(var(--yaw, 0deg));
-  box-shadow: 0 17px 21px -11px #091b3459;
 }
 
 .back, .face {
@@ -55,8 +54,8 @@
   pointer-events: none;
 }
 
-.top, .bottom { inset-inline: 5%; height: var(--card-depth); }
-.left, .right { inset-block: 8%; width: var(--card-depth); }
+.top, .bottom { inset-inline: 4.4%; height: var(--card-depth); }
+.left, .right { inset-block: 7%; width: var(--card-depth); }
 .top { top: 0; transform: translateY(-50%) rotateX(90deg); }
 .bottom { bottom: 0; transform: translateY(50%) rotateX(-90deg); }
 .left { left: 0; transform: translateX(-50%) rotateY(-90deg); }
