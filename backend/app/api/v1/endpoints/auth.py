@@ -6,6 +6,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.api.v1.endpoints import passkeys
 from app.core.config import settings
 from app.core.security import (
     create_access_token,
@@ -42,6 +43,7 @@ from app.schemas.schemas import (
 )
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
+router.include_router(passkeys.router)
 
 
 def _serialize_user(user: User) -> UserResponse:

@@ -40,3 +40,5 @@ from app.models.ai_ecosystem import (  # noqa: F401
     FinancialDataReviewItem,
     SyncCheckpoint,
 )
+
+from app.models import passkeys  # noqa: F401
