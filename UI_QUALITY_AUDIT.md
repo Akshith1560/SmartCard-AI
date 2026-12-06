@@ -2,7 +2,7 @@
 
 > **Scope:** Next.js `14.2.35` Web Frontend (`frontend/src/`) — `30` App Router `page.tsx` routes (`31` static build targets).  
 > **Related Docs:** [docs/APPLE_DESIGN_AND_GLASS_SYSTEM.md](docs/APPLE_DESIGN_AND_GLASS_SYSTEM.md) · [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md) (`K-01`, `K-06`, `K-08`)  
-> **Last Updated:** 2026-12-05 (from `#53`, `#54`)
+> **Last Updated:** 2026-12-06 (from `#53`, `#54`, `#93`, `#97`)
 
 ---
 
@@ -33,14 +33,22 @@
 
 ---
 
-## 3. Build & Live Browser Verification Status
+## 3. Phase 3 Remaining 21-Route Audit & Fixes (`#93`)
 
-- **`tsc --noEmit`:** Exit `0` (`#53`, `#54`)
-- **`next lint`:** Exit `0` (`No ESLint warnings or errors`) (`#53`, `#54`)
-- **`next build`:** Exit `0` (`31/31` static pages generated) (`#53`)
-- **Standalone Production Browser Audit (`http://127.0.0.1:3099` with staged `.next/static` & `public`, `#59`):**
-  - **Hard reload & direct nav (`/ai-agents`):** `HTTP 200`, `22/22` `_next/static/*` assets loaded, `0` `ChunkLoadError`, `0` React `#423`, `0` page console errors (only expected `ERR_CONNECTION_REFUSED` to offline `localhost:8000` backend, handled gracefully by `Backend API Unavailable` banner).
-  - **9 Prioritized Routes (`/`, `/dashboard`, `/analyse`, `/wallet`, `/ai-agents`, `/price-intel`, `/innovation-lab`, `/settings`, `/settings/privacy`):** All returned `HTTP 200` with `0` failed static assets.
-  - **Responsive (`320x720`, `390x844`, `768x1024`, `1024x768`, `1440x900`):** `/` `overflowsViewport: false` at all 5 widths; `/wallet` `netBankingClipped: false` and `overlapsEmptyCard: false` at `320px`/`390px`/`768px`; `/ai-agents` `SegmentedControl` wraps cleanly at `320px`/`390px` (`clipped: false`); sidebar footer unclipped at `1440x900` (`871.2 <= 888`).
-  - **Light/Dark & Keyboard:** Light-mode header icon contrast verified on `/wallet`; `Build v1.0.0 · dev` visible on `/settings` (light, dark, mobile); `ArrowLeft`/`ArrowRight` keyboard navigation verified on `SegmentedControl`.
-  - **Remaining Gaps:** `prefers-reduced-motion` media emulation unsupported in browser sandbox; `21` of `30` routes remain to be browser-inspected in Phase 3/4.
+- **`K-01` Offline Fallback Indicators:** Added explicit fallback banners/headings (`isFallback` state) in `frontend/src/app/analyse/[id]/page.tsx`, `frontend/src/app/analytics/missed/page.tsx`, and `frontend/src/app/rewards/page.tsx`.
+- **`K-06` Hardcoded Credentials:** Scanned all routes under `frontend/src/app/` (`SmartCard@2024`, `demo@smartcard`, `upi.student`) — `0` hardcoded passwords or demo credential prefills remain.
+- **Responsive Table Overflow (`min-w-0 max-w-full`):** Added `min-w-0 max-w-full` to `overflow-x-auto` table `Card` wrappers in `frontend/src/app/admin/page.tsx` (`3` tables) and `frontend/src/app/financial-lab/page.tsx` (`2` tables).
+- **`SpatialCardCanvas.tsx` Documentation:** Documented the 45-frame rolling FPS budget (`onFrameSample(avgMs, fps)` for Auto-tier downgrade), `webglcontextlost`/`webglcontextrestored` lifecycle, and `prefers-reduced-motion` handling (no WebGPU rendering claimed).
+
+---
+
+## 4. Build & Live Browser Verification Status
+
+- **`tsc --noEmit`:** Exit `0` (`#93`)
+- **`next lint`:** Exit `0` (`No ESLint warnings or errors`) (`#93`)
+- **`next build`:** Exit `0` (`31/31` static pages generated; `.next/static` & `public` staged into `.next/standalone/`) (`#93`)
+- **Standalone Production Browser Audit (`http://127.0.0.1:3099`, `14/30` Routes Inspected):**
+  - **Phase 2 (`9` routes: `/`, `/dashboard`, `/analyse`, `/wallet`, `/ai-agents`, `/price-intel`, `/innovation-lab`, `/settings`, `/settings/privacy`):** All `HTTP 200`, `22/22` `_next/static/*` loaded on `/ai-agents` hard reload (`0` `ChunkLoadError`, `0` React `#423`), `0` overflow/clipping across `320x720`–`1440x900`, `ArrowLeft`/`ArrowRight` `SegmentedControl` nav & `Build v1.0.0 · dev` verified (`#59`).
+  - **Phase 3 (`5` additional routes: `/analyse/1`, `/analytics`, `/analytics/missed`, `/admin`, `/auth`, `#97`):** All `HTTP 200`, `0` static chunk failures, offline fallback banners verified on `/analyse/1` & `/analytics/missed`.
+  - **Observed Minor Issues on `/auth` (`#97`):** Missing `<h1>` (`h1Count: 0`) and `0.4px` horizontal overflow at `390x844`.
+  - **Blocked Remaining Checks (`#97`):** `webview_browser` host disconnected (`WINDOW_CLOSED_OR_RELOADED`), blocking browser inspection of the remaining `16/21` routes and `Slider.tsx` drag recording, as well as `prefers-reduced-motion` media emulation.

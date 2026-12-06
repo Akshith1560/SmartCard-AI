@@ -18,12 +18,19 @@ export default function PurchaseAnalysisDetailPage() {
   const id = String(params?.id || '')
   const [data, setData] = useState<RecommendationQueryResponse | null>(null)
   const [loading, setLoading] = useState(true)
+  const [isFallback, setIsFallback] = useState(false)
 
   useEffect(() => {
     recommendationsApi
       .byId(id)
-      .then(setData)
-      .catch(() => setData(computeDemoRecommendations(25000, 'Amazon India')))
+      .then((res) => {
+        setData(res)
+        setIsFallback(false)
+      })
+      .catch(() => {
+        setData(computeDemoRecommendations(25000, 'Amazon India'))
+        setIsFallback(true)
+      })
       .finally(() => setLoading(false))
   }, [id])
 
@@ -44,6 +51,11 @@ export default function PurchaseAnalysisDetailPage() {
         <LoadingSkeleton rows={3} />
       ) : data ? (
         <div className="space-y-6">
+          {isFallback && (
+            <div role="status" className="rounded-[14px] border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-800 dark:text-amber-200">
+              <strong>Illustrative Offline Demo Calculation:</strong> Live analysis record could not be loaded from the backend; showing synthetic sample data.
+            </div>
+          )}
           <Card className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <p className="text-caption uppercase tracking-wider font-semibold text-[rgb(var(--text-secondary))]">Analysed Transaction</p>

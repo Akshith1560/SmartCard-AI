@@ -125,7 +125,7 @@ export default function AdminDashboardPage() {
       </div>
 
       {tab === 'offers' && (
-        <Card className="overflow-x-auto p-0">
+        <Card className="min-w-0 max-w-full overflow-x-auto p-0">
           <table className="w-full text-sm text-left">
             <thead className="border-b border-[rgb(var(--separator)/var(--separator-alpha))] bg-[rgb(var(--bg-surface-sub))] text-xs text-[rgb(var(--text-secondary))]">
               <tr>
@@ -171,7 +171,7 @@ export default function AdminDashboardPage() {
       )}
 
       {tab === 'ai_router' && (
-        <Card className="overflow-x-auto p-0">
+        <Card className="min-w-0 max-w-full overflow-x-auto p-0">
           <table className="w-full text-xs text-left">
             <thead className="border-b border-[rgb(var(--separator)/var(--separator-alpha))] bg-[rgb(var(--bg-surface-sub))] text-[rgb(var(--text-secondary))]">
               <tr>
@@ -245,7 +245,7 @@ export default function AdminDashboardPage() {
       )}
 
       {tab === 'provenance' && (
-        <Card className="overflow-x-auto p-0">
+        <Card className="min-w-0 max-w-full overflow-x-auto p-0">
           <table className="w-full text-xs text-left">
             <thead className="border-b border-[rgb(var(--separator)/var(--separator-alpha))] bg-[rgb(var(--bg-surface-sub))] text-[rgb(var(--text-secondary))]">
               <tr>

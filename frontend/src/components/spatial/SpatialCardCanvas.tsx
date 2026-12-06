@@ -383,6 +383,13 @@ function modelViewAndNormal(yaw: number, pitch: number, distZ: number) {
   return { modelView, normalMatrix }
 }
 
+/**
+ * WebGL2 3D SmartCard renderer with:
+ * - 45-frame rolling FPS budget sampling (`onFrameSample(avgMs, fps)`) for Auto-tier thermal/perf downgrade.
+ * - `webglcontextlost` (`e.preventDefault()`, shows 2.5D `WalletArtwork` fallback while keeping `<canvas>` mounted)
+ *   and `webglcontextrestored` (rebuilds shaders/VAO/buffers via `contextEpoch` when GPU context returns).
+ * - Full `prefers-reduced-motion` support (immediate angle settle, no idle oscillation).
+ */
 export function SpatialCardCanvas({
   tier,
   palette,

@@ -91,12 +91,19 @@ const FALLBACK_REWARDS: RewardsOverviewData = {
 export default function RewardsPage() {
   const [data, setData] = useState<RewardsOverviewData>(FALLBACK_REWARDS)
   const [loading, setLoading] = useState(true)
+  const [isFallback, setIsFallback] = useState(false)
 
   useEffect(() => {
     rewardsApi
       .overview()
-      .then((res) => setData(res as unknown as RewardsOverviewData))
-      .catch(() => setData(FALLBACK_REWARDS))
+      .then((res) => {
+        setData(res as unknown as RewardsOverviewData)
+        setIsFallback(false)
+      })
+      .catch(() => {
+        setData(FALLBACK_REWARDS)
+        setIsFallback(true)
+      })
       .finally(() => setLoading(false))
   }, [])
 
@@ -109,6 +116,11 @@ export default function RewardsPage() {
         <LoadingSkeleton rows={3} />
       ) : (
         <>
+          {isFallback && (
+            <div role="status" className="rounded-[14px] border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-800 dark:text-amber-200">
+              <strong>Illustrative Offline Sample:</strong> Live rewards &amp; fee-waiver telemetry could not be fetched; displaying synthetic sample figures.
+            </div>
+          )}
           <div className="grid sm:grid-cols-3 gap-4">
             <MetricCard
               title="Total Reward Points"

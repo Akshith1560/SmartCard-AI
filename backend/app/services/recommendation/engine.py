@@ -332,6 +332,8 @@ class RecommendationEngine:
         Compare Full Payment vs No-Cost / Regular EMI using exact reducing-balance math.
         """
         p = _round2(purchase_amount)
+        if emi_months <= 0:
+            raise ValueError("emi_months must be positive")
         n = emi_months
         monthly_rate = annual_interest_rate / Decimal("12") / Decimal("100")
 
@@ -739,6 +741,9 @@ class RecommendationEngine:
 
         if card_product.reward_type == RewardType.MILES:
             miles = int((amount / Decimal("100")) * card_product.reward_rate * multiplier)
+            if card_product.reward_cap_monthly and card_product.reward_point_value > 0:
+                max_miles = int(card_product.reward_cap_monthly / card_product.reward_point_value)
+                miles = min(miles, max_miles)
             val = _round2(Decimal(miles) * card_product.reward_point_value * DEFAULT_POINT_REALISABILITY)
             return Decimal("0.00"), miles, val
 

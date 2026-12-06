@@ -214,7 +214,7 @@ export default function FinancialLabPage() {
 
       {tab === 'matrix' && (
         <div className="space-y-6">
-          <Card className="overflow-x-auto space-y-3">
+          <Card className="min-w-0 max-w-full overflow-x-auto space-y-3">
             <h2 className="text-base font-bold">Benefits Compatibility Matrix</h2>
             {matrixRes && (
               <table className="w-full text-xs text-left">
@@ -242,7 +242,7 @@ export default function FinancialLabPage() {
             )}
           </Card>
 
-          <Card className="overflow-x-auto space-y-3">
+          <Card className="min-w-0 max-w-full overflow-x-auto space-y-3">
             <h2 className="text-base font-bold">Hidden Cost Benchmarking</h2>
             <table className="w-full text-xs text-left">
               <thead>

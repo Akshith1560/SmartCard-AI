@@ -1,8 +1,8 @@
 # Test & Build Verification Results (`TEST_RESULTS.md`)
 
 > **Repository:** `/home/akshith/.gemini/antigravity/scratch/smartcard-ai-sync-checkout`  
-> **Branch / Commit:** `sync/knowledge-reconciliation-spatial-3d` (Phase 2 hardening atop `ae776a0e`)  
-> **Recorded:** 2026-12-05 (from `#51`, `#53`, `#54`, `#27`)
+> **Branch / Commit:** `sync/knowledge-reconciliation-spatial-3d` (Phase 3 hardening atop `aa9b08d0`)  
+> **Recorded:** 2026-12-06 (from `#93`, `#96`, `#97`, `#27`)
 
 ---
 
@@ -10,14 +10,14 @@
 
 | Suite / Check | Command | Exit Code | Result | Environment / Notes |
 |---|---|---:|---|---|
-| **Backend Pytest (Phase 2)** | `cd backend && .venv/bin/pytest tests/ -v > ../docs/test_logs/phase2_pytest.log 2>&1` | `0` | **67 passed, 0 failed, 0 warnings** (`30.51s`) | `33` Phase 1 tests + `34` new tests in `backend/tests/test_phase2_hardening.py` (`python3 3.13.5`, `pytest 9.2.0`, async SQLite). All 3 `SAWarning`s and `PytestDeprecationWarning` resolved (`backend/pytest.ini`). Verified independently (`#54`: `67 passed` in `32.03s`, `0` warnings). Log: [docs/test_logs/phase2_pytest.log](docs/test_logs/phase2_pytest.log). |
-| **PostgreSQL Pytest / Migration** | *CI job added; local N/A* | *N/A* | **NOT RUN LOCALLY (CI Job Added)** | `psql`, `pg_isready`, and `docker` are not installed in this container. Added `backend-postgres-test` (`postgres:18` + `alembic upgrade head` + `pytest tests/ -v`) to `.github/workflows/ci-cd.yml` (`#51`). |
-| **Frontend TypeScript** | `cd frontend && npm run type-check` (`tsc --noEmit`) | `0` | **PASS** | `node v20.18.1`, `npm 10.8.2` (`#53`, `#54`) |
-| **Frontend ESLint** | `cd frontend && npm run lint` (`next lint`) | `0` | **PASS** (`✔ No ESLint warnings or errors`) | `node v20.18.1`, `npm 10.8.2` (`#53`, `#54`) |
-| **Frontend Production Build** | `cd frontend && npm run build` (`next build`) | `0` | **PASS** (`Compiled successfully`, `Generating static pages (31/31)`) | Next.js `14.2.35` (`#53`) |
+| **Backend Pytest (Phase 3)** | `cd backend && .venv/bin/pytest tests/ -v > ../docs/test_logs/phase3_pytest.log 2>&1` | `0` | **77 passed, 0 failed, 0 warnings** (`88.07s`) | `67` Phase 1+2 tests + `10` deterministic golden financial tests in `backend/tests/test_phase3_financial_golden.py` (`python3 3.13.5`, `pytest 9.2.0`, async SQLite). Includes `RewardType.MILES` cap fix & `emi_months <= 0` guard (`engine.py`) and `path_separator = os` (`alembic.ini`). Log: [docs/test_logs/phase3_pytest.log](docs/test_logs/phase3_pytest.log). |
+| **PostgreSQL Pytest / Migration** | *CI job added; local N/A* | *N/A* | **NOT RUN LOCALLY (CI Job Added)** | `psql`, `pg_isready`, and `docker` are not installed in this container. `backend-postgres-test` (`postgres:18` + `alembic upgrade head` + `pytest tests/ -v`) configured in `.github/workflows/ci-cd.yml`. |
+| **Frontend TypeScript** | `cd frontend && npm run type-check` (`tsc --noEmit`) | `0` | **PASS** | `node v20.18.1`, `npm 10.8.2` (`#93`) |
+| **Frontend ESLint** | `cd frontend && npm run lint` (`next lint`) | `0` | **PASS** (`✔ No ESLint warnings or errors`) | `node v20.18.1`, `npm 10.8.2` (`#93`) |
+| **Frontend Production Build** | `cd frontend && npm run build` (`next build`) | `0` | **PASS** (`Compiled successfully`, `Generating static pages (31/31)`) | Next.js `14.2.35` (`#93`, `.next/static` & `public` staged into `.next/standalone/`) |
 | **Research Notebook Audit** | `research/.venv/bin/python research/scripts/verify_notebooks.py` | `0` | **PASS** | `RESEARCH_VERIFIED: {"notebooks_verified": 11, "cards_evaluated": 8, "zero_pii_verified": true, "best_base_card": "SBI Cashback", "chart_artifact": "card_base_returns.png"}` (`#27`). |
 | **Mobile Flutter Tests** | `mobile/test/payment_models_test.dart` | *N/A* | **NOT EXECUTED** | `flutter` and `dart` SDKs are not installed in this Linux/WSL container. |
-| **Standalone Browser Audit (`http://127.0.0.1:3099`)** | Browser check on `9` routes (`320px–1440px`) | `0` | **PASS (`9/9` HTTP 200)** | `22/22` `_next/static/*` loaded on `/ai-agents` hard reload (`0` `ChunkLoadError`, `0` React `#423`); `0` overflow/clipping across `320x720`–`1440x900`; `ArrowLeft`/`ArrowRight` keyboard nav & `Build v1.0.0 · dev` verified (`#59`). `21/30` remaining routes + `prefers-reduced-motion` emulation queued for Phase 3/4. |
+| **Standalone Browser Audit (`http://127.0.0.1:3099`)** | Browser check on `14/30` routes (`320px–1440px`) | `0` (`14/14` HTTP 200) | **PARTIAL (`14/30` Inspected)** | `9` Phase 2 routes + `5` Phase 3 routes (`/analyse/1`, `/analytics`, `/analytics/missed`, `/admin`, `/auth`) all `HTTP 200`, `0` static chunk failures, offline fallback banners verified on `/analyse/1` & `/analytics/missed`. `/auth` has `h1Count: 0` & `0.4px` mobile overflow at `390x844`. Remaining `16/21` routes & `Slider.tsx` drag blocked by `webview_browser` `WINDOW_CLOSED_OR_RELOADED` (`#97`). |
 | **Live Railway Smoke Check** | `curl -sS -m 15 -i` on `/health`, `/health/ready`, `/` | `0` | **HTTP/2 200** | `backend` (`39d3635e`): `healthy` / `ready` (`database: connected`, `ai_default_provider: mock`); `frontend` (`191b6012`): `200 OK` (`x-nextjs-cache: HIT`). Note: Railway runs behind `sync`. |
 
 ---
@@ -32,6 +32,7 @@
 | `backend/tests/test_features_105_134.py` | `3` | **PASS** | Features `105–134` & atomic innovation voting |
 | `backend/tests/test_ai_ecosystem_and_provenance.py` | `7` | **PASS** | 9-category PII masking, `verify_numeric_grounding()`, `allow_fallback=False`, `5`-tier source provenance |
 | `backend/tests/test_phase2_hardening.py` | `34` | **PASS** | `_build_engine()` pool/timeouts, `_should_bootstrap_db()` prod gating, `/health` metadata, `classify_source_tier()` HTTPS/domain allowlisting, Redis/fallback rate limiter (`#51`) |
+| `backend/tests/test_phase3_financial_golden.py` | `10` | **PASS** | Golden-value merchant/category rewards, anti-double-counting, `CASHBACK`/`POINTS`/`MILES` caps, `0.85` realisability, fuel `1%` + GST `18%`, reducing-balance EMI, effective dates, `is_minor=True`, `ROUND_HALF_UP`, provenance, savepoint atomicity & Alembic single-head (`#96`) |
 
 ---
 
