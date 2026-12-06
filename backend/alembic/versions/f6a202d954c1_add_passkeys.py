@@ -15,7 +15,7 @@ def upgrade():
     op.create_table(
         "passkeys",
         sa.Column("credential_id", sa.LargeBinary(), primary_key=True),
-        sa.Column("user_id", GUID(), sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=False),
+        sa.Column("user_id", GUID, sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=False),
         sa.Column("rp_id", sa.String(255), nullable=False),
         sa.Column("public_key", sa.LargeBinary(), nullable=False),
         sa.Column("sign_count", sa.BigInteger(), nullable=False),
@@ -26,7 +26,7 @@ def upgrade():
         sa.Column("id", sa.String(36), primary_key=True),
         sa.Column("purpose", sa.String(12), nullable=False),
         sa.Column("origin", sa.String(255), nullable=False),
-        sa.Column("user_id", GUID(), sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=True),
+        sa.Column("user_id", GUID, sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=True),
         sa.Column("challenge", sa.LargeBinary(), nullable=False),
         sa.Column("expires_at", sa.BigInteger(), nullable=False),
     )
