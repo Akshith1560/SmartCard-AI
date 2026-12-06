@@ -25,9 +25,12 @@ interface SliderProps {
 export function Slider({ label, value, onChange, onCommit, min, max, step = 1, format, hint, className }: SliderProps) {
   const id = React.useId()
   const [dragging, setDragging] = React.useState(false)
-  const [stretch, setStretch] = React.useState(0)
+  const control = React.useRef<HTMLDivElement>(null)
   const previous = React.useRef({ value, time: 0 })
-  const endInteraction = () => { setDragging(false); setStretch(0) }
+  const endInteraction = () => {
+    setDragging(false)
+    control.current?.style.removeProperty('--lens-stretch')
+  }
   const pct = max > min ? Math.max(0, Math.min(100, (value - min) / (max - min) * 100)) : 0
   const text = format ? format(value) : String(value)
   return (
@@ -40,7 +43,7 @@ export function Slider({ label, value, onChange, onCommit, min, max, step = 1, f
           {text}
         </output>
       </div>
-      <div className="lg-range-control smart-range" data-dragging={dragging || undefined} style={{ '--p': `${pct}%`, '--lens-stretch': stretch } as React.CSSProperties}>
+      <div ref={control} className="lg-range-control smart-range" data-dragging={dragging || undefined} style={{ '--p': `${pct}%` } as React.CSSProperties}>
         <input
           id={id}
           type="range"
@@ -55,7 +58,10 @@ export function Slider({ label, value, onChange, onCommit, min, max, step = 1, f
             const next = Number(e.currentTarget.value)
             const now = performance.now()
             const elapsed = Math.max(16, now - previous.current.time)
-            if (dragging) setStretch(Math.min(1, Math.abs(next - previous.current.value) / Math.max(1, max - min) * 1000 / elapsed))
+            if (dragging) {
+              const speed = Math.abs(next - previous.current.value) / Math.max(1, max - min) * 1000 / elapsed
+              control.current?.style.setProperty('--lens-stretch', String(Math.min(1, speed)))
+            }
             previous.current = { value: next, time: now }
             onChange(next)
           }}

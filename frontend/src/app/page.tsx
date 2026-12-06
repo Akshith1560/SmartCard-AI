@@ -21,7 +21,7 @@ import { Card } from '@/components/ui/Card'
 import { Badge } from '@/components/ui/Badge'
 import { SPRING_SMOOTH } from '@/lib/motion'
 import { WalletArtwork } from '@/components/layout/WalletArtwork'
-import studio from './wallet/Wallet.module.css'
+import landing from './Landing.module.css'
 import { LiquidSurface } from '@/components/ui/LiquidSurface'
 
 const FEATURES = [
@@ -126,18 +126,18 @@ export default function LandingPage() {
       </LiquidSurface>
 
       <section className="max-w-6xl mx-auto px-4 sm:px-8 pt-5 sm:pt-8">
-        <div className={studio.studio}>
+        <div className={landing.hero}>
           <div>
-            <h1 className="text-[clamp(42px,5.8vw,82px)] font-semibold leading-[0.99] tracking-[-0.065em]">
+            <h1>
               Which way<br />to pay?
             </h1>
             <p className="mt-5">Compare the cards, UPI and wallets you already use. See what you save in rupees after fees and rewards.</p>
             <div className="flex flex-wrap items-center gap-4 mt-6">
-              <Link href="/analyse" className={studio.action + ' focus-ring'}>Compare a purchase <ArrowRight size={16} /></Link>
+              <Link href="/analyse" className={landing.cta + ' focus-ring'}>Compare a purchase <ArrowRight size={16} /></Link>
               <Link href="/wallet" className="py-3 text-sm font-semibold focus-ring">Open wallet</Link>
             </div>
           </div>
-          <div className={studio.art}><WalletArtwork /></div>
+          <div className={landing.art}><WalletArtwork /></div>
         </div>
         <div>
           {/* Grounded Math Preview */}

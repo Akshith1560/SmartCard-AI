@@ -24,7 +24,7 @@ const variantStyles: Record<ButtonVariant, string> = {
   accent:
     'bg-accent-600 dark:bg-accent-500 text-white dark:text-zinc-950 font-semibold hover:bg-accent-700 dark:hover:bg-accent-400 shadow-accent/30 border border-transparent',
   secondary:
-    'bg-black/[0.06] text-[rgb(var(--text-primary))] hover:bg-black/[0.10] dark:bg-white/[0.10] dark:hover:bg-white/[0.16] border border-transparent',
+    'liquid-surface hover:brightness-[.97] dark:hover:brightness-110',
   outline:
     'bg-[rgb(var(--bg-surface))] text-[rgb(var(--text-primary))] control-border hover:bg-black/[0.03] dark:hover:bg-white/[0.06]',
   ghost:

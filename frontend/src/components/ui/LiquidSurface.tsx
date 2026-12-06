@@ -26,19 +26,20 @@ function makeLensMap(width: number, height: number, radius: number) {
   const context = canvas.getContext('2d')
   if (!context) return ''
   const pixels = context.createImageData(canvas.width, canvas.height)
-  const bevel = Math.min(12, height / 4, width / 4)
+  const bevel = Math.min(18, height * .29, width * .29)
   const corner = Math.min(radius, width / 2, height / 2)
   for (let iy = 0; iy < canvas.height; iy++) {
     for (let ix = 0; ix < canvas.width; ix++) {
-      const x = (ix + 0.5) / resolution - width / 2
-      const y = (iy + 0.5) / resolution - height / 2
+      const x = (ix + 0.5) * width / canvas.width - width / 2
+      const y = (iy + 0.5) * height / canvas.height - height / 2
       const dx = Math.abs(x) - width / 2 + corner
       const dy = Math.abs(y) - height / 2 + corner
       const nx = Math.max(dx, 0)
       const ny = Math.max(dy, 0)
       const length = Math.hypot(nx, ny)
       const depth = corner - length - Math.min(Math.max(dx, dy), 0)
-      const bend = Math.max(0, 1 - Math.max(0, depth) / bevel) ** 2
+      const rim = Math.max(0, 1 - Math.max(0, depth) / bevel)
+      const bend = rim * rim * (3 - 2 * rim)
       const i = (iy * canvas.width + ix) * 4
       pixels.data[i] = 128 - 126 * bend * Math.sign(x) * (length ? nx / length : Number(dx > dy))
       pixels.data[i + 1] = 128 - 126 * bend * Math.sign(y) * (length ? ny / length : Number(dy >= dx))
@@ -83,9 +84,10 @@ export const LiquidSurface = React.forwardRef<HTMLElement, LiquidSurfaceProps>(f
     const transparency = window.matchMedia('(prefers-reduced-transparency: reduce)')
     const contrast = window.matchMedia('(prefers-contrast: more)')
     let lastSize = ''
+    let visible = !window.IntersectionObserver
     let frame = 0
     const sample = () => {
-      if (frame) window.cancelAnimationFrame(frame)
+      if (!visible || frame) return
       frame = window.requestAnimationFrame(() => {
         frame = 0
         if (transparency.matches || contrast.matches ||
@@ -106,6 +108,13 @@ export const LiquidSurface = React.forwardRef<HTMLElement, LiquidSurfaceProps>(f
         setMap(makeLensMap(width, height, radius))
       })
     }
+    const intersection = window.IntersectionObserver
+      ? new IntersectionObserver(([entry]) => {
+        visible = entry.isIntersecting
+        if (visible) sample()
+      })
+      : null
+    intersection?.observe(node)
     const observer = new ResizeObserver(sample)
     observer.observe(node)
     const preferenceObserver = new MutationObserver(sample)
@@ -117,6 +126,7 @@ export const LiquidSurface = React.forwardRef<HTMLElement, LiquidSurfaceProps>(f
     return () => {
       if (frame) window.cancelAnimationFrame(frame)
       observer.disconnect()
+      intersection?.disconnect()
       preferenceObserver.disconnect()
       transparency.removeEventListener('change', sample)
       contrast.removeEventListener('change', sample)
@@ -137,7 +147,7 @@ export const LiquidSurface = React.forwardRef<HTMLElement, LiquidSurfaceProps>(f
       className={cn('liquid-surface', className)}
       style={{ ...style, '--surface-lens': map ? `url("#${id}")` : 'saturate(1)' } as React.CSSProperties}
       onPointerMove={(event: React.PointerEvent<HTMLElement>) => {
-        if (event.pointerType === 'mouse') {
+        if (fluid && event.pointerType === 'mouse') {
           const rect = event.currentTarget.getBoundingClientRect()
           event.currentTarget.style.setProperty('--lg-pointer-x', `${event.clientX - rect.left}px`)
           event.currentTarget.style.setProperty('--lg-pointer-y', `${event.clientY - rect.top}px`)
@@ -145,7 +155,7 @@ export const LiquidSurface = React.forwardRef<HTMLElement, LiquidSurfaceProps>(f
         onPointerMove?.(event)
       }}
     >
-      <LensDefinition id={id} map={map} strength={size === 'compact' ? 13 : 21} />
+      <LensDefinition id={id} map={map} strength={size === 'compact' ? 19 : size === 'large' ? 31 : 24} />
       {children}
     </Surface>
   )
@@ -154,8 +164,8 @@ export const LiquidSurface = React.forwardRef<HTMLElement, LiquidSurfaceProps>(f
 export function LiquidGlassDefinitions() {
   const [map, setMap] = useState('')
   useEffect(() => {
-    if (CSS.supports('backdrop-filter', 'url("#lens")')) setMap(makeLensMap(68, 34, 17))
+    if (CSS.supports('backdrop-filter', 'url("#lens")')) setMap(makeLensMap(48, 26, 13))
   }, [])
-  return <LensDefinition id="sc-control-lens" map={map} strength={10} />
+  return <LensDefinition id="sc-control-lens" map={map} strength={17} />
 }
 

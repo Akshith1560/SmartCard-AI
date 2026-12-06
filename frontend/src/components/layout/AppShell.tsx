@@ -215,8 +215,10 @@ export function AppShell({
 
   const displayName = user?.full_name || 'Guest Mode'
 
+  const mobileTab = MOBILE_TABS.findIndex(tab => pathname === tab.href || pathname.startsWith(`${tab.href}/`))
+
   return (
-    <div className="min-h-screen text-[rgb(var(--text-primary))] flex">
+    <div className="smart-background-extension min-h-screen text-[rgb(var(--text-primary))] flex">
       {/* The document backdrop continues beneath the floating sidebar. */}
 
       <LiquidSurface as="aside" size="large" className="hidden lg:flex lg:w-[256px] lg:flex-col lg:fixed lg:top-3 lg:bottom-3 lg:left-3 smart-spatial-sidebar rounded-[28px] px-3.5 py-4 justify-between z-30">
@@ -350,7 +352,7 @@ export function AppShell({
       {/* Main Content Canvas */}
       <div className="flex-1 flex flex-col min-w-0 pb-24 lg:pb-10">
         {/* Floating Translucent Header */}
-        <LiquidSurface as="header" size="large" className="sticky top-0 z-20 min-h-[60px] border-b border-black/[0.06] dark:border-white/[0.08] liquid-header smart-spatial-header px-3 sm:px-8 lg:pl-[284px] py-2.5 flex items-center justify-between gap-2 sm:gap-4 max-w-full">
+        <LiquidSurface as="header" size="large" className="sticky top-0 z-20 min-h-[60px] border-b border-black/[0.06] dark:border-white/[0.08] smart-spatial-header px-3 sm:px-8 py-2.5 flex items-center justify-between gap-2 sm:gap-4 max-w-full">
           <div className="min-w-0 flex-1 flex items-center gap-2.5">
             <LiquidSurface as="button" type="button" size="compact" fluid
               aria-label="Open navigation menu"
@@ -464,8 +466,8 @@ export function AppShell({
           </div>
         </LiquidSurface>
 
-        <main className="shell-underlay relative flex-1 w-full min-w-0 py-4 sm:py-6">
-          <div className="mx-auto w-full max-w-6xl px-3 sm:px-8 space-y-5 sm:space-y-6 min-w-0 lg:ml-[284px] lg:mr-auto lg:max-w-[min(88rem,calc(100%_-_284px))]">
+        <main className="relative flex-1 w-full min-w-0 py-4 sm:py-6">
+          <div key={pathname} className="smart-route-content mx-auto w-full max-w-6xl px-3 sm:px-8 space-y-5 sm:space-y-6 min-w-0 lg:ml-[284px] lg:mr-auto lg:max-w-[min(88rem,calc(100%_-_284px))]">
           {isOfflineFallback && (
             <div className="rounded-[14px] border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-800 dark:text-amber-200 flex items-center justify-between gap-2 flex-wrap">
               <span>
@@ -485,11 +487,13 @@ export function AppShell({
       {/* Apple iOS 26 Liquid Glass Floating Mobile Dock + Detached Orb */}
       <nav
         aria-label="Mobile navigation"
-        className="lg:hidden fixed bottom-2.5 inset-x-2.5 z-30 flex items-center gap-2 max-w-[460px] mx-auto safe-pb pointer-events-none"
+        className="smart-mobile-nav lg:hidden fixed inset-x-2.5 z-30 flex items-center gap-2 max-w-[460px] mx-auto pointer-events-none"
       >
-        <LiquidSurface size="compact" fluid className="smart-spatial-dock rounded-full p-1 grid grid-cols-4 flex-1 min-w-0 pointer-events-auto">
-          {MOBILE_TABS.map((tab) => {
-            const active = pathname === tab.href || pathname.startsWith(`${tab.href}/`)
+        <div className="liquid-surface smart-spatial-dock relative rounded-full grid grid-cols-4 flex-1 min-w-0 pointer-events-auto">
+          <span aria-hidden="true" className="smart-dock-marker"
+            style={{ '--dock-index': Math.max(0, mobileTab), opacity: mobileTab < 0 ? 0 : 1 } as React.CSSProperties} />
+          {MOBILE_TABS.map((tab, index) => {
+            const active = index === mobileTab
             return (
               <Link
                 key={tab.href}
@@ -502,21 +506,20 @@ export function AppShell({
                     : 'text-[rgb(var(--text-secondary))] hover:text-[rgb(var(--text-primary))]'
                 )}
               >
-                {active && <motion.span aria-hidden="true" layoutId="smart-dock-selection" transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 440, damping: 34 }} className="smart-dock-selection absolute inset-0 -z-10 rounded-full liquid-segment-indicator" />}
                 <SmartSymbol name={tab.symbol} active={active} mode={active ? 'gradient' : 'hierarchical'} className="smart-dock-symbol w-[22px] h-[22px] shrink-0" />
                 <span className="relative truncate max-w-full">{tab.label}</span>
               </Link>
             )
           })}
-        </LiquidSurface>
-        <LiquidSurface as="button" type="button" size="compact" fluid
+        </div>
+        <button type="button"
           onClick={() => setMobileMoreOpen(true)}
           aria-label="More workspaces"
           aria-expanded={mobileMoreOpen}
-          className="w-12 h-12 rounded-full flex items-center justify-center text-[rgb(var(--text-primary))] focus-ring shrink-0 pointer-events-auto"
+          className="liquid-surface smart-dock-more w-12 h-12 rounded-full flex items-center justify-center text-[rgb(var(--text-primary))] focus-ring shrink-0 pointer-events-auto"
         >
           <SmartSymbol name="workspaces" mode="hierarchical" className="w-[22px] h-[22px]" />
-        </LiquidSurface>
+        </button>
       </nav>
 
       {/* Spotlight-style Quick Jump Sheet */}

@@ -1,7 +1,7 @@
 'use client'
 
 import React from 'react'
-import { motion, useReducedMotion } from 'framer-motion'
+import { animate, motion, useMotionValue, useReducedMotion } from 'framer-motion'
 import { cn } from '@/lib/utils'
 import { SPRING_SNAPPY } from '@/lib/motion'
 
@@ -20,7 +20,7 @@ interface SegmentedControlProps<T extends string> {
   ariaLabel?: string
 }
 type Geometry = { x: number; width: number }
-type Drag<T> = { pointer: number; start: number; offset: number; target: T; moved: boolean }
+type Drag<T> = { pointer: number; start: number; x: number; geometries: [T, Geometry][]; target: T; moved: boolean }
 
 export function SegmentedControl<T extends string>({
   options, value, onChange, layoutId, size = 'md', className,
@@ -32,7 +32,8 @@ export function SegmentedControl<T extends string>({
   const drag = React.useRef<Drag<T> | null>(null)
   const suppressClick = React.useRef(false)
   const [geometry, setGeometry] = React.useState<Geometry | null>(null)
-  const [preview, setPreview] = React.useState<Geometry | null>(null)
+  const lensX = useMotionValue(0)
+  const lensWidth = useMotionValue(0)
   const [pressed, setPressed] = React.useState(false)
   const signature = options.map(o => o.value + ':' + o.label).join('|')
   const measure = React.useCallback((key: T): Geometry | null => {
@@ -58,8 +59,19 @@ export function SegmentedControl<T extends string>({
     return () => observer.disconnect()
   }, [value, signature, measure, reduceMotion])
 
-  const reset = () => { drag.current = null; setPressed(false); setPreview(null) }
-  const lens = preview ?? geometry
+  React.useLayoutEffect(() => {
+    if (!geometry || pressed) return
+    if (!lensWidth.get() || reduceMotion) {
+      lensX.set(geometry.x)
+      lensWidth.set(geometry.width)
+      return
+    }
+    const x = animate(lensX, geometry.x, { ...SPRING_SNAPPY, type: 'spring' })
+    const width = animate(lensWidth, geometry.width, { ...SPRING_SNAPPY, type: 'spring' })
+    return () => { x.stop(); width.stop() }
+  }, [geometry, pressed, reduceMotion, lensX, lensWidth])
+
+  const reset = () => { drag.current = null; setPressed(false) }
 
   return (
     <div ref={track} role="tablist" aria-label={ariaLabel}
@@ -75,10 +87,11 @@ export function SegmentedControl<T extends string>({
         else if (e.key === 'End') n = options.length - 1
         if (n >= 0) { e.preventDefault(); onChange(options[n].value); buttons.current.get(options[n].value)?.focus() }
       }}>
-      {lens && <motion.span aria-hidden="true" initial={false}
+      {geometry && <motion.span aria-hidden="true" initial={false}
         className="smart-continuous-lens"
-        animate={{ x: lens.x, width: lens.width, scaleY: pressed && !reduceMotion ? 1.13 : 1 }}
-        transition={reduceMotion || preview ? { duration: 0 } : SPRING_SNAPPY}
+        style={{ x: lensX, width: lensWidth }}
+        animate={{ scaleY: pressed && !reduceMotion ? 1.28 : 1 }}
+        transition={reduceMotion ? { duration: 0 } : SPRING_SNAPPY}
       />}
       {options.map(opt => {
         const selected = opt.value === value
@@ -91,9 +104,12 @@ export function SegmentedControl<T extends string>({
               if (e.button !== 0) return
               setPressed(true)
               if (!selected || !track.current || !geometry) return
-              const root = track.current
-              const x = e.clientX - root.getBoundingClientRect().left + root.scrollLeft
-              drag.current = { pointer: e.pointerId, start: e.clientX, offset: x - geometry.x, target: opt.value, moved: false }
+              const geometries: [T, Geometry][] = []
+              options.forEach(option => {
+                const bounds = measure(option.value)
+                if (bounds) geometries.push([option.value, bounds])
+              })
+              drag.current = { pointer: e.pointerId, start: e.clientX, x: lensX.get(), geometries, target: opt.value, moved: false }
               e.currentTarget.setPointerCapture(e.pointerId)
             }}
             onPointerMove={e => {
@@ -101,18 +117,16 @@ export function SegmentedControl<T extends string>({
               if (!d || !root || d.pointer !== e.pointerId || !geometry) return
               if (!d.moved && Math.abs(e.clientX - d.start) < 4) return
               d.moved = true
-              const x = e.clientX - root.getBoundingClientRect().left + root.scrollLeft
-              const center = x - d.offset + geometry.width / 2
+              const center = d.x + e.clientX - d.start + geometry.width / 2
               let nearest = Infinity
-              options.forEach(o => {
-                const g = measure(o.value)
-                if (!g) return
+              d.geometries.forEach(([key, g]) => {
                 const distance = Math.abs(center - g.x - g.width / 2)
-                if (distance < nearest) { nearest = distance; d.target = o.value }
+                if (distance < nearest) { nearest = distance; d.target = key }
               })
               const target = measure(d.target) ?? geometry
               const width = Math.min(root.scrollWidth - 8, target.width + 10)
-              setPreview({ x: Math.max(4, Math.min(root.scrollWidth - width - 4, center - width / 2)), width })
+              lensX.set(Math.max(4, Math.min(root.scrollWidth - width - 4, center - width / 2)))
+              lensWidth.set(width)
             }}
             onPointerUp={e => {
               const d = drag.current

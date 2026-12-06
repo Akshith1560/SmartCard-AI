@@ -1,15 +1,3 @@
-.shell-underlay {
-  background:
-    radial-gradient(ellipse 680px 400px at 5% 18rem, rgb(96 182 169 / .20), transparent 80%),
-    radial-gradient(ellipse 480px 340px at 8% 44rem, rgb(151 131 204 / .16), transparent 80%);
-}
-.dark .shell-underlay {
-  background:
-    radial-gradient(ellipse 640px 420px at 5% 18rem, rgb(46 113 108 / .33), transparent 80%),
-    radial-gradient(ellipse 580px 320px at 4% 44rem, rgb(88 76 135 / .28), transparent 80%);
-}
-
-
 /* SmartCard spatial chrome — keep financial content on legible opaque surfaces. */
 .smart-spatial-sidebar {
   --lens-fill: rgb(248 250 255 / .54);
@@ -93,21 +81,23 @@ html:is(.high-contrast,.reduced-transparency) :is(.smart-spatial-sidebar,.smart-
 html.high-contrast .smart-symbol-secondary { opacity: 1; }
 
 
-/* Interaction lens: geometry stays tied to the native input's fixed 40px thumb.
+/* Interaction lens: geometry stays tied to the native input's fixed thumb.
    Only the visual lens expands, so minimum/maximum positions do not drift. */
 .smart-range .lg-range-thumb {
   --lens-fill: rgb(250 253 255 / .50);
   border-color: rgb(255 255 255 / .86);
   box-shadow: inset 0 1px 2px rgb(255 255 255 / .95), inset 0 -2px 3px rgb(75 102 139 / .17), 0 3px 9px rgb(28 43 68 / .18);
-  transition: width 300ms var(--ease-spring), height 300ms var(--ease-spring), background-color 180ms ease, box-shadow 180ms ease;
+  transition: transform 360ms var(--ease-spring), background-color 180ms ease, box-shadow 180ms ease;
 }
 .dark .smart-range .lg-range-thumb { --lens-fill: rgb(200 224 250 / .23); border-color: rgb(255 255 255 / .32); }
 .smart-range[data-dragging] .lg-range-thumb {
-  width: calc(54px + var(--lens-stretch, 0) * 14px);
-  height: 34px;
-  --lens-fill: rgb(244 252 255 / .18);
+  --range-scale-x: calc(1.1 + var(--lens-stretch, 0) * .18);
+  --range-scale-y: 1.23;
+  --lens-fill: rgb(244 252 255 / .09);
+  border-color: rgb(var(--accent-primary) / .37);
   box-shadow: inset 0 1px 2px rgb(255 255 255 / .85), inset 0 -2px 4px rgb(75 102 139 / .15), 0 6px 15px rgb(28 43 68 / .18);
 }
+.smart-range[data-dragging] .lg-range-thumb { transition-duration: 100ms, 140ms, 140ms; }
 .dark .smart-range[data-dragging] .lg-range-thumb { --lens-fill: rgb(184 217 250 / .13); }
 .segment-track { position: relative; scroll-padding-inline: 8px; }
 .smart-segment-lens {
@@ -124,7 +114,7 @@ html.high-contrast .smart-symbol-secondary { opacity: 1; }
 @media (prefers-reduced-motion: reduce) {
   .smart-range .lg-range-thumb, .smart-segment-lens { transition: none; }
   .segment-track[data-moving] .smart-segment-lens, .segment-tab[data-pressed] .smart-segment-lens { scale: 1; }
-  .smart-range[data-dragging] .lg-range-thumb { width: 40px; height: 26px; }
+  .smart-range[data-dragging] .lg-range-thumb { --range-scale-x: 1; --range-scale-y: 1; transition: none; }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .smart-range .lg-range-thumb, .smart-segment-lens, .smart-sidebar-selection { background: rgb(var(--bg-surface)); backdrop-filter: none; -webkit-backdrop-filter: none; border-color: rgb(var(--separator) / .58); }
@@ -156,22 +146,29 @@ html:is(.high-contrast,.reduced-transparency) .segment-track[data-moving] .smart
 .smart-segment-track {
   position: relative;
   isolation: isolate;
-  min-height: 48px;
-  background: rgb(var(--separator) / .075);
-  border: 1px solid rgb(var(--separator) / .10);
-  box-shadow: inset 0 1px 3px rgb(25 42 60 / .045);
+  min-height: 54px;
+  padding-block: 8px;
+  background: transparent;
   overflow-y: hidden;
+}
+.smart-segment-track::before {
+  content: "";
+  position: absolute;
+  inset: 7px 0;
+  border-radius: inherit;
+  background: rgb(var(--separator) / .10);
+  pointer-events: none;
 }
 .smart-continuous-lens {
   position: absolute;
-  top: 4px;
-  bottom: 4px;
+  top: 8px;
+  bottom: 8px;
   left: 0;
   pointer-events: none;
   border-radius: 999px;
   z-index: 0;
-  background: rgb(255 255 255 / .88);
-  border: 1px solid rgb(255 255 255 / .92);
+  background: rgb(255 255 255 / .51);
+  border: 1px solid rgb(255 255 255 / .74);
   box-shadow: inset 0 1px 1px rgb(255 255 255 / .96), 0 2px 6px rgb(20 30 48 / .13);
 }
 .dark .smart-continuous-lens {
@@ -199,7 +196,7 @@ html:is(.high-contrast,.reduced-transparency) .segment-track[data-moving] .smart
 /* Sidebar/dock rest on one optical surface; selection is a thin overlay. */
 .smart-spatial-sidebar, .smart-spatial-header, .smart-spatial-dock {
   backdrop-filter: var(--lens-filter);
-  -webkit-backdrop-filter: saturate(1.35);
+  -webkit-backdrop-filter: blur(var(--lens-blur, 5px)) saturate(1.35);
 }
 .smart-spatial-sidebar.liquid-surface[data-size="large"] { --lens-fill: rgb(248 251 255 / .56); }
 .dark .smart-spatial-sidebar.liquid-surface[data-size="large"] { --lens-fill: rgb(25 32 43 / .60); }
@@ -232,4 +229,118 @@ html:is(.high-contrast,.reduced-transparency) .smart-segment-track .smart-contin
 }
 html:is(.high-contrast,.reduced-transparency) :is(.smart-spatial-sidebar,.smart-spatial-header,.smart-spatial-dock) {
   backdrop-filter: none; -webkit-backdrop-filter: none; background: rgb(var(--bg-surface));
+}
+
+/* The navigation stays anchored while the new page settles beneath it. */
+.smart-spatial-header {
+  --lens-blur: 9px;
+  margin: 10px 10px 0;
+  border-radius: 22px;
+}
+
+@media (min-width: 1024px) {
+  .smart-spatial-header { margin-inline: 284px 18px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .smart-route-content { animation: smart-route-enter 240ms var(--ease-out) both; }
+  @keyframes smart-route-enter {
+    from { opacity: .72; transform: translateY(5px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}
+
+@media (forced-colors: active) {
+  :is(.liquid-surface, .liquid-segment-indicator) {
+    background: Canvas;
+    color: CanvasText;
+    border: 1px solid ButtonBorder;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .smart-sheet[data-state="open"] { animation: smart-sheet-in 260ms var(--ease-out) both; }
+  .smart-sheet[data-state="closed"] { animation: smart-sheet-out 160ms ease-in both; }
+  .smart-sheet-overlay[data-state="open"] { animation: smart-sheet-dim 200ms ease-out both; }
+  .smart-sheet-overlay[data-state="closed"] { animation: smart-sheet-undim 160ms ease-in both; }
+
+  @keyframes smart-sheet-in {
+    from { opacity: 0; transform: translate(-50%, calc(-50% + 16px)) scale(.98); }
+    to { opacity: 1; transform: translate(-50%, -50%); }
+  }
+  @keyframes smart-sheet-out {
+    to { opacity: 0; transform: translate(-50%, calc(-50% + 10px)) scale(.99); }
+  }
+  @keyframes smart-sheet-dim { from { opacity: 0; } }
+  @keyframes smart-sheet-undim { to { opacity: 0; } }
+}
+
+/* Paint the same scene under the content column and floating navigation. */
+.smart-background-extension {
+  background:
+    radial-gradient(ellipse 900px 550px at 9% 0%, rgb(92 159 224 / .26), transparent 82%),
+    radial-gradient(ellipse 730px 500px at 84% 3%, rgb(167 140 226 / .24), transparent 82%),
+    radial-gradient(ellipse 840px 680px at 0% 44rem, rgb(80 184 155 / .22), transparent 84%),
+    rgb(var(--bg-canvas));
+}
+.dark .smart-background-extension {
+  background:
+    radial-gradient(ellipse 900px 550px at 9% 0%, rgb(29 93 145 / .39), transparent 82%),
+    radial-gradient(ellipse 780px 560px at 90% 0%, rgb(105 63 155 / .29), transparent 80%),
+    radial-gradient(ellipse 860px 680px at 0% 42rem, rgb(39 135 112 / .28), transparent 84%),
+    rgb(var(--bg-canvas));
+}
+
+.smart-mobile-nav {
+  bottom: max(10px, env(safe-area-inset-bottom));
+  left: max(10px, env(safe-area-inset-left));
+  right: max(10px, env(safe-area-inset-right));
+}
+.smart-mobile-nav .smart-spatial-dock,
+.smart-mobile-nav .smart-dock-more {
+  --lens-fill: rgb(247 252 255 / .57);
+  --dock-filter: blur(11px) saturate(1.3);
+  backdrop-filter: var(--dock-filter);
+  -webkit-backdrop-filter: var(--dock-filter);
+}
+.dark .smart-mobile-nav :is(.smart-spatial-dock, .smart-dock-more) { --lens-fill: rgb(18 26 35 / .67); }
+.smart-dock-marker {
+  position: absolute;
+  pointer-events: none;
+  inset: 5px auto 5px 5px;
+  width: calc((100% - 10px) / 4);
+  border-radius: 999px;
+  background: rgb(255 255 255 / .62);
+  box-shadow: inset 0 1px 1px #fff9, 0 2px 6px #24394e24;
+  transform: translateX(calc(var(--dock-index) * 100%));
+}
+.dark .smart-dock-marker { background: rgb(224 242 255 / .16); box-shadow: inset 0 1px 1px #fff3; }
+@media (prefers-reduced-motion: no-preference) {
+  .smart-dock-marker { transition: transform 240ms var(--ease-spring), opacity 140ms ease; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .smart-mobile-nav { --dock-filter: none; }
+  .smart-mobile-nav :is(.smart-spatial-dock,.smart-dock-more) {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: rgb(var(--bg-surface));
+  }
+  .smart-dock-marker { border: 2px solid currentColor; box-shadow: none; }
+}
+html:is(.high-contrast,.reduced-transparency) .smart-mobile-nav :is(.smart-spatial-dock,.smart-dock-more) {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: rgb(var(--bg-surface));
+}
+
+@media (pointer: coarse) {
+  .smart-spatial-header {
+    backdrop-filter: blur(8px) saturate(1.25);
+    -webkit-backdrop-filter: blur(8px) saturate(1.25);
+  }
+}
+@media (pointer: coarse) and (prefers-reduced-transparency: reduce), (pointer: coarse) and (prefers-contrast: more), (pointer: coarse) and (forced-colors: active) {
+  .smart-spatial-header { backdrop-filter: none; -webkit-backdrop-filter: none; }
 }
