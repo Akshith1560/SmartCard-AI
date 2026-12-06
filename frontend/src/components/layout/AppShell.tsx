@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useTheme } from 'next-themes'
+import { useAccountAppearance } from './AccountAppearance'
 import { animate, motion, useMotionValue, useReducedMotion } from 'framer-motion'
 import {
   Award,
@@ -102,7 +103,8 @@ export function AppShell({
 }) {
   const pathname = usePathname()
   const router = useRouter()
-  const { resolvedTheme, setTheme } = useTheme()
+  const { resolvedTheme } = useTheme()
+  const { chooseTheme, saveError } = useAccountAppearance()
   const reduceMotion = useReducedMotion()
   const { user, isDemoMode, isOfflineFallback, initialize, enterDemoMode, logout } = useAuthStore()
   const [voiceActive, setVoiceActive] = useState(false)
@@ -415,17 +417,16 @@ export function AppShell({
             <button
               type="button"
               aria-label="Toggle appearance"
-              onClick={() => {
-                setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')
-                const resample = () => window.dispatchEvent(new Event('liquid-surface-resample'))
-                window.requestAnimationFrame(() => window.requestAnimationFrame(resample))
-                window.setTimeout(resample, 380)
-              }}
+              title={saveError ? 'Theme changed on this device. Account sync is unavailable.' : 'Toggle appearance'}
+              onClick={() => chooseTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
               className="min-w-[36px] min-h-[36px] sm:min-w-[40px] sm:min-h-[40px] rounded-[11px] bg-black/[0.05] dark:bg-white/[0.08] hover:bg-black/[0.09] dark:hover:bg-white/[0.14] inline-flex items-center justify-center transition-colors focus-ring"
             >
-              <Sun className="w-4 h-4 hidden dark:block" aria-hidden="true" />
-              <Moon className="w-4 h-4 block dark:hidden" aria-hidden="true" />
+              <span className="appearance-icon" aria-hidden="true">
+                <Sun className="appearance-sun" />
+                <Moon className="appearance-moon" />
+              </span>
             </button>
+            {saveError && <span className="sr-only" role="status">Theme changed on this device. Account sync is unavailable.</span>}
             <Link
               href="/notifications"
               aria-label="Notifications"

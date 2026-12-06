@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useTheme } from 'next-themes'
 import { Check, Moon, Shield, Sun, Monitor, Sliders } from 'lucide-react'
+import { useAccountAppearance } from '@/components/layout/AccountAppearance'
 import { AppShell } from '@/components/layout/AppShell'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
@@ -22,7 +23,8 @@ const WIDGET_OPTIONS = [
 ]
 
 export default function SettingsPage() {
-  const { theme, setTheme } = useTheme()
+  const { theme } = useTheme()
+  const { chooseTheme } = useAccountAppearance()
   const { user, setUser } = useAuthStore()
   const [mounted, setMounted] = useState(false)
   const [fullName, setFullName] = useState('Aarav Mehta')
@@ -148,7 +150,7 @@ export default function SettingsPage() {
             layoutId="settings-appearance"
             ariaLabel="Appearance theme"
             value={mounted ? ((theme as 'light' | 'dark' | 'system') || 'system') : 'system'}
-            onChange={(nextTheme) => setTheme(nextTheme)}
+            onChange={chooseTheme}
             options={[
               { value: 'light', label: 'Light', icon: <Sun className="w-4 h-4" /> },
               { value: 'dark', label: 'Dark', icon: <Moon className="w-4 h-4" /> },

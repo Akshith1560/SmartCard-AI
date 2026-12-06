@@ -13,6 +13,7 @@ import type {
   PaymentMethod,
   RecommendationQueryResponse,
   User,
+  UserPreferences,
 } from '@/lib/types'
 
 export const authApi = {
@@ -27,6 +28,10 @@ export const authApi = {
       body: JSON.stringify({ email, password }),
     }),
   me: () => apiRequest<User>('/auth/me'),
+  updateAppearance: (theme: UserPreferences['theme']) =>
+    apiRequest<{ theme: UserPreferences['theme'] }>('/auth/me/appearance', {
+      method: 'PATCH', body: JSON.stringify({ theme }),
+    }),
   updateMe: (body: Record<string, unknown>) =>
     apiRequest<User>('/auth/me', { method: 'PUT', body: JSON.stringify(body) }),
   exportData: () => apiRequest<Record<string, unknown>>('/auth/me/export'),

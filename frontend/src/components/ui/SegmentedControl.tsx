@@ -90,7 +90,7 @@ export function SegmentedControl<T extends string>({
       {geometry && <motion.span aria-hidden="true" initial={false}
         className="smart-continuous-lens"
         style={{ x: lensX, width: lensWidth }}
-        animate={{ scaleY: pressed && !reduceMotion ? 1.28 : 1 }}
+        animate={{ scaleY: pressed && !reduceMotion ? 1.38 : 1, scaleX: pressed && !reduceMotion ? 1.06 : 1 }}
         transition={reduceMotion ? { duration: 0 } : SPRING_SNAPPY}
       />}
       {options.map(opt => {
