@@ -80,7 +80,12 @@ export default function LandingPage() {
   const [openFaq, setOpenFaq] = useState<number | null>(0)
 
   return (
-    <div className="min-h-screen bg-[rgb(var(--bg-canvas))] text-[rgb(var(--text-primary))]">
+    <div className="min-h-screen smart-color-canvas text-[rgb(var(--text-primary))]"
+      onPointerMove={event => {
+        if (event.pointerType !== 'mouse' || !window.matchMedia('(prefers-reduced-motion: no-preference)').matches) return
+        event.currentTarget.style.setProperty('--canvas-x', `${event.clientX}px`)
+        event.currentTarget.style.setProperty('--canvas-y', `${event.clientY}px`)
+      }}>
       {/* Floating Translucent Navbar */}
       <LiquidSurface as="header" size="large" className="sticky top-0 z-30 border-b border-black/[0.06] dark:border-white/[0.08] liquid-header">
         <div className="max-w-6xl mx-auto px-4 sm:px-8 min-h-[64px] flex items-center justify-between gap-4">

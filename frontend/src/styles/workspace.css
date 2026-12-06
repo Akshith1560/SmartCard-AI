@@ -338,3 +338,26 @@ html:is(.high-contrast,.reduced-transparency) :is(.liquid-surface,.studio-light,
   }
   html:not(.high-contrast):not(.reduced-transparency) .shell-underlay:hover .workspace-ambient-light { opacity: 1; }
 }
+
+.smart-color-canvas, .shell-underlay {
+  background:
+    radial-gradient(ellipse at var(--canvas-x, 85%) var(--canvas-y, 12%), rgb(163 77 237 / .22), transparent min(52vw, 760px)),
+    radial-gradient(ellipse at 11% 32%, rgb(21 185 222 / .26), transparent min(65vw, 900px)),
+    radial-gradient(ellipse at 74% 71%, rgb(241 92 146 / .17), transparent min(57vw, 830px)),
+    rgb(var(--bg-canvas));
+  background-attachment: fixed;
+}
+.dark :is(.smart-color-canvas,.shell-underlay) {
+  background:
+    radial-gradient(ellipse at var(--canvas-x, 86%) var(--canvas-y, 12%), rgb(132 60 224 / .32), transparent min(53vw, 760px)),
+    radial-gradient(ellipse at 10% 39%, rgb(1 135 185 / .32), transparent min(65vw, 900px)),
+    radial-gradient(ellipse at 75% 81%, rgb(217 49 133 / .23), transparent min(58vw, 830px)),
+    rgb(var(--bg-canvas));
+  background-attachment: fixed;
+}
+.workspace-ambient-light {
+  background: radial-gradient(ellipse, rgb(94 125 255 / .25), rgb(189 93 249 / .12) 45%, transparent 70%);
+}
+@media (pointer: coarse) {
+  .smart-color-canvas, .dark .smart-color-canvas, .shell-underlay, .dark .shell-underlay { background-attachment: scroll; }
+}
