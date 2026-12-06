@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react'
 import { Search, Sparkles } from 'lucide-react'
 import { AppShell } from '@/components/layout/AppShell'
 import { OfferCard } from '@/components/ui/OfferCard'
+import { IssuerFeed } from '@/components/ui/IssuerFeed'
 import { Select } from '@/components/ui/Select'
 import { EmptyState, LoadingSkeleton } from '@/components/ui/LoadingSkeleton'
 import { offersApi } from '@/lib/api/endpoints'
@@ -36,7 +37,7 @@ export default function OffersPage() {
         personalised,
         limit: 40,
       })
-      .then((res) => { if (active) setOffers(res.items) })
+      .then((res) => { if (active) setOffers(res.items.filter(offer => !/^\[demo\]/i.test(offer.title))) })
       .catch(() => {
         if (active) {
           setFetchError('Offers could not be loaded. Check your connection and try again.')
@@ -52,6 +53,8 @@ export default function OffersPage() {
       title="Intelligent Offer Discovery"
       subtitle="Browse verified bank, merchant, UPI, debit & gift voucher offers with transparent conditions"
     >
+      <IssuerFeed kind="offers" search={search} couponsOnly={offerType === 'COUPON_CODE'} />
+      <h2 className="text-title-2">SmartCard offer database</h2>
       <div className="grid sm:grid-cols-2 lg:grid-cols-6 gap-3">
         <div className="sm:col-span-2 relative flex items-center">
           <Search className="w-4 h-4 absolute left-3.5 text-[rgb(var(--text-tertiary))] pointer-events-none" aria-hidden="true" />

@@ -4,11 +4,21 @@ import { useRef, useState, type CSSProperties } from 'react'
 import Image from 'next/image'
 import { AppShell } from '@/components/layout/AppShell'
 import { Card } from '@/components/ui/Card'
+import { IssuerFeed } from '@/components/ui/IssuerFeed'
 import { ExternalLink } from 'lucide-react'
 import { cards } from './cards'
 import styles from './viewer.module.css'
 
 type CatalogCard = typeof cards[number]
+
+const views = [
+  { label: 'Front', pitch: 0, yaw: 0 },
+  { label: 'Back', pitch: 0, yaw: 180 },
+  { label: 'Top', pitch: -90, yaw: 0 },
+  { label: 'Bottom', pitch: 90, yaw: 0 },
+  { label: 'Left', pitch: 0, yaw: 90 },
+  { label: 'Right', pitch: 0, yaw: -90 },
+]
 
 function CardViewer({ card }: { card: CatalogCard }) {
   const model = useRef<HTMLDivElement>(null)
@@ -16,7 +26,7 @@ function CardViewer({ card }: { card: CatalogCard }) {
   const angle = useRef({ pitch: 0, yaw: 0 })
 
   function rotate(pitch: number, yaw: number) {
-    angle.current = { pitch: Math.max(-40, Math.min(40, pitch)), yaw: Math.max(-72, Math.min(72, yaw)) }
+    angle.current = { pitch: pitch % 360, yaw: yaw % 360 }
     model.current?.style.setProperty('--pitch', `${angle.current.pitch}deg`)
     model.current?.style.setProperty('--yaw', `${angle.current.yaw}deg`)
   }
@@ -26,6 +36,7 @@ function CardViewer({ card }: { card: CatalogCard }) {
       <div
         role="group"
         aria-label={`Rotate ${card.name} card preview`}
+        aria-describedby={`${card.id}-viewer-help`}
         tabIndex={0}
         className={`${styles.stage} focus-ring`}
         onKeyDown={event => {
@@ -55,15 +66,24 @@ function CardViewer({ card }: { card: CatalogCard }) {
         onPointerUp={() => { drag.current = null }}
       >
         <div ref={model} className={styles.model} style={{ '--finish': card.finish } as CSSProperties}>
-          <div className={styles.edge} aria-hidden="true" />
+          <div className={styles.back} aria-hidden="true">
+            <span>Back artwork unavailable</span>
+          </div>
+          <span className={styles.top} aria-hidden="true" />
+          <span className={styles.bottom} aria-hidden="true" />
+          <span className={styles.left} aria-hidden="true" />
+          <span className={styles.right} aria-hidden="true" />
           <Image className={styles.face} src={`/card-art/${card.id}.png`} alt={`${card.issuer} ${card.name} issuer artwork`} fill sizes="340px" draggable={false} />
         </div>
       </div>
-      <div className="flex items-center justify-between gap-2 text-xs">
-        <span>Drag or use the arrow keys to tilt.</span>
-        <button type="button" className="rounded-lg px-3 py-2 font-semibold focus-ring" onClick={() => rotate(0, 0)}>Reset view</button>
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label={`${card.name} viewing angles`}>
+        {views.map(view => (
+          <button key={view.label} type="button" className="liquid-surface min-h-11 rounded-full px-3 text-xs font-semibold focus-ring"
+            onClick={() => rotate(view.pitch, view.yaw)}>{view.label}</button>
+        ))}
       </div>
-      <figcaption className="text-xs text-[rgb(var(--text-secondary))]">{card.artworkNote} Edge thickness and lighting are illustrative. <a className="underline" href={card.artwork}>Image source</a></figcaption>
+      <p id={`${card.id}-viewer-help`} className="text-xs">Drag or use the arrow keys to rotate in any direction. Home returns to the front.</p>
+      <figcaption className="text-xs text-[rgb(var(--text-secondary))]">{card.artworkNote} The back is a placeholder. The edges and finish are illustrative. <a className="underline" href={card.artwork}>Image source</a></figcaption>
     </figure>
   )
 }
@@ -122,6 +142,7 @@ export default function CardCatalogPage() {
           ))}
         </div>
       </section>
+      {(!market || market === 'India') && <IssuerFeed kind="cards" search={query} />}
     </AppShell>
   )
 }

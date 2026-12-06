@@ -10,7 +10,6 @@ import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton'
 import { offersApi } from '@/lib/api/endpoints'
-import { DEMO_OFFERS } from '@/lib/api/demoFallback'
 import type { Offer } from '@/lib/types'
 import { formatDate, formatINR } from '@/lib/utils'
 
@@ -23,8 +22,8 @@ export default function OfferDetailsPage() {
   useEffect(() => {
     offersApi
       .detail(id)
-      .then(setOffer)
-      .catch(() => setOffer(DEMO_OFFERS.find((o) => o.id === id) || DEMO_OFFERS[0]))
+      .then(result => setOffer(/^\[demo\]/i.test(result.title) ? null : result))
+      .catch(() => setOffer(null))
       .finally(() => setLoading(false))
   }, [id])
 

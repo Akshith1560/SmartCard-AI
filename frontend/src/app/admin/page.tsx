@@ -10,7 +10,6 @@ import { MetricCard } from '@/components/ui/MetricCard'
 import { SegmentedControl } from '@/components/ui/SegmentedControl'
 import { adminApi, aiEcosystemApi } from '@/lib/api/endpoints'
 import { getStoredToken } from '@/lib/api/client'
-import { DEMO_OFFERS } from '@/lib/api/demoFallback'
 import { useAuthStore } from '@/lib/stores/authStore'
 import type { Offer } from '@/lib/types'
 import { formatDate } from '@/lib/utils'
@@ -28,7 +27,7 @@ export default function AdminDashboardPage() {
     expired_offers: 1,
     stale_offers: 1,
   })
-  const [offers, setOffers] = useState<Offer[]>(DEMO_OFFERS)
+  const [offers, setOffers] = useState<Offer[]>([])
   const [sweepMsg, setSweepMsg] = useState<string | null>(null)
   const [models, setModels] = useState<Record<string, unknown>[]>([])
   const [reviewQueue, setReviewQueue] = useState<Record<string, unknown>[]>([])
