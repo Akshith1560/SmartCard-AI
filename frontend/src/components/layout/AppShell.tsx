@@ -58,6 +58,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: '/dashboard', label: 'Dashboard', icon: Home, section: 'Essentials', keywords: 'overview home summary' },
   { href: '/analyse', label: 'Smart Pay', icon: Sparkles, section: 'Essentials', keywords: 'optimise card upi checkout' },
   { href: '/wallet', label: 'Smart Wallet', icon: CreditCard, section: 'Essentials', keywords: 'cards debit bank accounts' },
+  { href: '/card-catalog', label: 'Card Catalog', icon: CreditCard, section: 'Essentials', keywords: 'issuer cards fees benefits eligibility compare' },
   { href: '/offers', label: 'Offers', icon: Tag, section: 'Essentials', keywords: 'discounts cashback coupons' },
   { href: '/rewards', label: 'Rewards', icon: Award, section: 'Savings & Labs', keywords: 'points fee waiver' },
   { href: '/emi', label: 'EMI Intel', icon: Calculator, section: 'Savings & Labs', keywords: 'installments interest gst' },

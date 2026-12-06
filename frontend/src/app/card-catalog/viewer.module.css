@@ -1,0 +1,42 @@
+.stage {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  aspect-ratio: 1.6;
+  overflow: hidden;
+  perspective: 780px;
+  background: radial-gradient(ellipse at 50% 35%, rgb(var(--accent-primary) / .11), transparent 70%), rgb(var(--bg-canvas));
+  border-radius: 19px;
+  cursor: grab;
+  user-select: none;
+  touch-action: pan-y;
+}
+.stage:active { cursor: grabbing; }
+
+.model {
+  width: min(73%, 340px);
+  aspect-ratio: 85.6 / 53.98;
+  position: relative;
+  border-radius: 5.5% / 8.7%;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--pitch, 0deg)) rotateY(var(--yaw, 0deg));
+  box-shadow: 0 17px 21px -11px #091b3459;
+}
+
+.edge, .face {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.edge {
+  background: var(--finish);
+  box-shadow: 0 0 0 1px var(--finish), 0 2px 0 var(--finish);
+  transform: translateZ(-2px);
+}
+
+.face {
+  object-fit: fill;
+  pointer-events: none;
+  transform: translateZ(1px);
+}
