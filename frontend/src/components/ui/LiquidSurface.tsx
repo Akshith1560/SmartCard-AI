@@ -8,6 +8,9 @@ type LiquidSurfaceProps = React.HTMLAttributes<HTMLElement> & {
   type?: 'button' | 'submit' | 'reset'
   size?: 'compact' | 'regular' | 'large'
   fluid?: boolean
+  /** Passed through when `as` is a framer-motion component, so the surface can morph between sizes. */
+  layout?: boolean | 'position' | 'size'
+  transition?: object
 }
 
 const lensCache = new Map<string, string>()

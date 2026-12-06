@@ -50,6 +50,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       rightIcon,
       disabled,
       children,
+      onPointerMove,
       ...props
     },
     ref
@@ -60,8 +61,16 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         whileTap={{ scale: disabled || isLoading ? 1 : 0.97 }}
         transition={SPRING_SNAPPY}
         disabled={disabled || isLoading}
+        onPointerMove={(event) => {
+          if (event.pointerType === 'mouse') {
+            const rect = event.currentTarget.getBoundingClientRect()
+            event.currentTarget.style.setProperty('--lg-pointer-x', `${event.clientX - rect.left}px`)
+            event.currentTarget.style.setProperty('--lg-pointer-y', `${event.clientY - rect.top}px`)
+          }
+          onPointerMove?.(event)
+        }}
         className={cn(
-          'inline-flex items-center justify-center font-medium tracking-[-0.008em] transition-colors duration-150 focus-ring disabled:opacity-45 disabled:pointer-events-none select-none cursor-pointer',
+          'studio-light inline-flex items-center justify-center font-medium tracking-[-0.008em] transition-colors duration-150 focus-ring disabled:opacity-45 disabled:pointer-events-none select-none cursor-pointer',
           variantStyles[variant],
           sizeStyles[size],
           className

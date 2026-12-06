@@ -233,3 +233,57 @@ html:is(.high-contrast,.reduced-transparency) .smart-segment-track .smart-contin
 html:is(.high-contrast,.reduced-transparency) :is(.smart-spatial-sidebar,.smart-spatial-header,.smart-spatial-dock) {
   backdrop-filter: none; -webkit-backdrop-filter: none; background: rgb(var(--bg-surface));
 }
+
+/* ── Legibility: page text must never read through navigation chrome ─────────────
+   The lens still bends what is behind it, but the fill and blur are strong enough
+   that body copy under the tab bar and header is unreadable noise, not text. */
+.smart-spatial-dock.liquid-surface, .smart-spatial-dock.liquid-surface[data-size] {
+  --lens-fill: rgb(248 250 255 / .88);
+  -webkit-backdrop-filter: saturate(1.5) blur(22px);
+  backdrop-filter: var(--lens-filter) blur(22px);
+}
+.dark .smart-spatial-dock.liquid-surface, .dark .smart-spatial-dock.liquid-surface[data-size] { --lens-fill: rgb(30 38 50 / .90); }
+.smart-spatial-header.liquid-surface, .smart-spatial-header.liquid-surface[data-size="large"] {
+  --lens-fill: rgb(248 251 255 / .90);
+  -webkit-backdrop-filter: saturate(1.5) blur(20px);
+  backdrop-filter: var(--lens-filter) blur(20px);
+}
+.dark .smart-spatial-header.liquid-surface, .dark .smart-spatial-header.liquid-surface[data-size="large"] { --lens-fill: rgb(17 22 31 / .90); }
+
+/* ── Studio light ────────────────────────────────────────────────────────────────
+   A soft key light sits above every glass control, and a specular follows the
+   pointer, like a lamp over a glass bead. Pointer position comes from
+   --lg-pointer-x/y (set by LiquidSurface, Button and the slider). */
+.liquid-surface, .studio-light, .lg-range-thumb { isolation: isolate; }
+.liquid-surface:not(.fixed):not(.absolute):not(.sticky):not(.relative), .studio-light:not(.fixed):not(.absolute):not(.sticky) { position: relative; }
+.liquid-surface::before, .studio-light::before, .lg-range-thumb::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 0;
+  background:
+    radial-gradient(110px 64px at var(--lg-pointer-x, 24%) var(--lg-pointer-y, 0%), rgb(255 255 255 / .30), transparent 72%),
+    linear-gradient(180deg, rgb(255 255 255 / .22), transparent 42%);
+  opacity: .85; transition: opacity 220ms ease;
+}
+.lg-range-thumb::before { background: radial-gradient(18px 12px at 32% 14%, rgb(255 255 255 / .85), transparent 70%), linear-gradient(180deg, rgb(255 255 255 / .35), transparent 55%); opacity: 1; }
+.dark :is(.liquid-surface,.studio-light)::before { opacity: .6; }
+/* Buttons on solid colour: light is a top sheen plus a pointer specular, nothing heavier. */
+.studio-light { overflow: hidden; }
+.studio-light > * { position: relative; z-index: 1; }
+.studio-light:hover::before { opacity: 1; }
+.studio-light:active::before { opacity: .5; }
+
+/* ── Motion everywhere ─────────────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: no-preference) {
+  .lg-range-thumb { transition: width 180ms var(--ease-spring), height 180ms var(--ease-spring), box-shadow 220ms ease, transform 120ms linear; }
+  .lg-range-control[data-dragging] .lg-range-thumb { box-shadow: inset 1px 1px 1px var(--rim-light), 0 10px 22px -8px var(--lens-shadow), 0 0 0 6px rgb(var(--accent-primary) / .12); }
+  .lg-range-fill { transition: width 90ms linear; }
+  a, button, [role="tab"], [role="switch"] { transition-property: color, background-color, border-color, box-shadow, opacity, transform; transition-duration: 160ms; transition-timing-function: var(--ease-out); }
+  .inset-panel, .data-card { transition: transform 240ms var(--ease-spring), box-shadow 240ms ease; }
+  @media (hover: hover) { a:hover > .inset-panel, .inset-panel[data-interactive]:hover { transform: translateY(-2px); } }
+  main > * { animation: page-in 380ms var(--ease-out) both; }
+}
+@media (prefers-reduced-motion: reduce) { .liquid-surface::before, .studio-light::before { transition: none; } }
+@media (prefers-contrast: more), (prefers-reduced-transparency: reduce) { .liquid-surface::before, .studio-light::before, .lg-range-thumb::before { display: none; } }
+html:is(.high-contrast,.reduced-transparency) :is(.liquid-surface,.studio-light,.lg-range-thumb)::before { display: none; }
+
+/* The open island carries text, so it is near-opaque; only its rim and edge light stay glassy. */
+.island-open.liquid-surface[data-size] { --lens-fill: rgb(var(--bg-surface) / .95); -webkit-backdrop-filter: saturate(1.4) blur(24px); backdrop-filter: var(--lens-filter) blur(24px); }
