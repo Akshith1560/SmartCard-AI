@@ -467,7 +467,12 @@ export function AppShell({
         <main className="shell-underlay relative flex-1 w-full min-w-0 py-4 sm:py-6">
           <div className="mx-auto w-full max-w-6xl px-3 sm:px-8 space-y-5 sm:space-y-6 min-w-0 lg:ml-[284px] lg:mr-auto lg:max-w-[min(88rem,calc(100%_-_284px))]">
           {actions && <div className="sm:hidden flex flex-wrap items-center gap-2">{actions}</div>}
-          {children}
+          {/* Page-to-page transition: the content rises in; header, sidebar and dock stay put. */}
+          <motion.div data-page-transition="" className="space-y-5 sm:space-y-6 min-w-0"
+            initial={{ opacity: 0, y: 14, filter: 'blur(6px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+            transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}>
+            {children}
+          </motion.div>
           </div>
         </main>
       </div>

@@ -40,7 +40,7 @@ export function Slider({ label, value, onChange, onCommit, min, max, step = 1, f
           {text}
         </output>
       </div>
-      <div className="lg-range-control smart-range" data-dragging={dragging || undefined} style={{ '--p': `${pct}%`, '--lens-stretch': stretch } as React.CSSProperties}>
+      <div className="lg-range-control smart-range" data-dragging={dragging || undefined} style={{ '--p': `${pct}%`, '--lens-stretch': stretch, '--lg-angle': `${315 + pct * 3.6}deg` } as React.CSSProperties}>
         <input
           id={id}
           type="range"

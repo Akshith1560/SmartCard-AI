@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
+import { releaseStudioLight, trackStudioLight } from '@/lib/studioLight'
 
 type LiquidSurfaceProps = React.HTMLAttributes<HTMLElement> & {
   as?: React.ElementType
@@ -74,7 +75,7 @@ function LensDefinition({ id, map, strength }: { id: string; map: string; streng
 }
 
 export const LiquidSurface = React.forwardRef<HTMLElement, LiquidSurfaceProps>(function LiquidSurface({
-  as: Surface = 'div', size = 'regular', fluid, className, children, style, onPointerMove, ...props
+  as: Surface = 'div', size = 'regular', fluid, className, children, style, onPointerMove, onPointerLeave, ...props
 }, forwardedRef) {
   const ref = useRef<HTMLElement | null>(null)
   const id = 'lens-' + React.useId().replace(/:/g, '')
@@ -140,13 +141,10 @@ export const LiquidSurface = React.forwardRef<HTMLElement, LiquidSurfaceProps>(f
       className={cn('liquid-surface', className)}
       style={{ ...style, '--surface-lens': map ? `url("#${id}")` : 'saturate(1)' } as React.CSSProperties}
       onPointerMove={(event: React.PointerEvent<HTMLElement>) => {
-        if (event.pointerType === 'mouse') {
-          const rect = event.currentTarget.getBoundingClientRect()
-          event.currentTarget.style.setProperty('--lg-pointer-x', `${event.clientX - rect.left}px`)
-          event.currentTarget.style.setProperty('--lg-pointer-y', `${event.clientY - rect.top}px`)
-        }
+        if (event.pointerType === 'mouse') trackStudioLight(event.currentTarget, event.clientX, event.clientY)
         onPointerMove?.(event)
       }}
+      onPointerLeave={(event: React.PointerEvent<HTMLElement>) => { releaseStudioLight(event.currentTarget); onPointerLeave?.(event) }}
     >
       <LensDefinition id={id} map={map} strength={size === 'compact' ? 13 : 21} />
       {children}
