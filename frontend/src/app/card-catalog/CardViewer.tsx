@@ -8,12 +8,10 @@ import styles from './viewer.module.css'
 type CatalogCard = typeof cards[number]
 
 const views = [
+  { label: 'Tilt', pitch: 12, yaw: -28 },
   { label: 'Front', pitch: 0, yaw: 0 },
-  { label: 'Back', pitch: 0, yaw: 180 },
-  { label: 'Top', pitch: -90, yaw: 0 },
-  { label: 'Bottom', pitch: 90, yaw: 0 },
-  { label: 'Left', pitch: 0, yaw: 90 },
-  { label: 'Right', pitch: 0, yaw: -90 },
+  { label: 'Edge', pitch: 0, yaw: 90 },
+  { label: 'Flip', pitch: 0, yaw: 180 },
 ]
 
 export function CardViewer({ card }: { card: CatalogCard }) {
