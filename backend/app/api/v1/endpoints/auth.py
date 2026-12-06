@@ -1,7 +1,9 @@
 from datetime import datetime, timezone
+from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from pydantic import BaseModel
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -251,6 +253,31 @@ async def update_me(
 
     await db.flush()
     return _serialize_user(user)
+
+
+class AppearanceUpdate(BaseModel):
+    theme: Literal["light", "dark", "system"]
+
+
+@router.patch("/me/appearance", response_model=AppearanceUpdate)
+async def update_appearance(
+    payload: AppearanceUpdate,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    if current_user.email == "demo@smartcard.ai":
+        raise HTTPException(status_code=403, detail="Demo appearance is stored on this device.")
+    # Serialize first-time creation with other appearance updates for this user.
+    user = await db.scalar(select(User).where(User.id == current_user.id).with_for_update())
+    if not user or not user.is_active:
+        raise HTTPException(status_code=401, detail="Account not found or inactive.")
+    prefs = await db.scalar(select(UserPreferences).where(UserPreferences.user_id == user.id))
+    if prefs is None:
+        prefs = UserPreferences(user_id=user.id, upi_only_mode=is_user_minor(user.date_of_birth))
+        db.add(prefs)
+    prefs.theme = payload.theme
+    await db.flush()
+    return payload
 
 
 @router.get("/me/export")
