@@ -2,9 +2,9 @@ name: SmartCard AI CI/CD Pipeline
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main, develop, release/smartcard-v1-unified]
   pull_request:
-    branches: [main]
+    branches: [main, release/smartcard-v1-unified]
 
 jobs:
   backend-test:
@@ -70,12 +70,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - name: Typecheck, Lint & Build Next.js App
+      - name: Typecheck, Lint, Test & Build Next.js App
         run: |
           cd frontend
           npm ci
           npx tsc --noEmit
           npm run lint
+          npm test
           npm run build
 
   research-dataset-audit:

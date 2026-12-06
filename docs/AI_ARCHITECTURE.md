@@ -28,6 +28,6 @@ User query + wallet context
 
 ## 2. Privacy, Timeout & Verification Posture
 
-- **9-Class Pre-Inference PII Redaction (`inspect_and_redact_pii`):** Masks bank accounts, 12–19 digit PANs, IFSC codes, UPI handles, emails, phone numbers, transaction/UTR refs, address cues, and name cues while preserving `₹`/`Rs.`/`INR` amounts.
+- **9-Class Pre-Inference PII Redaction (`inspect_and_redact_pii`):** Masks bank accounts, 12–19 digit PANs (single run or space/dash-grouped, incl. 15-digit Amex; `tests/test_card_number_safety.py`), IFSC codes, UPI handles, emails, phone numbers, transaction/UTR refs, address cues, and name cues while preserving `₹`/`Rs.`/`INR` amounts.
 - **Verified in `test_ai_ecosystem_and_provenance.py` (`7/7` tests):** Covers PII masking, `MISSING_API_KEY` truth, fallback chain, all 10 agents, missing-amount `400`, provenance review queue, and `/live-status` + `/parse-query`.
 - **Untested Runtime Quotas:** External vendor latency, rate limits, and paid token spend depend entirely on server-configured credentials (`GEMINI_API_KEY` / `OPENAI_API_KEY`) not provisioned by this repo.

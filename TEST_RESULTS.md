@@ -1,8 +1,8 @@
 # Test & Build Verification Results (`TEST_RESULTS.md`)
 
 > **Repository:** `/home/akshith/.gemini/antigravity/scratch/smartcard-ai-sync-checkout`  
-> **Branch / Commit:** `sync/knowledge-reconciliation-spatial-3d` (Phase 3 hardening atop `aa9b08d0`)  
-> **Recorded:** 2026-12-06 (from `#93`, `#96`, `#97`, `#27`)
+> **Branch / Commit:** `release/smartcard-v1-unified` (`22aae971` + `b4ee4de3`, `18/18` conflicts & `8/8` CodeRabbit items resolved)  
+> **Recorded:** 2026-12-06 (from `#120`, `#121`, `#122`, `#123`)
 
 ---
 
@@ -10,14 +10,15 @@
 
 | Suite / Check | Command | Exit Code | Result | Environment / Notes |
 |---|---|---:|---|---|
-| **Backend Pytest (Phase 3)** | `cd backend && .venv/bin/pytest tests/ -v > ../docs/test_logs/phase3_pytest.log 2>&1` | `0` | **77 passed, 0 failed, 0 warnings** (`88.07s`) | `67` Phase 1+2 tests + `10` deterministic golden financial tests in `backend/tests/test_phase3_financial_golden.py` (`python3 3.13.5`, `pytest 9.2.0`, async SQLite). Includes `RewardType.MILES` cap fix & `emi_months <= 0` guard (`engine.py`) and `path_separator = os` (`alembic.ini`). Log: [docs/test_logs/phase3_pytest.log](docs/test_logs/phase3_pytest.log). |
-| **PostgreSQL Pytest / Migration** | *CI job added; local N/A* | *N/A* | **NOT RUN LOCALLY (CI Job Added)** | `psql`, `pg_isready`, and `docker` are not installed in this container. `backend-postgres-test` (`postgres:18` + `alembic upgrade head` + `pytest tests/ -v`) configured in `.github/workflows/ci-cd.yml`. |
-| **Frontend TypeScript** | `cd frontend && npm run type-check` (`tsc --noEmit`) | `0` | **PASS** | `node v20.18.1`, `npm 10.8.2` (`#93`) |
-| **Frontend ESLint** | `cd frontend && npm run lint` (`next lint`) | `0` | **PASS** (`✔ No ESLint warnings or errors`) | `node v20.18.1`, `npm 10.8.2` (`#93`) |
-| **Frontend Production Build** | `cd frontend && npm run build` (`next build`) | `0` | **PASS** (`Compiled successfully`, `Generating static pages (31/31)`) | Next.js `14.2.35` (`#93`, `.next/static` & `public` staged into `.next/standalone/`) |
-| **Research Notebook Audit** | `research/.venv/bin/python research/scripts/verify_notebooks.py` | `0` | **PASS** | `RESEARCH_VERIFIED: {"notebooks_verified": 11, "cards_evaluated": 8, "zero_pii_verified": true, "best_base_card": "SBI Cashback", "chart_artifact": "card_base_returns.png"}` (`#27`). |
+| **Backend Pytest (Unified)** | `backend/.venv/bin/pytest backend/tests/ -v > docs/test_logs/unified_pytest.log 2>&1` | `0` | **139 passed, 0 failed, 0 warnings** (`39.85s`) | `77` Phase 1–3 tests + `62` PR #8 tests (`test_card_number_safety.py`, `test_production_safety.py`, `test_source_provenance.py`, etc.) (`python3 3.13.5`, `pytest 9.2.0`, async SQLite). Independently verified (`#122`: `139 passed` in `40.45s`, `0` warnings). Log: [docs/test_logs/unified_pytest.log](docs/test_logs/unified_pytest.log). |
+| **PostgreSQL Pytest / Migration** | *CI job added; local N/A* | *N/A* | **NOT RUN LOCALLY (CI Job Added)** | `psql`, `pg_isready`, and `docker` are not installed in this container. `backend-postgres-test` (`postgres:18` + `alembic upgrade head` + `pytest tests/ -v`) configured in `.github/workflows/ci-cd.yml` for `release/smartcard-v1-unified`. |
+| **Frontend Vitest** | `cd frontend && npm run test` | `0` | **15 passed (3 files)** | `client.test.ts` + finance/UI unit tests (`#121`, `#122`). |
+| **Frontend TypeScript** | `cd frontend && npm run type-check` (`tsc --noEmit`) | `0` | **PASS** | `node v20.18.1`, `npm 10.8.2` (`#121`, `#122`) |
+| **Frontend ESLint** | `cd frontend && npm run lint` (`next lint`) | `0` | **PASS** (`✔ No ESLint warnings or errors`) | `node v20.18.1`, `npm 10.8.2` (`#121`, `#122`) |
+| **Frontend Production Build** | `cd frontend && npm run build` (`next build`) | `0` | **PASS** (`Compiled successfully`, `Generating static pages (32/32)`) | Next.js `14.2.35` (`32/32` static pages including `/card-catalog`; `.next/static` & `public` staged into `.next/standalone/`, `#121`). |
+| **Research Notebook Audit** | `research/.venv/bin/python research/scripts/verify_notebooks.py` | `0` | **PASS** | `RESEARCH_VERIFIED: {"notebooks_verified": 11, "cards_evaluated": 8, "zero_pii_verified": true, "best_base_card": "SBI Cashback", "chart_artifact": "card_base_returns.png"}` (`#120`, `#122`). |
 | **Mobile Flutter Tests** | `mobile/test/payment_models_test.dart` | *N/A* | **NOT EXECUTED** | `flutter` and `dart` SDKs are not installed in this Linux/WSL container. |
-| **Standalone Browser Audit (`http://127.0.0.1:3099`)** | Browser check on `14/30` routes (`320px–1440px`) | `0` (`14/14` HTTP 200) | **PARTIAL (`14/30` Inspected)** | `9` Phase 2 routes + `5` Phase 3 routes (`/analyse/1`, `/analytics`, `/analytics/missed`, `/admin`, `/auth`) all `HTTP 200`, `0` static chunk failures, offline fallback banners verified on `/analyse/1` & `/analytics/missed`. `/auth` has `h1Count: 0` & `0.4px` mobile overflow at `390x844`. Remaining `16/21` routes & `Slider.tsx` drag blocked by `webview_browser` `WINDOW_CLOSED_OR_RELOADED` (`#97`). |
+| **Standalone Browser Audit (`http://127.0.0.1:3099`)** | Browser check on `14/30` pre-merge routes (`320px–1440px`) | `0` (`14/14` HTTP 200) | **PARTIAL (Pre-Merge `14/30` Inspected)** | Pre-merge `sync` audit covered `14` routes (`#59`, `#97`); `/auth` `<h1>` & `0.4px` overflow fixed in `release/smartcard-v1-unified` (`#121`). Post-merge browser re-verification on `release/smartcard-v1-unified` (`31` routes + `/card-catalog`) pending. |
 | **Live Railway Smoke Check** | `curl -sS -m 15 -i` on `/health`, `/health/ready`, `/` | `0` | **HTTP/2 200** | `backend` (`39d3635e`): `healthy` / `ready` (`database: connected`, `ai_default_provider: mock`); `frontend` (`191b6012`): `200 OK` (`x-nextjs-cache: HIT`). Note: Railway runs behind `sync`. |
 
 ---

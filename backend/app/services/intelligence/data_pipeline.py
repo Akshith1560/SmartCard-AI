@@ -8,7 +8,6 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from typing import Any, Optional
-from urllib.parse import urlparse
 from uuid import UUID
 
 from sqlalchemy import func, select
@@ -18,6 +17,7 @@ from sqlalchemy.orm import selectinload
 from app.models.ai_ecosystem import FinancialDataReviewItem
 from app.models.banks import CardProduct
 from app.models.offers import Offer, VerificationStatus
+from app.services.intelligence.source_provenance import classify_source_url
 
 SOURCE_TIER_HIERARCHY = [
     ("TIER_1_OFFICIAL_BANK", 1, "Official Bank / Issuer Website"),
@@ -28,41 +28,6 @@ SOURCE_TIER_HIERARCHY = [
 ]
 
 
-OFFICIAL_BANK_DOMAINS = (
-    "hdfcbank.com",
-    "sbicard.com",
-    "sbi.co.in",
-    "icicibank.com",
-    "axisbank.com",
-    "kotak.com",
-    "yesbank.in",
-    "indusind.com",
-    "rblbank.com",
-    "idfcfirstbank.com",
-    "federalbank.co.in",
-    "aubank.in",
-    "sc.com",
-    "citibank.co.in",
-    "americanexpress.com",
-    "hsbc.co.in",
-    "npci.org.in",
-    "rbi.org.in",
-)
-
-AUTHORIZED_PROVIDER_DOMAINS = (
-    "amazon.in",
-    "flipkart.com",
-    "swiggy.com",
-    "zomato.com",
-    "croma.com",
-)
-
-
-def _matches_domain(hostname: str, allowlist: tuple[str, ...]) -> bool:
-    """Match an exact domain or any subdomain of an allowlisted domain."""
-    return any(hostname == dom or hostname.endswith(f".{dom}") for dom in allowlist)
-
-
 class FinancialDataPipeline:
     """Validates source provenance and manages human review escalation."""
 
@@ -71,34 +36,7 @@ class FinancialDataPipeline:
 
     @staticmethod
     def classify_source_tier(source_url: Optional[str]) -> str:
-        if not source_url or not isinstance(source_url, str):
-            return "TIER_5_SECONDARY"
-        raw = source_url.strip()
-        if not raw:
-            return "TIER_5_SECONDARY"
-
-        try:
-            parsed = urlparse(raw)
-        except ValueError:
-            return "TIER_5_SECONDARY"
-
-        if parsed.scheme.lower() != "https":
-            return "TIER_5_SECONDARY"
-
-        hostname = (parsed.hostname or "").lower().rstrip(".")
-        if not hostname:
-            return "TIER_5_SECONDARY"
-
-        if _matches_domain(hostname, OFFICIAL_BANK_DOMAINS):
-            path_low = (parsed.path or "").lower()
-            if path_low.endswith(".pdf") or "/terms" in path_low or "/mitc" in path_low:
-                return "TIER_2_OFFICIAL_TC"
-            return "TIER_1_OFFICIAL_BANK"
-
-        if _matches_domain(hostname, AUTHORIZED_PROVIDER_DOMAINS):
-            return "TIER_4_AUTHORIZED_PROVIDER"
-
-        return "TIER_5_SECONDARY"
+        return classify_source_url(source_url)
 
     async def list_cards_with_provenance(self, limit: int = 50) -> list[dict[str, Any]]:
         res = await self.db.execute(

@@ -552,7 +552,7 @@ html.high-contrast :is(.liquid-surface,.liquid-segment-indicator,.lg-range-thumb
 .lg-range::-webkit-slider-thumb { -webkit-appearance: none; width: 40px; height: 26px; }
 .lg-range::-moz-range-thumb { border: 0; width: 40px; height: 26px; }
 .lg-range:focus-visible + .lg-range-rail .lg-range-thumb { outline: 2px solid rgb(var(--accent-primary)); outline-offset: 3px; }
-.lg-range:active + .lg-range-rail .lg-range-thumb { width: 44px; height: 29px; }
+.lg-range-control:not(.smart-range) .lg-range:active + .lg-range-rail .lg-range-thumb { width: 44px; height: 29px; }
 @media (forced-colors: active) {
   .lg-range { appearance: auto; opacity: 1; }
   .lg-range-rail { display: none; }

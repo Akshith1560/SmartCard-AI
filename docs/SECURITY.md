@@ -35,7 +35,7 @@ SmartCard AI **never collects, transmits, logs, or stores**:
   - When `ENVIRONMENT` is `production` (case-insensitive) and `SECRET_KEY` matches `CHANGE-THIS-IN-PRODUCTION-USE-256-BIT-KEY` or is shorter than `32` characters, FastAPI raises `RuntimeError` during lifespan startup and refuses to boot (verified by `test_production_secret_safety_guard`).
 - **Role-Based Access Control (RBAC) & Resource Scoping:**
   - User-owned resources (`payment_methods`, `recommendations/history`, `analytics`, `notifications`, `vault`, `mandates`, `cash_expenses`, `household_groups`, `shopping_passports`, `api_access_grants`) filter strictly by `user_id == current_user.id`.
-  - Admin endpoints (`/api/v1/admin/*`, `PUT /api/v1/ecosystem-ai/models/*`, `PATCH /review-queue/*`, `PATCH /offer-conflicts/*`, `POST /innovation/proposals`) enforce `get_current_admin_user` (`is_admin=True`, `403 Forbidden` otherwise).
+  - Admin endpoints (`/api/v1/admin/*`, `PUT /api/v1/ecosystem-ai/models/*`, `GET` and `PATCH /review-queue*` (items hold users' raw research queries), `PATCH /offer-conflicts/*`, `POST /innovation/proposals`) enforce `get_current_admin_user` (`is_admin=True`, `403 Forbidden` otherwise).
   - Innovation Lab voting requires authentication (`401` when unauthenticated) and enforces atomic DB uniqueness via `UniqueConstraint("proposal_id", "user_id")` on `innovation_proposal_votes` (`a4d8e2c19f01`).
 - **Under-18 Minor Protection (`is_user_minor`):** Users whose `date_of_birth` indicates age `< 18` are blocked from adding `CREDIT_CARD` payment methods (`test_minor_blocked_from_adding_credit_card`) and receive age-appropriate debit/UPI/educational guidance.
 

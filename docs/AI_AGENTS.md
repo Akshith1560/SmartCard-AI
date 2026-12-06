@@ -39,7 +39,7 @@ Live provider connectivity is checked dynamically without leaking credentials (`
 ### `inspect_and_redact_pii(text)` (9 Masking Rules Preserving INR Values)
 Before any external model call (and available interactively via `POST /api/v1/ecosystem-ai/route-preview` and `parse-query`), the router masks:
 1. Bank account numbers -> `[REDACTED-ACCOUNT]`
-2. 12–19 digit card/PAN sequences -> `[REDACTED-CARD-DIGITS]`
+2. 12–19 digit card/PAN sequences, as one run or grouped by single spaces/dashes (incl. 15-digit Amex 4-6-5 and 19-digit cards) -> `[REDACTED-CARD-DIGITS]` (shared detector `app/core/pii.py`; covered by `tests/test_card_number_safety.py`)
 3. IFSC codes (`[A-Z]{4}0[A-Z0-9]{6}`) -> `[REDACTED-IFSC]`
 4. UPI handles (`*@okhdfcbank`, `*@okicici`, `*@ybl`, etc.) -> `[REDACTED-UPI]`
 5. Email addresses -> `[REDACTED-EMAIL]`
@@ -79,3 +79,12 @@ Before any external model call (and available interactively via `POST /api/v1/ec
 | 10 | `quality_assurance` | `LOW` | **Yes (`400` if missing)** | `monotonic_rank_verifier`, `net_benefit_identity_check`, `expiry_and_source_auditor` | `{passed, monotonic_net_benefit_ranking, accounting_identity_verified, expired_offers_excluded, schema_valid}` |
 
 Every agent run returns structured `tool_trace`, `source_references`, `validation_checks`, `warnings`, `structured_output`, `narrative`, and `routing_metadata` inspectable on `/ai-agents` with AbortController cancellation support.
+
+---
+
+## 6. Financial research: provenance and claim verification
+
+- URL origin classification checks HTTPS, parsed host boundaries and known source domains; terms classification requires an issuer origin and an explicit terms/MITC path marker. A PDF or matching text in an unrelated URL is insufficient.
+- Existing tier identifiers are retained for compatibility. Merchant origin is not proof of an authorized feed, and official origin is not proof of the claim, document content, freshness or redirect destination.
+- The current financial research agent searches the local catalog; it does not fetch submitted source content. Submitted claims therefore remain unverified and are queued for human review even when the origin is classified as official. Do not equate origin classification with live issuer verification.
+- Regression tests: `backend/tests/test_source_provenance.py`. No provider connectivity or deployment success is inferred from this change.

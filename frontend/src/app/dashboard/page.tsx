@@ -27,7 +27,7 @@ import type { DashboardAnalytics, Offer } from '@/lib/types'
 import { formatINR } from '@/lib/utils'
 
 export default function DashboardPage() {
-  const { isAuthenticated, isOfflineFallback, enterDemoMode } = useAuthStore()
+  const { isAuthenticated, enterDemoMode } = useAuthStore()
   const { methods, fetchWallet } = useWalletStore()
   const [stats, setStats] = useState<DashboardAnalytics | null>(null)
   const [offers, setOffers] = useState<Offer[]>([])
@@ -72,7 +72,7 @@ export default function DashboardPage() {
   return (
     <AppShell
       title="Dashboard"
-      subtitle="Your real-time payment savings & offer intelligence overview"
+      subtitle="See what you saved. Explore offers for your next purchase."
       actions={
         <Link href="/analyse">
           <Button size="sm" leftIcon={<Sparkles className="w-3.5 h-3.5" aria-hidden="true" />}>
@@ -150,12 +150,10 @@ export default function DashboardPage() {
         <Card variant="bordered" className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-1">
             <p className="text-xs font-semibold uppercase tracking-[0.06em] text-primary-700 dark:text-primary-300">
-              {isOfflineFallback ? 'Offline Illustrative Preview' : 'Guest Mode · Personal Metrics Paused'}
+              Guest mode · Personal metrics need sign-in
             </p>
             <p className="text-footnote text-[rgb(var(--text-secondary))]">
-              {isDemoModeEnabled
-                ? 'Sign in or click Try Demo Account to load your real database savings ledger, wallet cards, and missed-savings breakdown.'
-                : 'Sign in to load your persisted savings ledger, wallet cards, and missed-savings breakdown.'}
+              Sign in to load your own savings ledger, wallet cards and missed-savings breakdown. The sample account is available on non-production servers only.
             </p>
           </div>
           <div className="flex items-center gap-2 flex-wrap shrink-0">

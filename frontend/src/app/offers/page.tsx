@@ -25,7 +25,8 @@ export default function OffersPage() {
     let active = true
     setLoading(true)
     setFetchError(null)
-    offersApi
+    let timer: ReturnType<typeof setTimeout>
+    const refresh = () => offersApi
       .list({
         search: search || undefined,
         category: category || undefined,
@@ -36,15 +37,33 @@ export default function OffersPage() {
         personalised,
         limit: 40,
       })
-      .then((res) => { if (active) setOffers(res.items) })
+      .then((res) => { if (active) { setOffers(res.items); setFetchError(null) } })
       .catch(() => {
         if (active) {
           setFetchError('Offers could not be loaded. Check your connection and try again.')
           setOffers([])
         }
       })
-      .finally(() => { if (active) setLoading(false) })
-    return () => { active = false }
+      .finally(() => {
+        if (!active) return
+        setLoading(false)
+        timer = setTimeout(() => {
+          if (document.visibilityState === 'visible') void refresh()
+          else scheduleWhenVisible()
+        }, 1000)
+      })
+    const scheduleWhenVisible = () => document.addEventListener('visibilitychange', resume)
+    const resume = () => {
+      if (document.visibilityState !== 'visible') return
+      document.removeEventListener('visibilitychange', resume)
+      void refresh()
+    }
+    void refresh()
+    return () => {
+      active = false
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', resume)
+    }
   }, [search, category, offerType, paymentRail, sortBy, personalised, verifiedOnly])
 
   return (

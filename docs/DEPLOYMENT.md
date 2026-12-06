@@ -151,3 +151,40 @@ If any health, migration, or smoke check fails:
 1. **Frontend rollback:** Redeploy/rollback Railway `frontend` (`4362e66e-d8d9-4a22-83d1-849e1096fb6d`) to pre-deploy baseline deployment `521bbd98-7a16-4492-a0cc-e020f66e2802` (`191b601207af0033addccb65e889274007f19d8a`).
 2. **Backend rollback:** If an Alembic migration ran, execute `alembic downgrade <previous_revision>` against `DATABASE_URL` first (or restore `Postgres` from the pre-deploy `pg_dump`/Railway backup if schema changes are destructive), then rollback Railway `backend` (`d32a6a41-e0fc-417d-a30f-56d314f751c8`) to deployment `a041a482-f5e2-4757-ae70-d3997f1e6048` (`39d3635e28f8032180ff9766b455d6a3991e58ee`).
 3. Re-run `/health` and `/health/ready` checks to confirm `200 OK` recovery.
+
+---
+
+## 7. Independent recovery foundation (development-only, 2026-12-03)
+
+**Scope:** portable recovery of a reviewed committed Git HEAD/history and an optional synthetic SQLite database. This is not a production backup certification. The application and scheduler are unchanged. Existing Drive archives remain untouched. On inspection, Railway production database volume backup list and schedules were empty; the historical Drive backup folder contained two source archives and a compressed seed snapshot dated November 30. Current account storage entitlement could not be read through the available Drive connector. No customer data was copied.
+
+### Implemented tool
+
+`infra/recovery/recovery.py` requires Python 3.11+, Git and GnuPG; the optional Drive adapter uses a separately installed rclone. GnuPG encrypts to a locally imported, independently verified recipient fingerprint. Key ownership and recovery must be established privately by the owner; never commit private keys or OAuth tokens. Temporary plaintext exists only in private working directories; use an encrypted local filesystem, and do not assume secure erasure on SSDs. The tool bundles only committed HEAD and its history, not every branch, uncommitted changes, LFS objects, submodule contents, or external assets. Review the history for sensitive data before backup; the acknowledgement flag is not an automated secret scan. It is not a source authenticity/signature system; retain the expected ciphertext digest independently.
+
+```bash
+python infra/recovery/recovery.py backup --repo . --output /secure/recovery-out --recipient YOUR_VERIFIED_FINGERPRINT --reviewed-development-only
+# Optional --dev-sqlite /path/to/approved-synthetic.sqlite
+python infra/recovery/recovery.py mirror /secure/recovery-out/ARCHIVE_SHA256.gpg /mounted-independent-copy
+python infra/recovery/recovery.py restore /mounted-independent-copy/ARCHIVE_SHA256.gpg /new-isolated-restore
+```
+
+The backup destination must be outside the checkout. The filesystem must support hard links for atomic publication. Restore requires a new directory, validates the ciphertext digest, GPG decryption, exact archive members, internal SHA-256 manifest, Git commit, and SQLite integrity. It cannot restore directly into a production database. A second folder on the same disk is not an independent physical copy; use an approved independently recoverable destination. Never run restored source until reviewed.
+
+### Optional private Google Drive destination
+
+Reuse the existing authorized project archive, not a second duplicate vault. Configure a separate runtime OAuth client and scoped rclone remote interactively on an owner-controlled machine; use drive.file where compatible with actual folder access. Do not copy the chat connector token or share personal credentials. Prefer a dedicated private subfolder in the existing backups tree. Confirm the provider account, folder, and billing tier before first transfer. The CLI retrieves real quota via rclone about, fails closed if free/total/used are unavailable, enforces at least 10% account capacity reserve, uses immutable copy semantics, downloads the result and compares SHA-256. It does not claim GPG validity from filename alone; publish only packages generated and verified by this tool. No deletion/sync operation or automatic pruning is implemented. No upload has been attempted.
+
+```bash
+python infra/recovery/recovery.py publish /secure/recovery-out/ARCHIVE_SHA256.gpg drive:SmartCard_AI_Cloud/09_Backups/Recovery_Packages --authorized-destination
+```
+
+Google references: https://developers.google.com/workspace/drive/api/reference/rest/v3/about ; https://developers.google.com/workspace/drive/api/guides/api-specific-auth ; https://developers.google.com/workspace/drive/api/guides/quotas ; https://rclone.org/drive/ . Check current tier and quotas before enabling automation; do not activate billing automatically.
+
+### Scheduling, coverage and acceptance gates
+
+- Current verified test: synthetic Git + SQLite package encrypted, copied to secondary test directory, original test package removed, restored and data checked. Tamper and existing-directory restore rejected. Quota policy tested with synthetic values and mocked rclone, not real account transfers.
+- Run `cd infra/recovery && python -m unittest -v`. The separate recovery-check workflow is manual or scoped PR CI, contains no cloud secrets and creates no real backups. No scheduled production jobs are activated.
+- Next: confirm approved secondary medium, set up private key recovery and runtime OAuth, verify a real development archive upload/download/restore; design PostgreSQL consistent logical dumps with compatible client/server major versions, migrations and deletion/retention safeguards. Do not store production customer records in a personal Drive without governance and owner approval. Do not export production data or enable PITR/billing without authorization.
+- Proposed targets: daily changed source and consistent DB snapshots; weekly verification; monthly isolated restore. Retention proposals 30 daily/12 weekly/12 monthly, no automatic deletion until dependencies, recovery tests and privacy policy are verified. No claim of incremental deduplication (encrypted full packages have different ciphertext); evaluate restic or equivalent for large authorized assets, model files and incremental chains. Signed manifests, complete releases/assets/model references, application rebuild and financial regression, independent alerts, administration dashboard, progress and cross-provider restore are outstanding.
+- Production RPO 1–24 hours and RTO 1–4 hours are targets only, not measured commitments. Do not declare complete until representative full SmartCard reconstruction and database restoration pass in an isolated compatible environment.

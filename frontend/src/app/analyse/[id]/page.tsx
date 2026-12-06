@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { ArrowLeft, ShieldCheck } from 'lucide-react'
@@ -9,7 +9,7 @@ import { Card } from '@/components/ui/Card'
 import { RecommendationCard } from '@/components/ui/RecommendationCard'
 import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton'
 import { recommendationsApi } from '@/lib/api/endpoints'
-import { computeDemoRecommendations } from '@/lib/api/demoFallback'
+import { PanelStatus, usePanelRequests } from '@/components/ui/PanelStatus'
 import type { RecommendationQueryResponse } from '@/lib/types'
 import { formatINR } from '@/lib/utils'
 
@@ -17,22 +17,13 @@ export default function PurchaseAnalysisDetailPage() {
   const params = useParams()
   const id = String(params?.id || '')
   const [data, setData] = useState<RecommendationQueryResponse | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [isFallback, setIsFallback] = useState(false)
-
+  const { states, run } = usePanelRequests()
+  // An audit trail must only ever show the stored calculation for this query id — never a substitute.
+  const load = useCallback(() => run('audit', () => recommendationsApi.byId(id), setData, () => setData(null)), [id, run])
   useEffect(() => {
-    recommendationsApi
-      .byId(id)
-      .then((res) => {
-        setData(res)
-        setIsFallback(false)
-      })
-      .catch(() => {
-        setData(computeDemoRecommendations(25000, 'Amazon India'))
-        setIsFallback(true)
-      })
-      .finally(() => setLoading(false))
-  }, [id])
+    void load()
+  }, [load])
+  const loading = states.audit?.phase === 'loading' || !states.audit
 
   return (
     <AppShell
@@ -51,11 +42,6 @@ export default function PurchaseAnalysisDetailPage() {
         <LoadingSkeleton rows={3} />
       ) : data ? (
         <div className="space-y-6">
-          {isFallback && (
-            <div role="status" className="rounded-[14px] border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-800 dark:text-amber-200">
-              <strong>Illustrative Offline Demo Calculation:</strong> Live analysis record could not be loaded from the backend; showing synthetic sample data.
-            </div>
-          )}
           <Card className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <p className="text-caption uppercase tracking-wider font-semibold text-[rgb(var(--text-secondary))]">Analysed Transaction</p>
@@ -74,7 +60,9 @@ export default function PurchaseAnalysisDetailPage() {
             ))}
           </div>
         </div>
-      ) : null}
+      ) : (
+        <PanelStatus state={states.audit} empty onRetry={load} idle="No stored calculation exists for this reference." />
+      )}
     </AppShell>
   )
 }

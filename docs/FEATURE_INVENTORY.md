@@ -1,8 +1,8 @@
 # SmartCard AI — Master Feature Inventory & Parity Audit
 
-> **Reconciled:** 2026-12-03 against codebase (`backend/`, `frontend/`, `mobile/`, `research/`), `pytest` suites, and GitHub PRs #1–#4 (`39d3635`)  
+> **Reconciled:** 2026-12-06 against `release/smartcard-v1-unified` (`backend/`, `frontend/`, `mobile/`, `research/`), `77` backend `pytest` tests (`docs/test_logs/phase3_pytest.log`), `31/31` Next.js build, `14/30` browser-inspected routes, and live Railway `production` telemetry  
 > **Status Legend:**  
-> `Verified` (Implemented + covered by automated `pytest` tests and/or live production inspection) · `Implemented` (Code & UI wired) · `PR #4 Live on Railway` (Active on `feature/wallet-liquid-glass` `39d3635`, pending merge to `main`) · `Experimental` · `Planned` · `Excluded` (Permanent Policy Safeguard)
+> `TESTED` (Implemented + passing automated tests / build) · `DEPLOYED` (Live on Railway `production` — note `backend` @ `39d3635` and `frontend` @ `191b601` lag `release/smartcard-v1-unified`) · `IMPLEMENTED` (Code & UI authored, awaiting runtime/browser QA) · `PARTIALLY IMPLEMENTED` (Core path works, remaining sub-cases or live keys/QA pending) · `PROPOSED` (Blueprint/spec only) · `BLOCKED` (Blocked on missing host SDK/tooling or external approval) · `EXCLUDED` (Permanent Policy Safeguard)
 
 ---
 
@@ -77,14 +77,14 @@
 
 | Component | Location | Status | Notes |
 |---|---|---|---|
-| **Multi-Model AI Router & 10 Agents** | `/ai-agents` · `/api/v1/ecosystem-ai/*` | Verified | `mock` deterministic default; `google`/`openai`/`ollama` adapters; active `Test Connection` probes (`google`/`openai` report `MISSING_API_KEY` on Railway until keys set); 9-category PII masking; strict amount check; query sync; `tool_trace` & persistent telemetry (`b9c4e1a27d03`) |
-| **Financial Data Provenance & Review Queue** | `/admin` · `/api/v1/ecosystem-ai/provenance/*` | Verified | 5-tier source hierarchy, `CardProduct` provenance & FX markups (`9f3c1e7a2b10`), catalog quality audit, admin Approve/Reject queue |
-| **Google Colab Research Lab** | `research/` | Verified (Offline) | 11 nbformat v4.5 notebooks + 3 zero-PII CSVs (`verify_notebooks.py` passed; strictly isolated from production) |
-| **Flutter Mobile Client** | `mobile/` | Implemented (`flutter` tests unexecuted) | Shared MVVM Dart code (`mobile/test/payment_models_test.dart`) + `SmartCardGlassSurface` on `39d3635`; needs Flutter SDK (Android) / macOS Xcode (iOS) |
-| **Railway Cloud Production** | Railway `smartcard-ai` project | Active / Live | `frontend`, `backend`, `Postgres` (PostgreSQL 18 SSL) deployed from `feature/wallet-liquid-glass` `39d3635` |
-| **GCP Cloud Run Terraform IaC** | `infra/terraform/` | Planned / Unapplied | Blueprint ready (`asia-south1`, `enable_cloud_sql = false`); requires `gcloud` + `terraform` auth |
-| **Adaptive WebGL2 Spatial 3D Card Engine** | `SpatialCardCanvas.tsx`, `SpatialWalletStage.tsx`, `spatialQualityStore.ts` | Implemented (`sync`) | Interactive 3D chamfered card shader (`#version 300 es`), dynamic lighting, studio reflections, edge refraction rim, pointer/keyboard camera presets, FPS auto-downgrade, `prefers-reduced-motion` static lock, WebGPU hardware probe & `off` CSS 2.5D fallback in `/wallet` + `/settings` |
-| **WebGPU WGSL Shader Pipeline / Native iOS ActivityKit / ARKit** | — | Not Present | `navigator.gpu?.requestAdapter()` capability detection only (active shader runtime uses WebGL2 + CSS 2.5D + SVG `<feDisplacementMap>`); no compiled iOS `ActivityKit` or `RealityKit` target |
+| **Multi-Model AI Router & 10 Agents** | `/ai-agents` · `/api/v1/ecosystem-ai/*` | **TESTED / PARTIALLY IMPLEMENTED** | `mock` deterministic default (`smartcard-grounded-v1`), 9-category PII masking, `verify_numeric_grounding()`, and `7/7` AI tests pass (`TESTED`). External providers (`google`/`openai`/`ollama`) remain `MISSING_API_KEY` on Railway until keys are provisioned (`PARTIALLY IMPLEMENTED` for live LLM calls). |
+| **Financial Data Provenance & Review Queue** | `/admin` · `/api/v1/ecosystem-ai/provenance/*` | **TESTED** | 5-tier source hierarchy, `urlparse()` strict `https` + `OFFICIAL_BANK_DOMAINS` allowlist (`K-02` fixed), `CardProduct` provenance & FX markups (`9f3c1e7a2b10`), admin Approve/Reject queue |
+| **Google Colab Research Lab** | `research/` | **TESTED (Offline)** | 11 nbformat v4.5 notebooks + 3 zero-PII CSVs (`research/.venv/bin/python research/scripts/verify_notebooks.py` exited `0`; strictly isolated from production) |
+| **Flutter Mobile Client** | `mobile/` | **BLOCKED** | Shared MVVM Dart code (`mobile/test/payment_models_test.dart`) + `SmartCardGlassSurface` authored; **BLOCKED** on host (`flutter`/`dart` SDK & macOS Xcode unavailable in current container) |
+| **Railway Cloud Production** | Railway `smartcard-ai` project | **DEPLOYED (Behind Unified Branch)** | `backend` (`39d3635e`) & `Postgres` (`postgres-ssl:18`, `b9c4e1a27d03`) + `frontend` (`191b6012` on `design/smartcard-spatial-craft`) serve `HTTP 200`; both lag `release/smartcard-v1-unified` (`K-07`) and Railway `HOBBY` lacks automated backups (`BACKUP_AND_RECOVERY_PLAN.md`) |
+| **GCP Cloud Run Terraform IaC** | `infra/terraform/` | **PROPOSED** | Modular Terraform blueprint (`asia-south1`, `enable_cloud_sql = false`) + [CLOUD_MIGRATION_PLAN.md](CLOUD_MIGRATION_PLAN.md); unapplied (`gcloud` unauthenticated, no paid provisioning) |
+| **Adaptive WebGL2 Spatial 3D Card Engine** | `SpatialCardCanvas.tsx`, `SpatialWalletStage.tsx`, `spatialQualityStore.ts` | **IMPLEMENTED / TESTED (Build + `/wallet` Browser)** | Interactive 3D chamfered card shader (`#version 300 es`), dynamic lighting, studio reflections, 45-frame FPS budget, `webglcontextlost`/`webglcontextrestored` recovery, `prefers-reduced-motion` static lock, WebGPU hardware probe & `off` CSS 2.5D fallback |
+| **WebGPU WGSL Shader Pipeline / Native iOS ActivityKit / ARKit** | — | **EXCLUDED / NOT PRESENT** | `navigator.gpu?.requestAdapter()` capability detection only (active shader runtime uses WebGL2 + CSS 2.5D + SVG `<feDisplacementMap>`); no compiled iOS `ActivityKit` or `RealityKit` target |
 
 ---
 
@@ -94,4 +94,4 @@
 |---|---|---|
 | Automated Inbox/Bank Scraping Without RBI AA Consent | Excluded | No email OAuth or bank password collection anywhere |
 | Sponsored/Affiliate Ranking Bias | Excluded | Audited via `recommendation_bias_audits` (`GET /api/v1/trust/bias-audit`) |
-| Collecting/Storing CVV, PIN, OTP, Full 16-digit PAN | Excluded | Rejected at Pydantic schema layer & verified by automated tests |
+| Collecting/Storing CVV, PIN, OTP, Full 12–19 digit PAN | Excluded | No CVV/PIN/OTP field exists in any wallet schema (unknown fields are dropped, never stored). `last4` accepts exactly 4 digits and `notes` rejects any 12–19 digit number with `422` (`test_api_integration_and_security.py`, `test_card_number_safety.py`) |

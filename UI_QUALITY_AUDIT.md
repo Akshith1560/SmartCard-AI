@@ -1,8 +1,8 @@
 # UI Quality Audit (`UI_QUALITY_AUDIT.md`)
 
-> **Scope:** Next.js `14.2.35` Web Frontend (`frontend/src/`) — `30` App Router `page.tsx` routes (`31` static build targets).  
+> **Scope:** Next.js `14.2.35` Web Frontend (`frontend/src/`) — `31` App Router `page.tsx` routes (incl. `/card-catalog`, `32` static build targets).  
 > **Related Docs:** [docs/APPLE_DESIGN_AND_GLASS_SYSTEM.md](docs/APPLE_DESIGN_AND_GLASS_SYSTEM.md) · [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md) (`K-01`, `K-06`, `K-08`)  
-> **Last Updated:** 2026-12-06 (from `#53`, `#54`, `#93`, `#97`)
+> **Last Updated:** 2026-12-06 (from `#53`, `#54`, `#93`, `#97`, `#121`, `#122`)
 
 ---
 
@@ -42,13 +42,14 @@
 
 ---
 
-## 4. Build & Live Browser Verification Status
+## 4. Unified Branch Build & Verification Status (`release/smartcard-v1-unified`, `#121`, `#122`)
 
-- **`tsc --noEmit`:** Exit `0` (`#93`)
-- **`next lint`:** Exit `0` (`No ESLint warnings or errors`) (`#93`)
-- **`next build`:** Exit `0` (`31/31` static pages generated; `.next/static` & `public` staged into `.next/standalone/`) (`#93`)
-- **Standalone Production Browser Audit (`http://127.0.0.1:3099`, `14/30` Routes Inspected):**
+- **Unified Frontend Fixes (`#121`):** Deleted `demoFallback.ts` (`0` imports remain; honest `PanelStatus` states); resolved `11` frontend merge conflicts; fixed `/auth` missing `<h1>` (`h1Count: 1`) and `390x844` overflow; resolved all `6` frontend CodeRabbit items (`client.ts` concurrent 401 refresh serialization, `authStore.ts` `isLoading: false` on missing token, `LiveActivityCapsule.tsx` mobile `320px` width & `focus-visible` ring, `workspace.css` `reduced-transparency` blur disable, `AppShell.tsx` `prefers-reduced-motion` page transition).
+- **Vitest (`npm run test`):** Exit `0` — **15 passed (3 files)** (`#121`, `#122`)
+- **`tsc --noEmit`:** Exit `0` (`#121`, `#122`)
+- **`next lint`:** Exit `0` (`No ESLint warnings or errors`) (`#121`, `#122`)
+- **`next build`:** Exit `0` (`32/32` static pages generated incl. `/card-catalog`; `.next/static` & `public` staged into `.next/standalone/`) (`#121`)
+- **Standalone Production Browser Audit (Pre-Merge `14/30` Routes Inspected, `#59`, `#97`):**
   - **Phase 2 (`9` routes: `/`, `/dashboard`, `/analyse`, `/wallet`, `/ai-agents`, `/price-intel`, `/innovation-lab`, `/settings`, `/settings/privacy`):** All `HTTP 200`, `22/22` `_next/static/*` loaded on `/ai-agents` hard reload (`0` `ChunkLoadError`, `0` React `#423`), `0` overflow/clipping across `320x720`–`1440x900`, `ArrowLeft`/`ArrowRight` `SegmentedControl` nav & `Build v1.0.0 · dev` verified (`#59`).
-  - **Phase 3 (`5` additional routes: `/analyse/1`, `/analytics`, `/analytics/missed`, `/admin`, `/auth`, `#97`):** All `HTTP 200`, `0` static chunk failures, offline fallback banners verified on `/analyse/1` & `/analytics/missed`.
-  - **Observed Minor Issues on `/auth` (`#97`):** Missing `<h1>` (`h1Count: 0`) and `0.4px` horizontal overflow at `390x844`.
-  - **Blocked Remaining Checks (`#97`):** `webview_browser` host disconnected (`WINDOW_CLOSED_OR_RELOADED`), blocking browser inspection of the remaining `16/21` routes and `Slider.tsx` drag recording, as well as `prefers-reduced-motion` media emulation.
+  - **Phase 3 (`5` additional routes: `/analyse/1`, `/analytics`, `/analytics/missed`, `/admin`, `/auth`, `#97`):** All `HTTP 200`, `0` static chunk failures. (`/auth` `<h1>` & `0.4px` overflow at `390x844` were subsequently fixed in `#121`.)
+  - **Pending Post-Merge QA:** Browser re-verification on `release/smartcard-v1-unified` across remaining routes + `/card-catalog`, `Slider.tsx` drag, and `prefers-reduced-motion` media emulation.

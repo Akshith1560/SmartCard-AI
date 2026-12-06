@@ -60,7 +60,14 @@ def test_production_secret_safety_guard():
     with pytest.raises(RuntimeError):
         unsafe.validate_production_safety()
 
-    safe = Settings(ENVIRONMENT="production", SECRET_KEY="a" * 64)
+    safe = Settings(
+        _env_file=None,
+        ENVIRONMENT="production",
+        SECRET_KEY="test-only-0123456789-abcdefgh-ABCDEFGH",
+        DATABASE_URL="postgresql+asyncpg://test:test@localhost/test",
+        ALLOWED_ORIGINS=["https://example.com"],
+        DEBUG=False,
+    )
     safe.validate_production_safety()
 
 
@@ -332,3 +339,25 @@ async def test_ai_router_live_status_query_sync_errors_and_telemetry_filters(cli
     ij = filtered_inv.json()
     assert ij["total"] >= 1
     assert ij["invocations"][0]["error_category"] == "AUTHENTICATION_FAILED"
+
+
+@pytest.mark.asyncio
+async def test_official_source_origin_does_not_verify_submitted_claim(client: AsyncClient):
+    token = await _login(client, "demo@smartcard.ai", "SmartCard@2024")
+    response = await client.post(
+        "/api/v1/ecosystem-ai/agents/financial_research/run",
+        json={
+            "payload": {
+                "claim": "Synthetic test claim requiring independent evidence",
+                "source_url": "https://www.hdfcbank.com/terms.pdf",
+                "stage_for_review": False,
+            }
+        },
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert response.status_code == 200
+    output = response.json()["structured_output"]
+    assert output["source_tier"] == "TIER_2_OFFICIAL_TC"
+    assert output["trusted_primary"] is True
+    assert output["unverified_claim_detected"] is True
+    assert output["staged_review_id"]

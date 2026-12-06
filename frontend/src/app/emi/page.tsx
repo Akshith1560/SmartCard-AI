@@ -8,7 +8,7 @@ import { Card } from '@/components/ui/Card'
 import { Input } from '@/components/ui/Input'
 import { SegmentedControl } from '@/components/ui/SegmentedControl'
 import { recommendationsApi } from '@/lib/api/endpoints'
-import { computeDemoEMI } from '@/lib/api/demoFallback'
+import { computeEmiLocally } from '@/lib/finance/emi'
 import type { EMIComparisonResponse } from '@/lib/types'
 import { formatINR } from '@/lib/utils'
 
@@ -40,9 +40,10 @@ export default function EmiPage() {
     return () => { active = false }
   }, [valid, inputs, amount, months, interestRate, processingFee, foregoneCashback])
 
-  const result = quote?.inputs === inputs ? quote.result :
-    computeDemoEMI(amount, months, interestRate, processingFee, foregoneCashback)
-  const noCost = computeDemoEMI(amount, months, 0, processingFee, foregoneCashback)
+  const serverConfirmed = quote?.inputs === inputs
+  const result = serverConfirmed ? quote.result :
+    computeEmiLocally(amount, months, interestRate, processingFee, foregoneCashback)
+  const noCost = computeEmiLocally(amount, months, 0, processingFee, foregoneCashback)
 
   return (
     <AppShell
@@ -119,6 +120,9 @@ export default function EmiPage() {
               Verdict
             </Badge>
             <h3 className="text-headline">{result.recommendation_summary}</h3>
+            <p className="mt-1 text-caption text-[rgb(var(--text-secondary))]" aria-live="polite">
+              {serverConfirmed ? 'Confirmed by the SmartCard calculation service.' : 'Calculated on this device from your inputs; server confirmation pending.'}
+            </p>
           </Card>
 
           <div className="grid sm:grid-cols-3 gap-4">

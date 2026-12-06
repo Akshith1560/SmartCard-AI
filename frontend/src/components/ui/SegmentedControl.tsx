@@ -4,14 +4,12 @@ import React from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { cn } from '@/lib/utils'
 import { SPRING_SNAPPY } from '@/lib/motion'
-import { LiquidSurface } from '@/components/ui/LiquidSurface'
 
 export interface SegmentOption<T extends string> {
   value: T
   label: string
   icon?: React.ReactNode
 }
-
 interface SegmentedControlProps<T extends string> {
   options: SegmentOption<T>[]
   value: T
@@ -21,9 +19,11 @@ interface SegmentedControlProps<T extends string> {
   className?: string
   ariaLabel?: string
 }
+type Geometry = { x: number; width: number }
+type Drag<T> = { pointer: number; start: number; offset: number; target: T; moved: boolean }
 
 /**
- * Apple HIG Segmented Control with shared-layout spring pill slider.
+ * Apple HIG Segmented Control with continuous draggable spring lens and tight-width wrapping support.
  */
 export function SegmentedControl<T extends string>({
   options,
@@ -35,16 +35,60 @@ export function SegmentedControl<T extends string>({
   ariaLabel = 'Segmented options',
 }: SegmentedControlProps<T>) {
   const reduceMotion = useReducedMotion()
-  const autoId = React.useId()
-  const indicatorId = layoutId || `seg-${autoId}`
+  const track = React.useRef<HTMLDivElement>(null)
+  const buttons = React.useRef(new Map<T, HTMLButtonElement>())
+  const drag = React.useRef<Drag<T> | null>(null)
+  const suppressClick = React.useRef(false)
+  const [geometry, setGeometry] = React.useState<Geometry | null>(null)
+  const [preview, setPreview] = React.useState<Geometry | null>(null)
+  const [pressed, setPressed] = React.useState(false)
+  const signature = options.map((o) => o.value + ':' + o.label).join('|')
+  const measure = React.useCallback((key: T): Geometry | null => {
+    const node = buttons.current.get(key)
+    return node ? { x: node.offsetLeft, width: node.offsetWidth } : null
+  }, [])
+
+  React.useLayoutEffect(() => {
+    const root = track.current
+    if (!root) return
+    const update = () => setGeometry(measure(value))
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(root)
+    buttons.current.forEach((node) => observer.observe(node))
+    const node = buttons.current.get(value)
+    if (node) {
+      const left = node.offsetLeft
+      if (left < root.scrollLeft || left + node.offsetWidth > root.scrollLeft + root.clientWidth) {
+        root.scrollTo({
+          left: Math.max(0, left - (root.clientWidth - node.offsetWidth) / 2),
+          behavior: reduceMotion ? 'auto' : 'smooth',
+        })
+      }
+    }
+    return () => observer.disconnect()
+  }, [value, signature, measure, reduceMotion])
+
+  const reset = () => {
+    drag.current = null
+    setPressed(false)
+    setPreview(null)
+  }
+  const lens = preview ?? geometry
 
   return (
-    <LiquidSurface
-      size="compact"
-      fluid
+    <div
+      ref={track}
       role="tablist"
       aria-label={ariaLabel}
+      data-layout-id={layoutId}
+      data-moving={pressed || undefined}
+      className={cn(
+        'segment-track smart-segment-track inline-flex max-w-full flex-wrap sm:flex-nowrap items-center gap-0.5 rounded-[22px] sm:rounded-full p-1',
+        className
+      )}
       onKeyDown={(e) => {
+        if (!options.length) return
         const i = options.findIndex((o) => o.value === value)
         let n = -1
         if (e.key === 'ArrowRight' || e.key === 'ArrowDown') n = (i + 1) % options.length
@@ -54,14 +98,19 @@ export function SegmentedControl<T extends string>({
         if (n >= 0) {
           e.preventDefault()
           onChange(options[n].value)
-          ;(e.currentTarget.querySelectorAll('[role=tab]')[n] as HTMLElement | undefined)?.focus()
+          buttons.current.get(options[n].value)?.focus()
         }
       }}
-      className={cn(
-        'segment-track inline-flex max-w-full flex-wrap sm:flex-nowrap items-center gap-0.5 rounded-[22px] sm:rounded-full p-1',
-        className
-      )}
     >
+      {lens && (
+        <motion.span
+          aria-hidden="true"
+          initial={false}
+          className="smart-continuous-lens"
+          animate={{ x: lens.x, width: lens.width, scaleY: pressed && !reduceMotion ? 1.13 : 1 }}
+          transition={reduceMotion || preview ? { duration: 0 } : SPRING_SNAPPY}
+        />
+      )}
       {options.map((opt) => {
         const selected = opt.value === value
         return (
@@ -70,29 +119,81 @@ export function SegmentedControl<T extends string>({
             role="tab"
             type="button"
             aria-selected={selected}
+            ref={(node) => {
+              if (node) buttons.current.set(opt.value, node)
+              else buttons.current.delete(opt.value)
+            }}
             tabIndex={selected ? 0 : -1}
-            onClick={() => onChange(opt.value)}
+            data-segment-value={opt.value}
+            onPointerDown={(e) => {
+              suppressClick.current = false
+              if (e.button !== 0) return
+              setPressed(true)
+              if (!selected || !track.current || !geometry) return
+              const root = track.current
+              const x = e.clientX - root.getBoundingClientRect().left + root.scrollLeft
+              drag.current = { pointer: e.pointerId, start: e.clientX, offset: x - geometry.x, target: opt.value, moved: false }
+              e.currentTarget.setPointerCapture(e.pointerId)
+            }}
+            onPointerMove={(e) => {
+              const d = drag.current,
+                root = track.current
+              if (!d || !root || d.pointer !== e.pointerId || !geometry) return
+              if (!d.moved && Math.abs(e.clientX - d.start) < 4) return
+              d.moved = true
+              const x = e.clientX - root.getBoundingClientRect().left + root.scrollLeft
+              const center = x - d.offset + geometry.width / 2
+              let nearest = Infinity
+              options.forEach((o) => {
+                const g = measure(o.value)
+                if (!g) return
+                const distance = Math.abs(center - g.x - g.width / 2)
+                if (distance < nearest) {
+                  nearest = distance
+                  d.target = o.value
+                }
+              })
+              const target = measure(d.target) ?? geometry
+              const width = Math.min(root.scrollWidth - 8, target.width + 10)
+              setPreview({ x: Math.max(4, Math.min(root.scrollWidth - width - 4, center - width / 2)), width })
+            }}
+            onPointerUp={(e) => {
+              const d = drag.current
+              if (d?.pointer === e.pointerId && d.moved) {
+                suppressClick.current = true
+                const target = measure(d.target)
+                if (target) setGeometry(target)
+                if (d.target !== value) onChange(d.target)
+              }
+              reset()
+            }}
+            onPointerCancel={reset}
+            onLostPointerCapture={reset}
+            onPointerLeave={() => {
+              if (!drag.current) setPressed(false)
+            }}
+            onClick={(e) => {
+              if (suppressClick.current && e.detail !== 0) {
+                suppressClick.current = false
+                return
+              }
+              onChange(opt.value)
+            }}
             className={cn(
-              'segment-tab relative inline-flex min-w-0 items-center justify-center gap-1.5 font-medium rounded-full transition-colors select-none focus-ring text-center leading-tight whitespace-normal sm:whitespace-nowrap cursor-pointer',
+              'segment-tab relative z-10 inline-flex min-w-0 items-center justify-center gap-1.5 font-medium rounded-full select-none focus-ring text-center leading-tight whitespace-normal sm:whitespace-nowrap cursor-pointer',
               size === 'sm' ? 'min-h-[36px] px-2.5 sm:px-3.5 text-[11px] sm:text-xs' : 'min-h-[38px] px-2.5 sm:px-3.5 text-xs sm:text-sm',
-              selected
-                ? 'text-[rgb(var(--text-primary))] font-semibold'
-                : 'text-[rgb(var(--text-secondary))] hover:text-[rgb(var(--text-primary))]'
+              selected ? 'text-[rgb(var(--text-primary))] font-semibold' : 'text-[rgb(var(--text-secondary))] hover:text-[rgb(var(--text-primary))]'
             )}
           >
-            {selected && (
-              <motion.span
-                layoutId={indicatorId}
-                aria-hidden="true"
-                transition={reduceMotion ? { duration: 0 } : SPRING_SNAPPY}
-                className="absolute inset-0 z-0 rounded-full liquid-segment-indicator"
-              />
+            {opt.icon && (
+              <span className="shrink-0" aria-hidden="true">
+                {opt.icon}
+              </span>
             )}
-            {opt.icon && <span className="relative z-10 shrink-0" aria-hidden="true">{opt.icon}</span>}
-            <span className="relative z-10">{opt.label}</span>
+            <span>{opt.label}</span>
           </button>
         )
       })}
-    </LiquidSurface>
+    </div>
   )
 }

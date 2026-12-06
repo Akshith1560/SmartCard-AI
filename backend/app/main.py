@@ -1,8 +1,11 @@
 import os
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -46,6 +49,15 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.add_middleware(SecurityAndRateLimitMiddleware)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_without_input(_: Request, exc: RequestValidationError) -> JSONResponse:
+    # FastAPI echoes the rejected value back by default. A rejected value can be a full card number,
+    # so return only where and why validation failed.
+    errors = [{k: v for k, v in err.items() if k not in ("input", "ctx")} for err in exc.errors()]
+    return JSONResponse(status_code=422, content={"detail": jsonable_encoder(errors)})
+
 
 app.include_router(api_v1_router, prefix="/api/v1")
 

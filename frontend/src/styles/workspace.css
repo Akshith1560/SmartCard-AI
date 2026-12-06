@@ -8,3 +8,370 @@
     radial-gradient(ellipse 640px 420px at 5% 18rem, rgb(46 113 108 / .33), transparent 80%),
     radial-gradient(ellipse 580px 320px at 4% 44rem, rgb(88 76 135 / .28), transparent 80%);
 }
+
+
+/* SmartCard spatial chrome — keep financial content on legible opaque surfaces. */
+.smart-spatial-sidebar {
+  --lens-fill: rgb(248 250 255 / .54);
+  --rim-light: rgb(255 255 255 / .96);
+  --lens-shadow: rgb(29 44 79 / .22);
+  box-shadow: inset 1px 1px 1px var(--rim-light), inset -1px -1px 1px rgb(255 255 255 / .35), 0 16px 48px -16px var(--lens-shadow);
+}
+.dark .smart-spatial-sidebar { --lens-fill: rgb(25 31 42 / .62); --rim-light: rgb(255 255 255 / .32); --lens-shadow: rgb(0 0 0 / .62); }
+.smart-spatial-header {
+  --lens-fill: rgb(248 250 255 / .72);
+  -webkit-backdrop-filter: saturate(1.35) blur(8px);
+  backdrop-filter: var(--lens-filter) blur(8px);
+}
+.dark .smart-spatial-header { --lens-fill: rgb(18 23 32 / .76); }
+.smart-spatial-dock {
+  --lens-fill: rgb(248 250 255 / .68);
+  padding: 5px;
+  box-shadow: inset 1px 1px 1px var(--rim-light), inset -1px -1px 1px rgb(255 255 255 / .26), 0 10px 32px rgb(22 34 56 / .18);
+}
+.dark .smart-spatial-dock { --lens-fill: rgb(32 40 52 / .70); }
+.smart-dock-selection {
+  --lens-fill: rgb(255 255 255 / .62);
+  border: 1px solid rgb(255 255 255 / .62);
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / .85), 0 3px 8px rgb(28 43 68 / .11);
+}
+.dark .smart-dock-selection { --lens-fill: rgb(208 226 250 / .19); border-color: rgb(255 255 255 / .25); box-shadow: inset 0 1px 1px rgb(255 255 255 / .3); }
+.smart-dock-symbol { stroke-width: 1.8; }
+.smart-dock-tab[aria-current="page"] .smart-dock-symbol { stroke-width: 2.4; filter: drop-shadow(0 1px 1px rgb(var(--accent-primary) / .16)); }
+@media (prefers-reduced-motion: no-preference) {
+  .smart-dock-symbol { transition: transform 230ms var(--ease-spring), stroke-width 180ms ease; }
+  .smart-dock-tab:active .smart-dock-symbol { transform: scale(.86); }
+  .smart-dock-tab[aria-current="page"] .smart-dock-symbol { animation: smart-symbol-select 340ms var(--ease-out) both; }
+  @keyframes smart-symbol-select { 0% { transform: scale(.88); } 55% { transform: scale(1.12); } 100% { transform: scale(1); } }
+}
+@media (prefers-contrast: more), (prefers-reduced-transparency: reduce) {
+  .smart-spatial-sidebar, .smart-spatial-header, .smart-spatial-dock, .smart-dock-selection { background: rgb(var(--bg-surface)); backdrop-filter: none; -webkit-backdrop-filter: none; border-color: rgb(var(--separator) / .58); }
+}
+html:is(.high-contrast,.reduced-transparency) :is(.smart-spatial-sidebar,.smart-spatial-header,.smart-spatial-dock,.smart-dock-selection) { background: rgb(var(--bg-surface)); backdrop-filter: none; -webkit-backdrop-filter: none; border-color: rgb(var(--separator) / .58); }
+
+
+/* Spatial Craft: shared optical chrome and original layered symbol states. */
+.smart-spatial-sidebar {
+  --lens-fill: rgb(248 250 255 / .58);
+  background-image: linear-gradient(155deg, rgb(255 255 255 / .22), transparent 38%, rgb(96 129 174 / .07) 85%);
+  -webkit-backdrop-filter: saturate(1.35) blur(12px);
+  backdrop-filter: var(--lens-filter) blur(12px);
+}
+.dark .smart-spatial-sidebar {
+  --lens-fill: rgb(26 33 45 / .64);
+  background-image: linear-gradient(155deg, rgb(255 255 255 / .085), transparent 36%, rgb(108 143 182 / .06));
+}
+.smart-spatial-dock {
+  background-image: linear-gradient(160deg, rgb(255 255 255 / .18), transparent 52%, rgb(136 164 203 / .09));
+  -webkit-backdrop-filter: saturate(1.35) blur(9px);
+  backdrop-filter: var(--lens-filter) blur(9px);
+}
+.smart-dock-selection {
+  --lens-fill: rgb(255 255 255 / .43);
+  border-color: rgb(255 255 255 / .75);
+  box-shadow: inset 0 1px 2px rgb(255 255 255 / .9), inset 0 -1px 1px rgb(75 102 139 / .17), 0 3px 8px rgb(28 43 68 / .11);
+}
+.dark .smart-dock-selection {
+  --lens-fill: rgb(194 218 250 / .18);
+  border-color: rgb(255 255 255 / .28);
+}
+.smart-symbol { display: block; flex-shrink: 0; overflow: visible; }
+.smart-symbol-secondary { transform-origin: center; transform-box: fill-box; }
+.smart-symbol-primary { transform-origin: center; transform-box: fill-box; }
+@media (prefers-reduced-motion: no-preference) {
+  .smart-symbol-secondary { transition: opacity 240ms var(--ease-out), transform 320ms var(--ease-spring); }
+  .smart-symbol-primary { transition: stroke-width 180ms ease, transform 320ms var(--ease-spring); }
+  .smart-dock-tab:active .smart-symbol-primary { transform: scale(.91); }
+  .smart-dock-tab[aria-current="page"] .smart-symbol-secondary { animation: smart-symbol-layer-in 370ms var(--ease-out) both; }
+  @keyframes smart-symbol-layer-in { from { transform: scale(.82); opacity: .2; } to { transform: scale(1); } }
+}
+@media (prefers-contrast: more), (prefers-reduced-transparency: reduce) {
+  .smart-spatial-sidebar, .smart-spatial-dock, .smart-dock-selection { background: rgb(var(--bg-surface)); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .smart-symbol-secondary { opacity: 1; }
+}
+html:is(.high-contrast,.reduced-transparency) :is(.smart-spatial-sidebar,.smart-spatial-dock,.smart-dock-selection) { background: rgb(var(--bg-surface)); backdrop-filter: none; -webkit-backdrop-filter: none; }
+html.high-contrast .smart-symbol-secondary { opacity: 1; }
+
+
+/* Interaction lens: geometry stays tied to the native input's fixed 40px thumb.
+   Only the visual lens expands, so minimum/maximum positions do not drift. */
+.smart-range .lg-range-thumb {
+  --lens-fill: rgb(248 250 252);
+  border-color: rgb(255 255 255 / .86);
+  box-shadow: inset 0 1px 2px rgb(255 255 255 / .95), inset 0 -2px 3px rgb(75 102 139 / .17), 0 3px 9px rgb(28 43 68 / .18);
+  transition: width 300ms var(--ease-spring), height 300ms var(--ease-spring), background-color 180ms ease, box-shadow 180ms ease;
+}
+.dark .smart-range .lg-range-thumb { --lens-fill: rgb(119 133 150); border-color: rgb(255 255 255 / .32); }
+.smart-range[data-dragging] .lg-range-thumb {
+  width: calc(54px + var(--lens-stretch, 0) * 14px);
+  height: 34px;
+  --lens-fill: rgb(244 252 255 / .18);
+  box-shadow: inset 0 1px 2px rgb(255 255 255 / .85), inset 0 -2px 4px rgb(75 102 139 / .15), 0 6px 15px rgb(28 43 68 / .18);
+}
+.dark .smart-range[data-dragging] .lg-range-thumb { --lens-fill: rgb(184 217 250 / .13); }
+.segment-track { position: relative; scroll-padding-inline: 8px; }
+.smart-segment-lens {
+  --lens-fill: rgb(255 255 255 / .42);
+  border-color: rgb(255 255 255 / .78);
+  box-shadow: inset 0 1px 2px rgb(255 255 255 / .9), inset 0 -1px 2px rgb(75 102 139 / .15), 0 3px 9px rgb(28 43 68 / .16);
+  transition: scale 270ms var(--ease-spring), background-color 180ms ease;
+}
+.dark .smart-segment-lens { --lens-fill: rgb(210 228 250 / .21); border-color: rgb(255 255 255 / .28); }
+.segment-track[data-moving] .smart-segment-lens, .segment-tab[data-pressed] .smart-segment-lens { scale: 1.035 1.12; --lens-fill: rgb(248 252 255 / .20); }
+.dark .segment-track[data-moving] .smart-segment-lens, .dark .segment-tab[data-pressed] .smart-segment-lens { --lens-fill: rgb(210 228 250 / .13); }
+.smart-sidebar-selection { --lens-fill: rgb(255 255 255 / .64); box-shadow: inset 0 1px 1px rgb(255 255 255 / .86), 0 2px 7px rgb(28 43 68 / .11); }
+.dark .smart-sidebar-selection { --lens-fill: rgb(210 228 250 / .16); }
+@media (prefers-reduced-motion: reduce) {
+  .smart-range .lg-range-thumb, .smart-segment-lens { transition: none; }
+  .segment-track[data-moving] .smart-segment-lens, .segment-tab[data-pressed] .smart-segment-lens { scale: 1; }
+  .smart-range[data-dragging] .lg-range-thumb { width: 40px; height: 26px; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .smart-range .lg-range-thumb, .smart-segment-lens, .smart-sidebar-selection { background: rgb(var(--bg-surface)); backdrop-filter: none; -webkit-backdrop-filter: none; border-color: rgb(var(--separator) / .58); }
+}
+html:is(.high-contrast,.reduced-transparency) :is(.smart-range .lg-range-thumb,.smart-segment-lens,.smart-sidebar-selection) { background: rgb(var(--bg-surface)); backdrop-filter: none; -webkit-backdrop-filter: none; border-color: rgb(var(--separator) / .58); }
+
+
+/* The selected control captures an intentional drag; other options still
+   allow the horizontally overflowing strip to be scrolled normally. */
+.segment-tab[aria-selected="true"] { touch-action: pan-y; }
+.segment-track[data-moving] .smart-segment-lens {
+  z-index: 20;
+  pointer-events: none;
+  background-image: linear-gradient(155deg, rgb(255 255 255 / .10), transparent 62%);
+  --lens-fill: rgb(248 252 255 / .11);
+}
+.dark .segment-track[data-moving] .smart-segment-lens { --lens-fill: rgb(210 228 250 / .08); }
+@media (prefers-contrast: more), (prefers-reduced-transparency: reduce) {
+  .segment-track[data-moving] .smart-segment-lens { z-index: 0; background: rgb(var(--bg-surface)); }
+}
+html:is(.high-contrast,.reduced-transparency) .segment-track[data-moving] .smart-segment-lens { z-index: 0; background: rgb(var(--bg-surface)); }
+@media (forced-colors: active) {
+  .smart-segment-lens, .smart-sidebar-selection { border: 2px solid Highlight; background: Canvas; }
+}
+
+
+/* A single optical layer above a quiet content track. Regular material is
+   the default for navigation, and transparent lensing is reserved for input. */
+.smart-segment-track {
+  position: relative;
+  isolation: isolate;
+  min-height: 48px;
+  background: rgb(var(--separator) / .075);
+  border: 1px solid rgb(var(--separator) / .10);
+  box-shadow: inset 0 1px 3px rgb(25 42 60 / .045);
+  overflow-y: hidden;
+}
+.smart-continuous-lens {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 0;
+  pointer-events: none;
+  border-radius: 999px;
+  z-index: 0;
+  background: rgb(255 255 255 / .88);
+  border: 1px solid rgb(255 255 255 / .92);
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / .96), 0 2px 6px rgb(20 30 48 / .13);
+}
+.dark .smart-continuous-lens {
+  background: rgb(255 255 255 / .12);
+  border-color: rgb(255 255 255 / .13);
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / .16), 0 2px 6px rgb(0 0 0 / .24);
+}
+.smart-segment-track[data-moving] .smart-continuous-lens {
+  z-index: 0; /* Keep refracted content behind the segment labels. */
+  background: linear-gradient(160deg, rgb(255 255 255 / .30), rgb(255 255 255 / .04) 50%, rgb(148 190 227 / .13));
+  border-color: rgb(255 255 255 / .90);
+  box-shadow: inset 0 2px 2px rgb(255 255 255 / .90), inset 0 -2px 4px rgb(61 107 153 / .18), 0 4px 10px rgb(34 54 78 / .19);
+  backdrop-filter: saturate(1.3);
+}
+.dark .smart-segment-track[data-moving] .smart-continuous-lens {
+  background: linear-gradient(160deg, rgb(230 245 255 / .19), rgb(190 215 240 / .03) 55%, rgb(138 188 230 / .12));
+  border-color: rgb(255 255 255 / .40);
+  box-shadow: inset 0 1px 2px rgb(255 255 255 / .48), 0 5px 12px rgb(0 0 0 / .28);
+}
+@supports (backdrop-filter: url("#sc-control-lens")) {
+  .smart-segment-track[data-moving] .smart-continuous-lens {
+    backdrop-filter: url("#sc-control-lens") saturate(1.3);
+  }
+}
+/* Sidebar/dock rest on one optical surface; selection is a thin overlay. */
+.smart-spatial-sidebar, .smart-spatial-header, .smart-spatial-dock {
+  backdrop-filter: var(--lens-filter);
+  -webkit-backdrop-filter: saturate(1.35);
+}
+.smart-spatial-sidebar.liquid-surface[data-size="large"] { --lens-fill: rgb(248 251 255 / .56); }
+.dark .smart-spatial-sidebar.liquid-surface[data-size="large"] { --lens-fill: rgb(25 32 43 / .60); }
+.smart-spatial-header.liquid-surface[data-size="large"] { --lens-fill: rgb(248 251 255 / .76); }
+.dark .smart-spatial-header.liquid-surface[data-size="large"] { --lens-fill: rgb(18 24 33 / .78); }
+.smart-sidebar-selection, .smart-dock-selection {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background-image: none;
+}
+.smart-sidebar-selection { --lens-fill: rgb(255 255 255 / .57); }
+.dark .smart-sidebar-selection { --lens-fill: rgb(255 255 255 / .11); }
+.smart-dock-selection { --lens-fill: rgb(255 255 255 / .44); }
+.dark .smart-dock-selection { --lens-fill: rgb(255 255 255 / .13); }
+/* ── Legibility: page text must never read through navigation chrome ─────────────
+   The lens still bends what is behind it, but the fill and blur are strong enough
+   that body copy under the tab bar and header is unreadable noise, not text. */
+.smart-spatial-dock.liquid-surface, .smart-spatial-dock.liquid-surface[data-size] {
+  --lens-fill: rgb(248 250 255 / .88);
+  -webkit-backdrop-filter: saturate(1.5) blur(22px);
+  backdrop-filter: var(--lens-filter) blur(22px);
+}
+.dark .smart-spatial-dock.liquid-surface, .dark .smart-spatial-dock.liquid-surface[data-size] { --lens-fill: rgb(30 38 50 / .90); }
+.smart-spatial-header.liquid-surface, .smart-spatial-header.liquid-surface[data-size="large"] {
+  --lens-fill: rgb(248 251 255 / .90);
+  -webkit-backdrop-filter: saturate(1.5) blur(20px);
+  backdrop-filter: var(--lens-filter) blur(20px);
+}
+.dark .smart-spatial-header.liquid-surface, .dark .smart-spatial-header.liquid-surface[data-size="large"] { --lens-fill: rgb(17 22 31 / .90); }
+
+/* Keep contrast and reduced-transparency overrides above all optical states (must follow legibility rules). */
+@media (prefers-contrast: more), (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .smart-segment-track[data-moving] .smart-continuous-lens,
+  .smart-continuous-lens {
+    z-index: 0; background: rgb(var(--bg-surface)); backdrop-filter: none; -webkit-backdrop-filter: none;
+    border-color: currentColor;
+  }
+  .smart-spatial-sidebar.liquid-surface,
+  .smart-spatial-header.liquid-surface,
+  .smart-spatial-header.liquid-surface[data-size="large"],
+  .smart-spatial-dock.liquid-surface,
+  .smart-spatial-dock.liquid-surface[data-size] {
+    backdrop-filter: none; -webkit-backdrop-filter: none;
+    background: rgb(var(--bg-surface));
+  }
+}
+html:is(.high-contrast,.reduced-transparency) .smart-segment-track .smart-continuous-lens {
+  z-index: 0; background: rgb(var(--bg-surface)); backdrop-filter: none; -webkit-backdrop-filter: none;
+  border-color: rgb(var(--separator) / .58);
+}
+html:is(.high-contrast,.reduced-transparency) :is(.smart-spatial-sidebar,.smart-spatial-header,.smart-spatial-dock,.island-open).liquid-surface,
+html:is(.high-contrast,.reduced-transparency) :is(.smart-spatial-sidebar,.smart-spatial-header,.smart-spatial-dock,.island-open).liquid-surface[data-size] {
+  backdrop-filter: none; -webkit-backdrop-filter: none; background: rgb(var(--bg-surface));
+}
+
+/* ── Studio light ────────────────────────────────────────────────────────────────
+   A soft key light sits above every glass control, and a specular follows the
+   pointer, like a lamp over a glass bead. Pointer position comes from
+   --lg-pointer-x/y (set by LiquidSurface, Button and the slider). */
+.liquid-surface, .studio-light, .lg-range-thumb { isolation: isolate; }
+:where(.liquid-surface:not(.fixed):not(.absolute):not(.sticky):not(.relative)), .studio-light:not(.fixed):not(.absolute):not(.sticky) { position: relative; }
+.liquid-surface::before, .studio-light::before, .lg-range-thumb::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 0;
+  background:
+    radial-gradient(110px 64px at var(--lg-pointer-x, 24%) var(--lg-pointer-y, 0%), rgb(255 255 255 / .30), transparent 72%),
+    linear-gradient(180deg, rgb(255 255 255 / .22), transparent 42%);
+  opacity: .85; transition: opacity 220ms ease;
+}
+.lg-range-thumb::before { background: radial-gradient(18px 12px at 32% 14%, rgb(255 255 255 / .85), transparent 70%), linear-gradient(180deg, rgb(255 255 255 / .35), transparent 55%); opacity: 1; }
+.dark :is(.liquid-surface,.studio-light)::before { opacity: .6; }
+/* Buttons on solid colour: light is a top sheen plus a pointer specular, nothing heavier. */
+.studio-light { overflow: hidden; }
+.studio-light > * { position: relative; z-index: 1; }
+.studio-light:hover::before { opacity: 1; }
+.studio-light:active::before { opacity: .5; }
+
+/* ── Motion everywhere ─────────────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: no-preference) {
+  .lg-range-thumb { transition: width 180ms var(--ease-spring), height 180ms var(--ease-spring), box-shadow 220ms ease, transform 120ms linear; }
+  .lg-range-control[data-dragging] .lg-range-thumb { box-shadow: inset 1px 1px 1px var(--rim-light), 0 10px 22px -8px var(--lens-shadow), 0 0 0 6px rgb(var(--accent-primary) / .12); }
+  .lg-range-fill { transition: width 90ms linear; }
+  a, button, [role="tab"], [role="switch"] { transition-property: color, background-color, border-color, box-shadow, opacity, transform; transition-duration: 160ms; transition-timing-function: var(--ease-out); }
+  .inset-panel, .data-card { transition: transform 240ms var(--ease-spring), box-shadow 240ms ease; }
+  @media (hover: hover) { a:hover > .inset-panel, .inset-panel[data-interactive]:hover { transform: translateY(-2px); } }
+
+}
+@media (prefers-reduced-motion: reduce) { .liquid-surface::before, .studio-light::before { transition: none; } }
+@media (prefers-contrast: more), (prefers-reduced-transparency: reduce) { .liquid-surface::before, .studio-light::before, .lg-range-thumb::before { display: none; } }
+html:is(.high-contrast,.reduced-transparency) :is(.liquid-surface,.studio-light,.lg-range-thumb)::before { display: none; }
+
+/* The open island carries text, so it is near-opaque; only its rim and edge light stay glassy. */
+.island-open.liquid-surface[data-size] { --lens-fill: rgb(var(--bg-surface) / .95); -webkit-backdrop-filter: saturate(1.4) blur(24px); backdrop-filter: var(--lens-filter) blur(24px); }
+
+/* ── Studio light ring: a bright arc that circles the border toward the pointer ── */
+@property --lg-angle { syntax: '<angle>'; inherits: true; initial-value: 315deg; }
+.liquid-surface::after, .studio-light::after, .lg-range-thumb::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; pointer-events: none; z-index: 2;
+  background: conic-gradient(from calc(var(--lg-angle, 315deg) - 60deg) at 50% 50%,
+    transparent 0deg, rgb(255 255 255 / .15) 40deg, rgb(255 255 255 / .95) 60deg, rgb(255 255 255 / .15) 80deg, transparent 120deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  mask-composite: exclude; opacity: .8;
+}
+.dark :is(.liquid-surface,.studio-light,.lg-range-thumb)::after { opacity: .65; }
+@media (prefers-reduced-motion: no-preference) {
+  .liquid-surface, .studio-light, .lg-range-thumb { transition-property: --lg-angle, background-color, box-shadow, transform, width, height; }
+  .liquid-surface, .studio-light { transition-duration: 260ms; transition-timing-function: var(--ease-out); }
+}
+@media (prefers-contrast: more), (prefers-reduced-transparency: reduce) { .liquid-surface::after, .studio-light::after, .lg-range-thumb::after { display: none; } }
+html:is(.high-contrast,.reduced-transparency) :is(.liquid-surface,.studio-light,.lg-range-thumb)::after { display: none; }
+
+.smart-spatial-header.liquid-surface[data-size] { border-radius: 20px; border-width: 1px; }
+@media (min-width: 1024px) { .smart-spatial-sidebar.liquid-surface { position: fixed; } }
+.smart-range:not([data-dragging]) .lg-range-thumb { background: var(--lens-fill); backdrop-filter: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .smart-range[data-dragging] .lg-range-fill { transition: none; }
+}
+@keyframes glass-rim-orbit { to { --rim-phase: 360deg; } }
+@property --rim-phase { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@media (prefers-reduced-motion: no-preference) and (prefers-contrast: no-preference) {
+  html:not(.high-contrast):not(.reduced-transparency) :is(.smart-continuous-lens,.smart-spatial-header,.smart-range[data-dragging] .lg-range-thumb)::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; padding: 1px;
+    background: conic-gradient(from calc(var(--lg-angle, 0deg) + var(--rim-phase)), transparent 8%, rgb(255 255 255 / .85) 16%, transparent 26% 58%, rgb(205 223 255 / .65) 66%, transparent 77%);
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    animation: glass-rim-orbit 9s linear infinite;
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .shell-underlay:has(:focus-visible), .shell-underlay:hover {
+    background-color: rgb(var(--accent-primary) / .035);
+  }
+  .shell-underlay { transition: background-color 350ms ease; }
+}
+.workspace-ambient-light { display: none; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) and (prefers-contrast: no-preference) {
+  html:not(.high-contrast):not(.reduced-transparency) .workspace-ambient-light {
+    display: block; pointer-events: none; position: fixed; left: 0; top: 0; z-index: -1;
+    width: 384px; height: 384px; opacity: 0;
+    background: radial-gradient(ellipse, rgb(var(--accent-primary) / .09), transparent 70%);
+    transition: opacity 250ms ease;
+  }
+  html:not(.high-contrast):not(.reduced-transparency) .shell-underlay:hover .workspace-ambient-light { opacity: 1; }
+}
+
+.smart-color-canvas, .shell-underlay {
+  background:
+    radial-gradient(ellipse at var(--canvas-x, 85%) var(--canvas-y, 12%), rgb(163 77 237 / .22), transparent min(52vw, 760px)),
+    radial-gradient(ellipse at 11% 32%, rgb(21 185 222 / .26), transparent min(65vw, 900px)),
+    radial-gradient(ellipse at 74% 71%, rgb(241 92 146 / .17), transparent min(57vw, 830px)),
+    rgb(var(--bg-canvas));
+  background-attachment: fixed;
+}
+.dark :is(.smart-color-canvas,.shell-underlay) {
+  background:
+    radial-gradient(ellipse at var(--canvas-x, 86%) var(--canvas-y, 12%), rgb(132 60 224 / .32), transparent min(53vw, 760px)),
+    radial-gradient(ellipse at 10% 39%, rgb(1 135 185 / .32), transparent min(65vw, 900px)),
+    radial-gradient(ellipse at 75% 81%, rgb(217 49 133 / .23), transparent min(58vw, 830px)),
+    rgb(var(--bg-canvas));
+  background-attachment: fixed;
+}
+.workspace-ambient-light {
+  background: radial-gradient(ellipse, rgb(94 125 255 / .25), rgb(189 93 249 / .12) 45%, transparent 70%);
+}
+@media (pointer: coarse) {
+  .smart-color-canvas, .dark .smart-color-canvas, .shell-underlay, .dark .shell-underlay { background-attachment: scroll; }
+}
+
+.liquid-header.liquid-surface[data-size="large"],
+.smart-spatial-header.liquid-surface[data-size="large"] { --lens-fill: rgb(248 251 255 / .98); }
+.dark :is(.liquid-header,.smart-spatial-header).liquid-surface[data-size="large"] { --lens-fill: rgb(17 22 31 / .98); }
+.smart-range .lg-range-thumb { width: 34px; height: 22px; }
+.smart-range[data-dragging] .lg-range-thumb { width: calc(46px + var(--lens-stretch, 0) * 10px); height: 30px; }
+.smart-range[data-dragging] .lg-range-thumb { box-shadow: inset 0 1px 2px var(--rim-light), 0 4px 10px -4px var(--lens-shadow); }
+.dark .workspace-ambient-light { visibility: hidden; }
+.dark .liquid-surface::before, .dark .studio-light::before { opacity: .25; }

@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useTheme } from 'next-themes'
+import { animate, motion, useMotionValue, useReducedMotion } from 'framer-motion'
 import {
   Award,
   BarChart3,
@@ -43,6 +44,7 @@ import { Badge } from '@/components/ui/Badge'
 import { Sheet } from '@/components/ui/Sheet'
 import { LiveActivityCapsule } from '@/components/layout/LiveActivityCapsule'
 import { LiquidSurface } from '@/components/ui/LiquidSurface'
+import { SmartSymbol, type SmartSymbolName } from '@/components/ui/SmartSymbol'
 
 interface NavItem {
   href: string
@@ -56,6 +58,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: '/dashboard', label: 'Dashboard', icon: Home, section: 'Essentials', keywords: 'overview home summary' },
   { href: '/analyse', label: 'Smart Pay', icon: Sparkles, section: 'Essentials', keywords: 'optimise card upi checkout' },
   { href: '/wallet', label: 'Smart Wallet', icon: CreditCard, section: 'Essentials', keywords: 'cards debit bank accounts' },
+  { href: '/card-catalog', label: 'Card Catalog', icon: CreditCard, section: 'Essentials', keywords: 'issuer cards fees artwork' },
   { href: '/offers', label: 'Offers', icon: Tag, section: 'Essentials', keywords: 'discounts cashback coupons' },
   { href: '/rewards', label: 'Rewards', icon: Award, section: 'Savings & Labs', keywords: 'points fee waiver' },
   { href: '/emi', label: 'EMI Intel', icon: Calculator, section: 'Savings & Labs', keywords: 'installments interest gst' },
@@ -79,11 +82,11 @@ const SECTIONS: NavItem['section'][] = [
   'AI & Ecosystem',
 ]
 
-const MOBILE_TABS = [
-  { href: '/dashboard', label: 'Home', icon: Home },
-  { href: '/analyse', label: 'Smart Pay', icon: Sparkles },
-  { href: '/wallet', label: 'Wallet', icon: CreditCard },
-  { href: '/offers', label: 'Offers', icon: Compass },
+const MOBILE_TABS: { href: string; label: string; symbol: SmartSymbolName }[] = [
+  { href: '/dashboard', label: 'Home', symbol: 'home' },
+  { href: '/analyse', label: 'Smart Pay', symbol: 'intelligence' },
+  { href: '/wallet', label: 'Wallet', symbol: 'wallet' },
+  { href: '/offers', label: 'Offers', symbol: 'offers' },
 ]
 
 export function AppShell({
@@ -99,12 +102,45 @@ export function AppShell({
 }) {
   const pathname = usePathname()
   const router = useRouter()
-  const { theme, resolvedTheme, setTheme } = useTheme()
-  const { user, isDemoMode, isOfflineFallback, initialize, enterDemoMode, logout } = useAuthStore()
+  const { resolvedTheme, setTheme } = useTheme()
+  const reduceMotion = useReducedMotion()
+  const ambientLight = React.useRef<HTMLDivElement>(null)
+  const { user, isDemoMode, initialize, enterDemoMode, logout } = useAuthStore()
   const [voiceActive, setVoiceActive] = useState(false)
   const [quickJumpOpen, setQuickJumpOpen] = useState(false)
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
+
+  // AppShell is mounted by individual routes. Preserve the previous selection
+  // geometry and scroll offset so a route remount doesn't reset the sidebar.
+  const sidebarRef = React.useRef<HTMLElement | null>(null)
+  const sidebarY = useMotionValue(0)
+  React.useLayoutEffect(() => {
+    const nav = sidebarRef.current
+    if (!nav || !nav.clientHeight) return
+    const active = nav.querySelector<HTMLElement>('.smart-sidebar-item[aria-current="page"]')
+    if (!active) return
+    const key = 'smartcard:sidebar-navigation'
+    let previous: { path: string; top: number; scroll: number } | null = null
+    try { previous = JSON.parse(sessionStorage.getItem(key) || 'null') } catch { /* storage unavailable */ }
+    if (previous && Number.isFinite(previous.scroll)) nav.scrollTop = previous.scroll
+    const position = () => active.getBoundingClientRect().top - nav.getBoundingClientRect().top
+    const top = position()
+    if (top < 0) nav.scrollTop += top
+    else if (top + active.offsetHeight > nav.clientHeight) nav.scrollTop += top + active.offsetHeight - nav.clientHeight
+    const target = position()
+    const offset = previous && previous.path !== pathname && Number.isFinite(previous.top)
+      ? Math.max(-nav.clientHeight, Math.min(nav.clientHeight, previous.top - target)) : 0
+    sidebarY.set(reduceMotion ? 0 : offset)
+    const animation = animate(sidebarY, 0, reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 440, damping: 34 })
+    const save = () => {
+      try { sessionStorage.setItem(key, JSON.stringify({ path: pathname, top: position(), scroll: nav.scrollTop })) } catch { /* optional UI preference */ }
+    }
+    save()
+    nav.addEventListener('scroll', save, { passive: true })
+    return () => { animation.stop(); nav.removeEventListener('scroll', save) }
+  }, [pathname, reduceMotion, sidebarY])
+
 
   useEffect(() => {
     const resample = () => window.dispatchEvent(new Event('liquid-surface-resample'))
@@ -197,7 +233,7 @@ export function AppShell({
     <div className="min-h-screen text-[rgb(var(--text-primary))] flex">
       {/* The document backdrop continues beneath the floating sidebar. */}
 
-      <LiquidSurface as="aside" size="large" className="hidden lg:flex lg:w-[256px] lg:flex-col lg:fixed lg:top-3 lg:bottom-3 lg:left-3 rounded-[28px] px-3.5 py-4 justify-between z-30 overflow-hidden">
+      <LiquidSurface as="aside" size="large" className="hidden lg:flex lg:w-[256px] lg:flex-col lg:fixed lg:top-3 lg:bottom-3 lg:left-3 smart-spatial-sidebar rounded-[28px] px-3.5 py-4 justify-between z-30 overflow-hidden">
         <div className="space-y-3 flex-1 min-h-0 flex flex-col">
           <div className="flex items-center justify-between gap-2 px-2 shrink-0">
             <Link href="/dashboard" className="flex items-center gap-2.5 focus-ring rounded-xl py-0.5">
@@ -225,12 +261,10 @@ export function AppShell({
               <Search className="w-3.5 h-3.5" aria-hidden="true" />
               Jump to screen…
             </span>
-            <kbd className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[rgb(var(--bg-surface))] shadow-card">
-              ⌘K
-            </kbd>
+
           </button>
 
-          <nav aria-label="Primary navigation" className="space-y-2.5 overflow-y-auto px-1 flex-1 min-h-0 no-scrollbar">
+          <nav ref={sidebarRef} aria-label="Primary navigation" className="space-y-2.5 overflow-y-auto px-1 flex-1 min-h-0 no-scrollbar">
             {SECTIONS.map((section) => {
               const sectionItems = NAV_ITEMS.filter((i) => i.section === section)
               return (
@@ -245,13 +279,15 @@ export function AppShell({
                       <Link
                         key={item.href}
                         href={item.href}
+                        aria-current={active ? 'page' : undefined}
                         className={cn(
-                          'flex items-center gap-2.5 px-2.5 min-h-[33px] rounded-[10px] text-[13px] font-medium transition-all focus-ring',
+                          'smart-sidebar-item relative isolate flex items-center gap-2.5 px-2.5 min-h-[36px] rounded-[12px] text-[13px] font-medium transition-colors focus-ring',
                           active
-                            ? 'bg-[rgb(var(--bg-surface))] text-[rgb(var(--text-primary))] font-semibold shadow-card'
+                            ? 'text-[rgb(var(--text-primary))] font-semibold'
                             : 'text-[rgb(var(--text-secondary))] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] hover:text-[rgb(var(--text-primary))]'
                         )}
                       >
+                        {active && <motion.span aria-hidden="true" style={{ y: sidebarY }} className="smart-sidebar-selection absolute inset-0 -z-10 liquid-segment-indicator rounded-[12px]" />}
                         <Icon
                           className={cn(
                             'w-4 h-4 shrink-0',
@@ -326,7 +362,7 @@ export function AppShell({
       {/* Main Content Canvas */}
       <div className="flex-1 flex flex-col min-w-0 pb-[calc(7rem+env(safe-area-inset-bottom))] lg:pb-10">
         {/* Floating Translucent Header */}
-        <LiquidSurface as="header" size="large" className="sticky top-0 z-20 min-h-[60px] border-b border-black/[0.06] dark:border-white/[0.08] liquid-header px-3 sm:px-8 lg:pl-[284px] py-2.5 flex items-center justify-between gap-2 sm:gap-4 max-w-full">
+        <LiquidSurface as="header" size="large" className="sticky top-1.5 mx-2 mt-1.5 z-20 min-h-[60px] border-b border-black/[0.06] dark:border-white/[0.08] liquid-header smart-spatial-header px-3 sm:px-8 lg:ml-[280px] lg:mr-3 lg:px-5 py-2.5 flex items-center justify-between gap-2 sm:gap-4 max-w-full">
           <div className="min-w-0 flex-1 flex items-center gap-2.5">
             <LiquidSurface as="button" type="button" size="compact" fluid
               aria-label="Open navigation menu"
@@ -343,7 +379,7 @@ export function AppShell({
                 </h1>
                 {isDemoMode && (
                   <Badge variant="info" className="hidden sm:inline-flex">
-                    {isOfflineFallback ? 'Offline sample data' : 'Demo account'}
+                    Sample account
                   </Badge>
                 )}
                 {(user?.is_minor || user?.preferences?.student_mode) && (
@@ -389,7 +425,7 @@ export function AppShell({
               type="button"
               aria-label="Toggle appearance"
               onClick={() => {
-                setTheme(theme === 'dark' ? 'light' : 'dark')
+                setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')
                 const resample = () => window.dispatchEvent(new Event('liquid-surface-resample'))
                 window.requestAnimationFrame(() => window.requestAnimationFrame(resample))
                 window.setTimeout(resample, 380)
@@ -442,20 +478,20 @@ export function AppShell({
           </div>
         </LiquidSurface>
 
-        <main className="shell-underlay relative flex-1 w-full min-w-0 py-4 sm:py-6">
-          <div className="mx-auto w-full max-w-6xl px-3 sm:px-8 space-y-5 sm:space-y-6 min-w-0 lg:ml-[max(284px,calc((100%_-_72rem)/2))] lg:mr-auto lg:max-w-[min(72rem,calc(100%_-_284px))]">
-          {isOfflineFallback && (
-            <div className="rounded-[14px] border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-800 dark:text-amber-200 flex items-center justify-between gap-2 flex-wrap">
-              <span>
-                <strong>Offline Illustrative Preview:</strong> Live backend API was unreachable; displaying local sample data.
-              </span>
-              <Link href="/platform-studio" className="font-semibold underline">
-                Check Health
-              </Link>
-            </div>
-          )}
+        <main className="shell-underlay relative isolate flex-1 w-full min-w-0 py-4 sm:py-6"
+          onPointerMove={event => {
+            if (reduceMotion || event.pointerType !== 'mouse' || !ambientLight.current) return
+            ambientLight.current.style.transform = `translate3d(${event.clientX - 192}px, ${event.clientY - 192}px, 0)`
+          }}>
+          <div aria-hidden="true" ref={ambientLight} className="workspace-ambient-light" />
+          <div className="mx-auto w-full max-w-6xl px-3 sm:px-8 space-y-5 sm:space-y-6 min-w-0 lg:ml-[268px] lg:w-[calc(100%_-_268px)] lg:max-w-none lg:px-5">
           {actions && <div className="sm:hidden flex flex-wrap items-center gap-2">{actions}</div>}
-          {children}
+          {/* Page-to-page transition: the content rises in; header, sidebar and dock stay put. */}
+          <motion.div data-page-transition="" className="space-y-5 sm:space-y-6 min-w-0"
+            initial={reduceMotion ? false : { opacity: 0.95, y: 3 }} animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: reduceMotion ? 0 : 0.18, ease: [0.22, 1, 0.36, 1] }}>
+            {children}
+          </motion.div>
           </div>
         </main>
       </div>
@@ -465,24 +501,24 @@ export function AppShell({
         aria-label="Mobile navigation"
         className="lg:hidden fixed bottom-2.5 inset-x-2.5 z-30 flex items-center gap-2 max-w-[460px] mx-auto safe-pb pointer-events-none"
       >
-        <LiquidSurface size="compact" fluid className="rounded-full p-1 grid grid-cols-4 flex-1 min-w-0 pointer-events-auto">
+        <LiquidSurface size="compact" fluid className="smart-spatial-dock rounded-full p-1 grid grid-cols-4 flex-1 min-w-0 pointer-events-auto">
           {MOBILE_TABS.map((tab) => {
             const active = pathname === tab.href || pathname.startsWith(`${tab.href}/`)
-            const Icon = tab.icon
             return (
               <Link
                 key={tab.href}
                 href={tab.href}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'flex flex-col items-center justify-center gap-0.5 min-h-[46px] px-1 text-[10px] font-medium transition-all rounded-full focus-ring min-w-0',
+                  'smart-dock-tab relative isolate flex flex-col items-center justify-center gap-0.5 min-h-[48px] px-1 text-[10px] font-medium rounded-full focus-ring min-w-0',
                   active
-                    ? 'bg-[rgb(var(--bg-surface))] text-primary-600 dark:text-primary-400 font-semibold shadow-card'
+                    ? 'text-primary-600 dark:text-primary-400 font-semibold'
                     : 'text-[rgb(var(--text-secondary))] hover:text-[rgb(var(--text-primary))]'
                 )}
               >
-                <Icon className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
-                <span className="truncate max-w-full">{tab.label}</span>
+                {active && <motion.span aria-hidden="true" layoutId="smart-dock-selection" transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 440, damping: 34 }} className="smart-dock-selection absolute inset-0 -z-10 rounded-full liquid-segment-indicator" />}
+                <SmartSymbol name={tab.symbol} active={active} mode={active ? 'gradient' : 'hierarchical'} className="smart-dock-symbol w-[22px] h-[22px] shrink-0" />
+                <span className="relative truncate max-w-full">{tab.label}</span>
               </Link>
             )
           })}
@@ -493,7 +529,7 @@ export function AppShell({
           aria-expanded={mobileMoreOpen}
           className="w-12 h-12 rounded-full flex items-center justify-center text-[rgb(var(--text-primary))] focus-ring shrink-0 pointer-events-auto"
         >
-          <LayoutGrid className="w-5 h-5 text-primary-600 dark:text-primary-400" aria-hidden="true" />
+          <SmartSymbol name="workspaces" mode="hierarchical" className="w-[22px] h-[22px]" />
         </LiquidSurface>
       </nav>
 

@@ -2,19 +2,29 @@
 
 import React, { useEffect, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
+import { releaseStudioLight, trackStudioLight } from '@/lib/studioLight'
 
 type LiquidSurfaceProps = React.HTMLAttributes<HTMLElement> & {
   as?: React.ElementType
   type?: 'button' | 'submit' | 'reset'
   size?: 'compact' | 'regular' | 'large'
   fluid?: boolean
+  /** Passed through when `as` is a framer-motion component, so the surface can morph between sizes. */
+  layout?: boolean | 'position' | 'size'
+  transition?: object
 }
+
+const lensCache = new Map<string, string>()
+const MAX_LENS_CACHE = 32
 
 // Red and green encode the horizontal and vertical direction of refraction.
 // A neutral centre leaves content untouched. The curved rim bends it inward.
 function makeLensMap(width: number, height: number, radius: number) {
+  const key = [width, height, radius].join(':')
+  const cached = lensCache.get(key)
+  if (cached) return cached
   const canvas = document.createElement('canvas')
-  const resolution = Math.min(1, 480 / Math.max(width, height))
+  const resolution = Math.min(1, 384 / Math.max(width, height))
   canvas.width = Math.max(1, Math.round(width * resolution))
   canvas.height = Math.max(1, Math.round(height * resolution))
   const context = canvas.getContext('2d')
@@ -41,7 +51,13 @@ function makeLensMap(width: number, height: number, radius: number) {
     }
   }
   context.putImageData(pixels, 0, 0)
-  return canvas.toDataURL()
+  const map = canvas.toDataURL()
+  if (lensCache.size >= MAX_LENS_CACHE) {
+    const oldest = lensCache.keys().next().value
+    if (oldest !== undefined) lensCache.delete(oldest)
+  }
+  lensCache.set(key, map)
+  return map
 }
 
 function LensDefinition({ id, map, strength }: { id: string; map: string; strength: number }) {
@@ -59,7 +75,7 @@ function LensDefinition({ id, map, strength }: { id: string; map: string; streng
 }
 
 export const LiquidSurface = React.forwardRef<HTMLElement, LiquidSurfaceProps>(function LiquidSurface({
-  as: Surface = 'div', size = 'regular', fluid, className, children, style, onPointerMove, ...props
+  as: Surface = 'div', size = 'regular', fluid, className, children, style, onPointerMove, onPointerLeave, ...props
 }, forwardedRef) {
   const ref = useRef<HTMLElement | null>(null)
   const id = 'lens-' + React.useId().replace(/:/g, '')
@@ -68,18 +84,48 @@ export const LiquidSurface = React.forwardRef<HTMLElement, LiquidSurfaceProps>(f
   useEffect(() => {
     const node = ref.current
     if (!node || !window.ResizeObserver || !CSS.supports('backdrop-filter', 'url("#lens")')) return
+    const transparency = window.matchMedia('(prefers-reduced-transparency: reduce)')
+    const contrast = window.matchMedia('(prefers-contrast: more)')
     let lastSize = ''
-    const observer = new ResizeObserver(() => {
-      const width = node.offsetWidth
-      const height = node.offsetHeight
-      const radius = parseFloat(getComputedStyle(node).borderTopLeftRadius) || 0
-      const key = [width, height, radius].join(',')
-      if (!width || !height || key === lastSize) return
-      lastSize = key
-      setMap(makeLensMap(width, height, radius))
-    })
+    let frame = 0
+    const sample = () => {
+      if (frame) window.cancelAnimationFrame(frame)
+      frame = window.requestAnimationFrame(() => {
+        frame = 0
+        if (transparency.matches || contrast.matches ||
+          document.documentElement.matches('.reduced-transparency,.high-contrast')) {
+          lastSize = ''
+          setMap('')
+          return
+        }
+        const width = node.offsetWidth
+        const height = node.offsetHeight
+        const rawRadius = getComputedStyle(node).borderTopLeftRadius
+        const radius = rawRadius.endsWith('%')
+          ? Math.min(width, height) * (parseFloat(rawRadius) / 100)
+          : parseFloat(rawRadius) || 0
+        const key = [width, height, radius].join(',')
+        if (!width || !height || key === lastSize) return
+        lastSize = key
+        setMap(makeLensMap(width, height, radius))
+      })
+    }
+    const observer = new ResizeObserver(sample)
     observer.observe(node)
-    return () => observer.disconnect()
+    const preferenceObserver = new MutationObserver(sample)
+    preferenceObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
+    transparency.addEventListener('change', sample)
+    contrast.addEventListener('change', sample)
+    window.addEventListener('liquid-surface-resample', sample)
+    sample()
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame)
+      observer.disconnect()
+      preferenceObserver.disconnect()
+      transparency.removeEventListener('change', sample)
+      contrast.removeEventListener('change', sample)
+      window.removeEventListener('liquid-surface-resample', sample)
+    }
   }, [])
 
   return (
@@ -95,13 +141,10 @@ export const LiquidSurface = React.forwardRef<HTMLElement, LiquidSurfaceProps>(f
       className={cn('liquid-surface', className)}
       style={{ ...style, '--surface-lens': map ? `url("#${id}")` : 'saturate(1)' } as React.CSSProperties}
       onPointerMove={(event: React.PointerEvent<HTMLElement>) => {
-        if (event.pointerType === 'mouse') {
-          const rect = event.currentTarget.getBoundingClientRect()
-          event.currentTarget.style.setProperty('--lg-pointer-x', `${event.clientX - rect.left}px`)
-          event.currentTarget.style.setProperty('--lg-pointer-y', `${event.clientY - rect.top}px`)
-        }
+        if (event.pointerType === 'mouse') trackStudioLight(event.currentTarget, event.clientX, event.clientY)
         onPointerMove?.(event)
       }}
+      onPointerLeave={(event: React.PointerEvent<HTMLElement>) => { releaseStudioLight(event.currentTarget); onPointerLeave?.(event) }}
     >
       <LensDefinition id={id} map={map} strength={size === 'compact' ? 13 : 21} />
       {children}

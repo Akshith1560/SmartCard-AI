@@ -27,7 +27,7 @@ import { formatINR } from '@/lib/utils'
 type StudioTab = 'simulator' | 'conflicts' | 'mcc' | 'health'
 
 export default function PlatformStudioPage() {
-  const { user, isOfflineFallback } = useAuthStore()
+  const { user } = useAuthStore()
   const [tab, setTab] = useState<StudioTab>('simulator')
 
   // 130: Rule Change Simulator — Split Caps, Rail Gating, Stale Detection, Breakdown
@@ -152,9 +152,7 @@ export default function PlatformStudioPage() {
       setLastRunSummary({ merchant: m.trim() || 'Amazon India', amount: a })
     } catch {
       setSimError(
-        isOfflineFallback
-          ? 'Offline mode active: live rule simulator requires backend engine.'
-          : 'Unable to reach live Rule Simulator API right now. Previous values were not fabricated.'
+        'The rule simulator could not reach the server. No result is shown rather than an estimate.'
       )
     } finally {
       setSimLoading(false)

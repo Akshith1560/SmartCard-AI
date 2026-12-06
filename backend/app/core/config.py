@@ -9,7 +9,7 @@ DEFAULT_INSECURE_SECRET = "CHANGE-THIS-IN-PRODUCTION-USE-256-BIT-KEY"
 class Settings(BaseSettings):
     APP_NAME: str = "SmartCard AI"
     VERSION: str = "2.0.0"
-    ENVIRONMENT: str = "development"  # development | staging | production
+    ENVIRONMENT: str = "development"  # development | test | staging | production
     DEBUG: bool = False
 
     # Database: defaults to local SQLite for zero-setup dev; override with postgresql+asyncpg:// in Docker/Cloud SQL
@@ -59,13 +59,38 @@ class Settings(BaseSettings):
     def resolved_gemini_key(self) -> Optional[str]:
         return self.GEMINI_API_KEY or self.GOOGLE_AI_API_KEY
 
+    @field_validator("ENVIRONMENT", mode="before")
+    @classmethod
+    def normalize_environment(cls, value: str) -> str:
+        if not isinstance(value, str):
+            raise ValueError("ENVIRONMENT must be a string.")
+        normalized = value.strip().lower()
+        if normalized not in {"development", "test", "staging", "production"}:
+            raise ValueError("Invalid ENVIRONMENT; use development, test, staging or production.")
+        return normalized
+
     def validate_production_safety(self) -> None:
-        if self.ENVIRONMENT.lower() == "production" and (
-            self.SECRET_KEY == DEFAULT_INSECURE_SECRET or len(self.SECRET_KEY) < 32
+        if self.ENVIRONMENT.strip().lower() != "production":
+            return
+
+        secret = self.SECRET_KEY.strip()
+        if (
+            len(secret) < 32
+            or secret.casefold().startswith(("change-this", "changeme"))
+            or len(set(secret)) < 8
         ):
             raise RuntimeError(
-                "Unsafe SECRET_KEY for ENVIRONMENT=production. Inject a 256-bit key via Secret Manager or env."
+                "Unsafe SECRET_KEY for ENVIRONMENT=production. Inject a randomly generated 256-bit key."
             )
+        if self.DEBUG:
+            raise RuntimeError("DEBUG must be disabled in production.")
+        if self.DATABASE_URL.lower().startswith("sqlite"):
+            raise RuntimeError("Production requires a configured persistent PostgreSQL database.")
+        if not self.ALLOWED_ORIGINS or any(
+            not origin.startswith("https://") or "*" in origin
+            for origin in self.ALLOWED_ORIGINS
+        ):
+            raise RuntimeError("Production CORS origins must be explicit HTTPS origins.")
 
 
 settings = Settings()

@@ -24,7 +24,6 @@ const FILTERS = [
 export default function WalletPage() {
   const { methods, isLoading, loadError, fetchWallet, removeMethod } = useWalletStore()
   const account = useAuthStore((state) => state.user)
-  const offline = useAuthStore((state) => state.isOfflineFallback)
   const destination = account ? '/wallet/add' : '/auth?next=wallet'
   const [removeError, setRemoveError] = useState('')
   const [filter, setFilter] = useState<string>('ALL')
@@ -32,7 +31,7 @@ export default function WalletPage() {
 
   useEffect(() => {
     fetchWallet()
-  }, [fetchWallet, account?.id, offline])
+  }, [fetchWallet, account?.id])
 
   const filtered = filter === 'ALL' ? methods : methods.filter((m) => m.type === filter)
 
