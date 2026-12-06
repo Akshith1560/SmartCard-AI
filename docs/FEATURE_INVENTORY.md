@@ -94,4 +94,4 @@
 |---|---|---|
 | Automated Inbox/Bank Scraping Without RBI AA Consent | Excluded | No email OAuth or bank password collection anywhere |
 | Sponsored/Affiliate Ranking Bias | Excluded | Audited via `recommendation_bias_audits` (`GET /api/v1/trust/bias-audit`) |
-| Collecting/Storing CVV, PIN, OTP, Full 16-digit PAN | Excluded | Rejected at Pydantic schema layer & verified by automated tests |
+| Collecting/Storing CVV, PIN, OTP, Full 12–19 digit PAN | Excluded | No CVV/PIN/OTP field exists in any wallet schema (unknown fields are dropped, never stored). `last4` accepts exactly 4 digits and `notes` rejects any 12–19 digit number with `422` (`test_api_integration_and_security.py`, `test_card_number_safety.py`) |

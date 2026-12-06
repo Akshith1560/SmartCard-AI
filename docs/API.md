@@ -117,7 +117,7 @@
 | `GET` | `/api/v1/ecosystem-ai/invocations` | Public | Paginated, searchable, filterable/sortable invocation telemetry ledger |
 | `GET` | `/api/v1/ecosystem-ai/provenance/cards` | Public | Card catalog with `source_tier`, `source_url`, `verified_at`, `fx_markup_pct` |
 | `GET` | `/api/v1/ecosystem-ai/provenance/quality-audit` | Public | Catalog completeness score, missing provenance & pending reviews |
-| `GET` | `/api/v1/ecosystem-ai/review-queue` | Public | List human-in-the-loop financial data review items |
+| `GET` | `/api/v1/ecosystem-ai/review-queue` | Admin Bearer | List human-in-the-loop financial data review items (contain users' raw research queries) |
 | `POST` | `/api/v1/ecosystem-ai/review-queue` | Bearer | Stage unverified/conflicting card/offer claim for review |
 | `PATCH` | `/api/v1/ecosystem-ai/review-queue/{item_id}` | Admin Bearer | Approve or reject queued data item |
 | `GET` | `/api/v1/ecosystem-ai/sync/checkpoints` | Bearer | Retrieve Web/Android/iOS sync checkpoints |

@@ -39,7 +39,7 @@ Live provider connectivity is checked dynamically without leaking credentials (`
 ### `inspect_and_redact_pii(text)` (9 Masking Rules Preserving INR Values)
 Before any external model call (and available interactively via `POST /api/v1/ecosystem-ai/route-preview` and `parse-query`), the router masks:
 1. Bank account numbers -> `[REDACTED-ACCOUNT]`
-2. 12–19 digit card/PAN sequences -> `[REDACTED-CARD-DIGITS]`
+2. 12–19 digit card/PAN sequences, as one run or grouped by single spaces/dashes (incl. 15-digit Amex 4-6-5 and 19-digit cards) -> `[REDACTED-CARD-DIGITS]` (shared detector `app/core/pii.py`; covered by `tests/test_card_number_safety.py`)
 3. IFSC codes (`[A-Z]{4}0[A-Z0-9]{6}`) -> `[REDACTED-IFSC]`
 4. UPI handles (`*@okhdfcbank`, `*@okicici`, `*@ybl`, etc.) -> `[REDACTED-UPI]`
 5. Email addresses -> `[REDACTED-EMAIL]`

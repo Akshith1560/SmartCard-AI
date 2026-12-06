@@ -132,7 +132,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     authGeneration++
     initialization = null
     clearStoredTokens()
-    set({ user: null, isAuthenticated: false, isDemoMode: false, isOfflineFallback: false, error: null })
+    // The generation bump makes any pending request ignore its result, so loading must be cleared here
+    // or the sign-in form stays disabled after signing out mid-request.
+    set({ user: null, isAuthenticated: false, isDemoMode: false, isOfflineFallback: false, isLoading: false, error: null })
   },
 
   setUser: (user) => set({ user }),

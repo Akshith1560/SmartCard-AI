@@ -8,7 +8,9 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, Optional
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator
+
+from app.core.pii import contains_card_number
 
 
 # ---------------------------------------------------------------------------
@@ -183,6 +185,16 @@ class MerchantCreateRequest(BaseModel):
 # Payment Method schemas
 # ---------------------------------------------------------------------------
 
+def _reject_card_number_in_notes(value: Optional[str]) -> Optional[str]:
+    # Only the last 4 digits of a card may be stored (docs/SECURITY.md); free text must not smuggle a full PAN.
+    if contains_card_number(value):
+        raise ValueError(
+            "Notes can't contain a 12-19 digit number, because it may be a card number. "
+            "Save only the last 4 digits in the last-4 field."
+        )
+    return value
+
+
 class PaymentMethodCreateRequest(BaseModel):
     type: str
     nickname: Optional[str] = Field(default=None, max_length=100)
@@ -195,6 +207,11 @@ class PaymentMethodCreateRequest(BaseModel):
     billing_cycle_day: Optional[int] = Field(default=None, ge=1, le=31)
     notes: Optional[str] = Field(default=None, max_length=500)
 
+    @field_validator("notes")
+    @classmethod
+    def _notes_without_card_number(cls, value: Optional[str]) -> Optional[str]:
+        return _reject_card_number_in_notes(value)
+
 
 class PaymentMethodUpdateRequest(BaseModel):
     nickname: Optional[str] = Field(default=None, max_length=100)
@@ -203,6 +220,11 @@ class PaymentMethodUpdateRequest(BaseModel):
     billing_cycle_day: Optional[int] = Field(default=None, ge=1, le=31)
     notes: Optional[str] = Field(default=None, max_length=500)
     is_active: Optional[bool] = None
+
+    @field_validator("notes")
+    @classmethod
+    def _notes_without_card_number(cls, value: Optional[str]) -> Optional[str]:
+        return _reject_card_number_in_notes(value)
 
 
 class PaymentMethodResponse(BaseModel):

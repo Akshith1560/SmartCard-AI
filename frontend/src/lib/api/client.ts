@@ -1,6 +1,20 @@
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
 
+/** Turns FastAPI error bodies (a string, or a list of validation errors) into a sentence a person can read. */
+export function describeErrorDetail(detail: unknown): string | null {
+  if (typeof detail === 'string') return detail
+  if (Array.isArray(detail)) {
+    const messages = detail
+      .map((item) => (item && typeof item === 'object' && typeof (item as { msg?: unknown }).msg === 'string'
+        ? (item as { msg: string }).msg.replace(/^Value error, /, '')
+        : null))
+      .filter((msg): msg is string => Boolean(msg))
+    if (messages.length) return messages.join(' ')
+  }
+  return null
+}
+
 export class ApiError extends Error {
   status: number
   detail: string
@@ -108,7 +122,7 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
     let detail = 'Request failed (' + response.status + ')'
     try {
       const error = await response.json()
-      detail = typeof error.detail === 'string' ? error.detail : JSON.stringify(error.detail || error)
+      detail = describeErrorDetail(error.detail) ?? detail
     } catch { /* use safe status description */ }
     throw new ApiError(response.status, detail)
   }
