@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.config import settings
 from app.core.security import get_current_user, get_optional_current_user
 from app.db.base import get_db
 from app.models.merchants import Merchant
@@ -44,6 +45,7 @@ async def list_offers(
         .options(selectinload(Offer.bank), selectinload(Offer.merchant).selectinload(Merchant.category))
         .where(
             Offer.is_active == True,  # noqa: E712
+            Offer.valid_from <= now,
             Offer.valid_until >= now,
             Offer.verification_status != VerificationStatus.EXPIRED,
         )
@@ -139,6 +141,7 @@ async def offers_for_merchant(merchant_id: UUID, db: AsyncSession = Depends(get_
         .options(selectinload(Offer.bank), selectinload(Offer.merchant).selectinload(Merchant.category))
         .where(
             Offer.is_active == True,  # noqa: E712
+            Offer.valid_from <= now,
             Offer.valid_until >= now,
             (Offer.merchant_id == merchant_id) | (Offer.merchant_id.is_(None)),
         )
@@ -154,7 +157,7 @@ async def get_offer_detail(offer_id: UUID, db: AsyncSession = Depends(get_db)):
         .where(Offer.id == offer_id)
     )
     offer = res.scalar_one_or_none()
-    if not offer:
+    if not offer or (settings.ENVIRONMENT == "production" and offer.title.lower().startswith("[demo]")):
         raise HTTPException(status_code=404, detail="Offer not found.")
     return OfferResponse.model_validate(offer)
 
