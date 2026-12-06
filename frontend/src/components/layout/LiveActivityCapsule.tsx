@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { AnimatePresence, motion } from 'framer-motion'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { Activity, AlertCircle, AlertTriangle, CheckCircle2, ChevronDown, Loader2, Sparkles, Wifi, WifiOff, X } from 'lucide-react'
 import { useActivityStore } from '@/lib/stores/activityStore'
 import { Symbol, SymbolReplace } from '@/components/ui/Symbol'
@@ -10,7 +10,6 @@ import { LiquidSurface } from '@/components/ui/LiquidSurface'
 import { nextgenApi } from '@/lib/api/endpoints'
 import { useAuthStore } from '@/lib/stores/authStore'
 import { useRecommendationStore } from '@/lib/stores/recommendationStore'
-import { SPRING_SMOOTH } from '@/lib/motion'
 import { cn, formatINR } from '@/lib/utils'
 
 interface HealthSnapshot {
@@ -25,6 +24,7 @@ interface HealthSnapshot {
  * Note: This is a responsive web UI capsule (not native iOS ActivityKit).
  */
 export function LiveActivityCapsule() {
+  const reduceMotion = useReducedMotion()
   const { user, isDemoMode, isAuthenticated } = useAuthStore()
   const { currentResult } = useRecommendationStore()
   const [expanded, setExpanded] = useState(false)
@@ -108,7 +108,7 @@ export function LiveActivityCapsule() {
 
   return (
     <div ref={wrapperRef} className="relative h-9" style={{ minWidth: expanded ? compactWidth : undefined }}>
-      <LiquidSurface as={motion.div} layout transition={SPRING_SMOOTH} size={expanded ? 'large' : 'compact'} fluid
+      <LiquidSurface as="div" size={expanded ? 'large' : 'compact'} fluid
         ref={(node: HTMLElement | null) => { islandRef.current = node }}
         style={{ borderRadius: expanded ? 26 : 18 }}
         data-island={expanded ? 'open' : 'closed'}
@@ -142,9 +142,9 @@ export function LiveActivityCapsule() {
         <AnimatePresence initial={false}>
           {expanded && (
             <motion.div key="panel" role="dialog" aria-label="SmartCard Live Activity Summary"
-              initial={{ opacity: 0, filter: 'blur(6px)' }} animate={{ opacity: 1, filter: 'blur(0px)', transition: { delay: 0.08, duration: 0.24 } }}
-              exit={{ opacity: 0, filter: 'blur(6px)', transition: { duration: 0.12 } }}
-              className="relative z-[1] space-y-3 text-xs px-4 pb-4 pt-1">
+              initial={reduceMotion ? false : { opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }} transition={{ duration: reduceMotion ? 0 : 0.18 }}
+              className="relative z-[1] overflow-hidden space-y-3 text-xs px-4 pb-4 pt-1">
             <div className="flex items-center justify-between gap-2 pb-2 border-b border-[rgb(var(--separator)/var(--separator-alpha))]">
               <div className="flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-primary-600 dark:text-primary-400 shrink-0" aria-hidden="true" />

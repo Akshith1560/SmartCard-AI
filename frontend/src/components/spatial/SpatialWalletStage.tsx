@@ -1,5 +1,7 @@
 'use client'
 
+import { CardViewer } from '@/app/card-catalog/CardViewer'
+import { cards } from '@/app/card-catalog/cards'
 import React, { useEffect, useMemo, useState } from 'react'
 import { Box, Layers, RotateCcw, Sparkles } from 'lucide-react'
 import { WalletArtwork } from '@/components/layout/WalletArtwork'
@@ -106,6 +108,11 @@ export function SpatialWalletStage({
       : effectiveTier === 'high'
         ? `WebGL2 High${measuredFps ? ` · ${measuredFps}fps` : ''}`
         : `WebGL2 Balanced${measuredFps ? ` · ${measuredFps}fps` : ''}`
+
+  const productName = activeMethod?.card_product?.name ?? activeMethod?.nickname ?? ''
+  if (activeMethod?.type === 'CREDIT_CARD' && /amazon pay.*icici/i.test(productName)) {
+    return <CardViewer key={activeMethod.id} card={cards[0]} />
+  }
 
   return (
     <div className="w-full space-y-2.5">

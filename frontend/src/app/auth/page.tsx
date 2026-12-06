@@ -32,6 +32,10 @@ export default function AuthPage() {
 
   const handlePasskey = async (enroll = false) => {
     setLocalError(null)
+    if (!window.isSecureContext || !window.PublicKeyCredential) {
+      setLocalError('Passkeys require a supported browser on the secure website. You can sign in with email and password.')
+      return
+    }
     setPasskeyBusy(true)
     try {
       if (enroll) {
@@ -50,7 +54,7 @@ export default function AuthPage() {
       finishSignIn()
     } catch (error) {
       setLocalError(error instanceof Error && error.name !== 'NotAllowedError'
-        ? error.message : 'The passkey request was cancelled or timed out.')
+        ? error.message : 'No passkey was selected. Use one created for this website, or sign in with your password and choose Add a passkey.')
     } finally {
       setPasskeyBusy(false)
     }

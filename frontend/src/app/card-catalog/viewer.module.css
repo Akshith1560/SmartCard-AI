@@ -61,3 +61,8 @@
 .bottom { bottom: 0; transform: translateY(50%) rotateX(-90deg); }
 .left { left: 0; transform: translateX(-50%) rotateY(-90deg); }
 .right { right: 0; transform: translateX(50%) rotateY(90deg); }
+
+.back { background: linear-gradient(145deg, #ffffff24, transparent 55%), var(--finish); }
+.stripe { position: absolute; inset: 15% 0 auto; height: 24%; background: #111318; }
+.signature { position: absolute; inset: 49% 23% auto 7%; height: 16%; background: repeating-linear-gradient(135deg, #ddd 0 2px, #eee 2px 4px); border-radius: 2px; }
+.backBrand { position: absolute; right: 7%; bottom: 11%; }

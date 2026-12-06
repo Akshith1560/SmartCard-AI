@@ -361,3 +361,12 @@ html:is(.high-contrast,.reduced-transparency) :is(.liquid-surface,.studio-light,
 @media (pointer: coarse) {
   .smart-color-canvas, .dark .smart-color-canvas, .shell-underlay, .dark .shell-underlay { background-attachment: scroll; }
 }
+
+.liquid-header.liquid-surface[data-size="large"],
+.smart-spatial-header.liquid-surface[data-size="large"] { --lens-fill: rgb(248 251 255 / .98); }
+.dark :is(.liquid-header,.smart-spatial-header).liquid-surface[data-size="large"] { --lens-fill: rgb(17 22 31 / .98); }
+.smart-range .lg-range-thumb { width: 34px; height: 22px; }
+.smart-range[data-dragging] .lg-range-thumb { width: calc(46px + var(--lens-stretch, 0) * 10px); height: 30px; }
+.smart-range[data-dragging] .lg-range-thumb { box-shadow: inset 0 1px 2px var(--rim-light), 0 4px 10px -4px var(--lens-shadow); }
+.dark .workspace-ambient-light { visibility: hidden; }
+.dark .liquid-surface::before, .dark .studio-light::before { opacity: .25; }
