@@ -58,6 +58,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: '/dashboard', label: 'Dashboard', icon: Home, section: 'Essentials', keywords: 'overview home summary' },
   { href: '/analyse', label: 'Smart Pay', icon: Sparkles, section: 'Essentials', keywords: 'optimise card upi checkout' },
   { href: '/wallet', label: 'Smart Wallet', icon: CreditCard, section: 'Essentials', keywords: 'cards debit bank accounts' },
+  { href: '/card-catalog', label: 'Card Catalog', icon: CreditCard, section: 'Essentials', keywords: 'issuer cards fees artwork' },
   { href: '/offers', label: 'Offers', icon: Tag, section: 'Essentials', keywords: 'discounts cashback coupons' },
   { href: '/rewards', label: 'Rewards', icon: Award, section: 'Savings & Labs', keywords: 'points fee waiver' },
   { href: '/emi', label: 'EMI Intel', icon: Calculator, section: 'Savings & Labs', keywords: 'installments interest gst' },
@@ -103,6 +104,7 @@ export function AppShell({
   const router = useRouter()
   const { resolvedTheme, setTheme } = useTheme()
   const reduceMotion = useReducedMotion()
+  const ambientLight = React.useRef<HTMLDivElement>(null)
   const { user, isDemoMode, initialize, enterDemoMode, logout } = useAuthStore()
   const [voiceActive, setVoiceActive] = useState(false)
   const [quickJumpOpen, setQuickJumpOpen] = useState(false)
@@ -247,9 +249,7 @@ export function AppShell({
               <Search className="w-3.5 h-3.5" aria-hidden="true" />
               Jump to screen…
             </span>
-            <kbd className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[rgb(var(--bg-surface))] shadow-card">
-              ⌘K
-            </kbd>
+
           </button>
 
           <nav ref={sidebarRef} aria-label="Primary navigation" className="space-y-2.5 overflow-y-auto px-1 flex-1 no-scrollbar">
@@ -350,7 +350,7 @@ export function AppShell({
       {/* Main Content Canvas */}
       <div className="flex-1 flex flex-col min-w-0 pb-24 lg:pb-10">
         {/* Floating Translucent Header */}
-        <LiquidSurface as="header" size="large" className="sticky top-0 z-20 min-h-[60px] border-b border-black/[0.06] dark:border-white/[0.08] liquid-header smart-spatial-header px-3 sm:px-8 lg:pl-[284px] py-2.5 flex items-center justify-between gap-2 sm:gap-4 max-w-full">
+        <LiquidSurface as="header" size="large" className="sticky top-1.5 mx-2 mt-1.5 z-20 min-h-[60px] border-b border-black/[0.06] dark:border-white/[0.08] liquid-header smart-spatial-header px-3 sm:px-8 lg:ml-[280px] lg:mr-3 lg:px-5 py-2.5 flex items-center justify-between gap-2 sm:gap-4 max-w-full">
           <div className="min-w-0 flex-1 flex items-center gap-2.5">
             <LiquidSurface as="button" type="button" size="compact" fluid
               aria-label="Open navigation menu"
@@ -464,13 +464,18 @@ export function AppShell({
           </div>
         </LiquidSurface>
 
-        <main className="shell-underlay relative flex-1 w-full min-w-0 py-4 sm:py-6">
-          <div className="mx-auto w-full max-w-6xl px-3 sm:px-8 space-y-5 sm:space-y-6 min-w-0 lg:ml-[284px] lg:mr-auto lg:max-w-[min(88rem,calc(100%_-_284px))]">
+        <main className="shell-underlay relative isolate flex-1 w-full min-w-0 py-4 sm:py-6"
+          onPointerMove={event => {
+            if (reduceMotion || event.pointerType !== 'mouse' || !ambientLight.current) return
+            ambientLight.current.style.transform = `translate3d(${event.clientX - 192}px, ${event.clientY - 192}px, 0)`
+          }}>
+          <div aria-hidden="true" ref={ambientLight} className="workspace-ambient-light" />
+          <div className="mx-auto w-full max-w-6xl px-3 sm:px-8 space-y-5 sm:space-y-6 min-w-0 lg:ml-[268px] lg:w-[calc(100%_-_268px)] lg:max-w-none lg:px-5">
           {actions && <div className="sm:hidden flex flex-wrap items-center gap-2">{actions}</div>}
           {/* Page-to-page transition: the content rises in; header, sidebar and dock stay put. */}
           <motion.div data-page-transition="" className="space-y-5 sm:space-y-6 min-w-0"
-            initial={{ opacity: 0, y: 14, filter: 'blur(6px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-            transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}>
+            initial={reduceMotion ? false : { opacity: 0.95, y: 3 }} animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: reduceMotion ? 0 : 0.18, ease: [0.22, 1, 0.36, 1] }}>
             {children}
           </motion.div>
           </div>

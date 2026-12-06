@@ -72,7 +72,7 @@ export default function DashboardPage() {
   return (
     <AppShell
       title="Dashboard"
-      subtitle="Your real-time payment savings & offer intelligence overview"
+      subtitle="See what you saved. Explore offers for your next purchase."
       actions={
         <Link href="/analyse">
           <Button size="sm" leftIcon={<Sparkles className="w-3.5 h-3.5" aria-hidden="true" />}>

@@ -1,0 +1,63 @@
+.stage {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  aspect-ratio: 1.6;
+  overflow: hidden;
+  perspective: 780px;
+  background: radial-gradient(ellipse at 50% 35%, rgb(var(--accent-primary) / .11), transparent 70%), rgb(var(--bg-canvas));
+  border-radius: 19px;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+.stage:active { cursor: grabbing; }
+
+.model {
+  --card-depth: 5px;
+  --half-depth: calc(var(--card-depth) / 2);
+  width: min(73%, 340px);
+  aspect-ratio: 85.6 / 53.98;
+  position: relative;
+  border-radius: 5.5% / 8.7%;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--pitch, 0deg)) rotateY(var(--yaw, 0deg));
+  box-shadow: 0 17px 21px -11px #091b3459;
+}
+
+.back, .face {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  backface-visibility: hidden;
+  pointer-events: none;
+}
+
+.back {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(150deg, #ffffff26, transparent 48%), #263240;
+  border: 1px solid #fff4;
+  color: #fff;
+  font-size: clamp(11px, 2vw, 14px);
+  transform: rotateY(180deg) translateZ(var(--half-depth));
+}
+
+.face {
+  object-fit: fill;
+  transform: translateZ(var(--half-depth));
+}
+
+.top, .bottom, .left, .right {
+  position: absolute;
+  background: var(--finish);
+  box-shadow: inset 0 0 0 1px #fff3;
+  pointer-events: none;
+}
+
+.top, .bottom { inset-inline: 5%; height: var(--card-depth); }
+.left, .right { inset-block: 8%; width: var(--card-depth); }
+.top { top: 0; transform: translateY(-50%) rotateX(90deg); }
+.bottom { bottom: 0; transform: translateY(50%) rotateX(-90deg); }
+.left { left: 0; transform: translateX(-50%) rotateY(-90deg); }
+.right { right: 0; transform: translateX(50%) rotateY(90deg); }
