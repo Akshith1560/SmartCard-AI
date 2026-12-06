@@ -62,10 +62,10 @@ export function CardViewer({ card }: { card: CatalogCard }) {
         onPointerUp={() => { drag.current = null }}
       >
         <div ref={model} className={styles.model} style={{ '--finish': card.finish } as CSSProperties}>
-          <div className={styles.back} aria-hidden="true">
+          <div className={styles.back} data-card-back={card.id} aria-hidden="true">
             <span className={styles.stripe} />
             <span className={styles.signature} />
-            <span className={styles.backBrand}>{card.issuer} · {card.network}</span>
+            <span className={styles.backBrand}>{card.name}</span>
           </div>
           <span className={styles.top} aria-hidden="true" />
           <span className={styles.bottom} aria-hidden="true" />

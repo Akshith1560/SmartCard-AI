@@ -66,3 +66,8 @@
 .stripe { position: absolute; inset: 15% 0 auto; height: 24%; background: #111318; }
 .signature { position: absolute; inset: 49% 23% auto 7%; height: 16%; background: repeating-linear-gradient(135deg, #ddd 0 2px, #eee 2px 4px); border-radius: 2px; }
 .backBrand { position: absolute; right: 7%; bottom: 11%; }
+
+.backBrand { left: 7%; text-align: right; }
+.back[data-card-back="amex-low-rate-au"] .signature { left: 12%; right: 29%; }
+.back[data-card-back="amex-true-cashback-sg"] .signature { left: 28%; right: 7%; }
+.back[data-card-back="amex-cashback-everyday"] .backBrand { color: #182530; }

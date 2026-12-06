@@ -91,7 +91,7 @@ export const cards = [
     terms: "https://www.americanexpress.com/au/credit-cards/low-rate-credit-card/",
     artwork: "https://icm.aexp-static.com/Internet/internationalcardshop/en_au/images/cards/The_Low_Rate_Credit_Card_from_American_Express.png",
     artworkNote: "Front shown using the issuer’s published product image.",
-    finish: "#294b66",
+    finish: "#856a32",
     checked: "2026-12-06",
   },
   {
@@ -110,7 +110,7 @@ export const cards = [
     terms: "https://www.americanexpress.com/sg/credit-cards/true-cashback-card/",
     artwork: "https://icm.aexp-static.com/Internet/internationalcardshop/en_sg/images/cards/true-cashback-card.png",
     artworkNote: "Front shown using the issuer’s published product image.",
-    finish: "#294b66",
+    finish: "#404754",
     checked: "2026-12-06",
   },
 ] as const

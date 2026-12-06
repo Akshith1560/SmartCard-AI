@@ -110,8 +110,14 @@ export function SpatialWalletStage({
         : `WebGL2 Balanced${measuredFps ? ` · ${measuredFps}fps` : ''}`
 
   const productName = activeMethod?.card_product?.name ?? activeMethod?.nickname ?? ''
-  if (activeMethod?.type === 'CREDIT_CARD' && /amazon pay.*icici/i.test(productName)) {
-    return <CardViewer key={activeMethod.id} card={cards[0]} />
+  const normalize = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, '')
+  const productKey = normalize(productName)
+  const artwork = activeMethod?.type === 'CREDIT_CARD' && cards.find(card =>
+    normalize(card.name) === productKey ||
+    (card.id === 'amazon-pay-icici' && productKey === 'amazonpayicici'),
+  )
+  if (activeMethod && artwork) {
+    return <CardViewer key={activeMethod.id} card={artwork} />
   }
 
   return (
