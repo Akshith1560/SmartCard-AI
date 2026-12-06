@@ -31,3 +31,10 @@ Every rupee calculation (`net_benefit`, `final_payable_amount`, caps, GST, fuel 
 | 8 | `customer_assistance` | MEDIUM | `parse_purchase_intent`, `recommendation_engine`, `multi_model_router` |
 | 9 | `research_analytics` | HIGH | `anonymized_category_aggregator`, `missed_savings_estimator` |
 | 10 | `quality_assurance` | LOW | `monotonic_rank_verifier`, `net_benefit_identity_check` |
+
+## Financial research: provenance and claim verification
+
+- URL origin classification checks HTTPS, parsed host boundaries and known source domains; terms classification requires an issuer origin and an explicit terms/MITC path marker. A PDF or matching text in an unrelated URL is insufficient.
+- Existing tier identifiers are retained for compatibility. Merchant origin is not proof of an authorized feed, and official origin is not proof of the claim, document content, freshness or redirect destination.
+- The current financial research agent searches the local catalog; it does not fetch submitted source content. Submitted claims therefore remain unverified and are queued for human review even when the origin is classified as official. Do not equate origin classification with live issuer verification.
+- Regression tests: `backend/tests/test_source_provenance.py`. No provider connectivity or deployment success is inferred from this change.
