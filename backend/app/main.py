@@ -2,7 +2,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import text
+from sqlalchemy import or_, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.v1 import router as api_v1_router
@@ -10,6 +10,7 @@ from app.core.config import settings
 from app.db.base import AsyncSessionLocal, create_all_tables, get_db
 from app.db.seed import seed_if_empty
 from app.middleware.security_headers import SecurityAndRateLimitMiddleware
+from app.models.offers import Offer
 
 
 @asynccontextmanager
@@ -18,6 +19,16 @@ async def lifespan(app: FastAPI):
     await create_all_tables()
     async with AsyncSessionLocal() as session:
         await seed_if_empty(session)
+        if settings.ENVIRONMENT == "production":
+            await session.execute(
+                update(Offer).where(
+                    Offer.is_active.is_(True),
+                    or_(
+                        Offer.title.ilike("[demo]%"),
+                        Offer.source_url == "https://smartcard.ai/demo-data",
+                    ),
+                ).values(is_active=False)
+            )
         await session.commit()
     yield
 
