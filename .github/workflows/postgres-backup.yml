@@ -40,7 +40,12 @@ jobs:
             -v "$RUNNER_TEMP/backups:/backups" \
             postgres:18-alpine \
             sh -ec '
-              pg_dump "$DATABASE_PUBLIC_URL" -Fc -Z 9 -f "/backups/smartcard_pg18_${0}.dump"
+              DB_URL=$(printf "%s" "$DATABASE_PUBLIC_URL" | tr -d "\r\n" | sed -e "s/^[[:space:]]*//" -e "s/[[:space:]]*$//" -e "s/^psql[[:space:]]*//" -e "s/^[\"'\'']//" -e "s/[\"'\'']$//" -e "s|^postgresql+asyncpg://|postgresql://|")
+              case "$DB_URL" in
+                postgres://*|postgresql://*) ;;
+                *) echo "::error::DATABASE_PUBLIC_URL must be a postgres:// or postgresql:// URI." >&2; exit 1 ;;
+              esac
+              pg_dump -d "$DB_URL" -Fc -Z 9 -f "/backups/smartcard_pg18_${0}.dump"
               pg_restore --list "/backups/smartcard_pg18_${0}.dump" > /dev/null
             ' "$TS"
           test -s "$RUNNER_TEMP/backups/smartcard_pg18_${TS}.dump"
