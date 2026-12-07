@@ -115,11 +115,14 @@ class SecurityAndRateLimitMiddleware(BaseHTTPMiddleware):
         path = request.url.path
 
         limit = settings.RATE_LIMIT_PER_MINUTE
-        if path.startswith("/api/v1/auth/login") or path.startswith("/api/v1/auth/register"):
+        strict_auth_paths = ("/api/v1/auth/totp/login", "/api/v1/auth/otp/verify", "/api/v1/auth/magic-link/verify")
+        if path in strict_auth_paths:
+            limit = 10
+        elif path.startswith("/api/v1/auth/"):
             limit = max(20, settings.RATE_LIMIT_PER_MINUTE // 2)
 
         if path not in ("/health", "/health/ready", "/openapi.json", "/docs", "/redoc"):
-            bucket_scope = path.split('/')[3] if len(path.split('/')) > 3 else 'root'
+            bucket_scope = path if path in strict_auth_paths else (path.split('/')[3] if len(path.split('/')) > 3 else 'root')
             rate_key = f"{client_ip}:{bucket_scope}"
             if not await self._is_allowed(rate_key, limit):
                 return JSONResponse(

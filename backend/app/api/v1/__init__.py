@@ -6,12 +6,14 @@ from app.api.v1.endpoints import (
     analytics,
     assistant,
     auth,
+    auth_methods,
     ecosystem,
     education,
     financial_intel,
     innovation,
     notifications,
     offers,
+    passkeys,
     payment_intel,
     payment_methods,
     price_platform,
@@ -24,6 +26,8 @@ from app.api.v1.endpoints import (
 
 router = APIRouter()
 router.include_router(auth.router)
+router.include_router(auth_methods.router)
+router.include_router(passkeys.router)
 router.include_router(payment_methods.router)
 router.include_router(recommendations.router)
 router.include_router(offers.router)

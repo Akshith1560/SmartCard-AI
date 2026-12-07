@@ -4,6 +4,8 @@ All SQLAlchemy models imported here so Alembic and Base.metadata.create_all disc
 from app.db.base import Base  # noqa: F401
 
 from app.models.users import AdminUser, User, UserPreferences  # noqa: F401
+from app.models.passkeys import Passkey, PasskeyChallenge  # noqa: F401
+from app.models.auth_methods import AuthChallenge, UserTotp  # noqa: F401
 from app.models.banks import Bank, CardBenefit, CardProduct, RewardProgramme, RewardValuation  # noqa: F401
 from app.models.merchants import Merchant, MerchantCategory  # noqa: F401
 from app.models.payment_methods import PaymentMethod  # noqa: F401

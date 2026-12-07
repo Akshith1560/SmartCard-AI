@@ -39,6 +39,8 @@ class Settings(BaseSettings):
     # Optional Cloud Telemetry / Integrations (never mocked as active unless env configured)
     GOOGLE_CLOUD_PROJECT: Optional[str] = None
     FIREBASE_PROJECT_ID: Optional[str] = None
+    RESEND_API_KEY: Optional[str] = None
+    EMAIL_FROM: str = "SmartCard AI <noreply@smartcard.ai>"
 
     # Rate limiting
     RATE_LIMIT_PER_MINUTE: int = 120

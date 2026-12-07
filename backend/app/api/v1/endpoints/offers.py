@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.config import settings
 from app.core.security import get_current_user, get_optional_current_user
 from app.db.base import get_db
 from app.models.merchants import Merchant
@@ -48,6 +49,8 @@ async def list_offers(
             Offer.verification_status != VerificationStatus.EXPIRED,
         )
     )
+    if settings.ENVIRONMENT == "production":
+        stmt = stmt.where(~Offer.title.startswith("[Demo]"))
     if verified_only:
         stmt = stmt.where(Offer.verification_status == VerificationStatus.VERIFIED)
     elif verification_status and verification_status.upper() != "ALL":
@@ -134,7 +137,7 @@ async def list_offers(
 @router.get("/for-merchant/{merchant_id}", response_model=list[OfferResponse])
 async def offers_for_merchant(merchant_id: UUID, db: AsyncSession = Depends(get_db)):
     now = datetime.now(timezone.utc)
-    res = await db.execute(
+    stmt = (
         select(Offer)
         .options(selectinload(Offer.bank), selectinload(Offer.merchant).selectinload(Merchant.category))
         .where(
@@ -143,6 +146,9 @@ async def offers_for_merchant(merchant_id: UUID, db: AsyncSession = Depends(get_
             (Offer.merchant_id == merchant_id) | (Offer.merchant_id.is_(None)),
         )
     )
+    if settings.ENVIRONMENT == "production":
+        stmt = stmt.where(~Offer.title.startswith("[Demo]"))
+    res = await db.execute(stmt)
     return [OfferResponse.model_validate(o) for o in res.scalars().all()]
 
 
@@ -154,7 +160,7 @@ async def get_offer_detail(offer_id: UUID, db: AsyncSession = Depends(get_db)):
         .where(Offer.id == offer_id)
     )
     offer = res.scalar_one_or_none()
-    if not offer:
+    if not offer or (settings.ENVIRONMENT == "production" and offer.title.startswith("[Demo]")):
         raise HTTPException(status_code=404, detail="Offer not found.")
     return OfferResponse.model_validate(offer)
 

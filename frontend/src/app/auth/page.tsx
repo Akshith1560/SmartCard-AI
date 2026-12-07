@@ -1,34 +1,94 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Lock, Mail, ShieldCheck, Sparkles, User as UserIcon } from 'lucide-react'
+import { KeyRound, Lock, Mail, ShieldCheck, Sparkles, User as UserIcon } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { Input } from '@/components/ui/Input'
 import { SegmentedControl } from '@/components/ui/SegmentedControl'
 import { isDemoModeEnabled, useAuthStore } from '@/lib/stores/authStore'
 import { addPasskey, signInWithPasskey } from '@/lib/api/passkeys'
+import {
+  getAuthCapabilities,
+  loginWithTotp,
+  requestEmailOtp,
+  requestMagicLink,
+  verifyEmailOtp,
+  verifyMagicLink,
+} from '@/lib/api/authMethods'
 import { setStoredTokens } from '@/lib/api/client'
 
 export default function AuthPage() {
   const router = useRouter()
   const { login, register, enterDemoMode, isLoading, error } = useAuthStore()
   const [tab, setTab] = useState<'login' | 'register'>('login')
+  const [loginMethod, setLoginMethod] = useState<'password' | 'otp' | 'magic' | 'totp'>('password')
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [otpCode, setOtpCode] = useState('')
+  const [otpChallengeId, setOtpChallengeId] = useState<string | null>(null)
+  const [totpCode, setTotpCode] = useState('')
   const [fullName, setFullName] = useState('')
   const [dob, setDob] = useState('')
   const [consentData, setConsentData] = useState(true)
   const [passkeyBusy, setPasskeyBusy] = useState(false)
+  const [methodBusy, setMethodBusy] = useState(false)
+  const [emailAuthEnabled, setEmailAuthEnabled] = useState(false)
+  const [infoMessage, setInfoMessage] = useState<string | null>(null)
   const [localError, setLocalError] = useState<string | null>(null)
 
   const passwordStrength =
     password.length >= 12 ? 'Strong' : password.length >= 8 ? 'Moderate' : 'Weak'
 
   const finishSignIn = () => router.push(new URLSearchParams(window.location.search).get('next') === 'wallet' ? '/wallet/add' : '/dashboard')
+
+  const completeTokenSignIn = async (tokens: { access_token: string; refresh_token: string }) => {
+    setStoredTokens(tokens.access_token, tokens.refresh_token)
+    await useAuthStore.getState().initialize()
+    if (!useAuthStore.getState().isAuthenticated) throw new Error('Unable to verify your session.')
+    finishSignIn()
+  }
+
+  useEffect(() => {
+    let active = true
+    getAuthCapabilities()
+      .then((caps) => {
+        if (active) setEmailAuthEnabled(Boolean(caps.email_auth_enabled))
+      })
+      .catch(() => {
+        if (active) setEmailAuthEnabled(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  useEffect(() => {
+    const magicToken = new URLSearchParams(window.location.search).get('magic_token')
+    if (!magicToken) return
+    let active = true
+    setMethodBusy(true)
+    verifyMagicLink(magicToken)
+      .then(async (tokens) => {
+        if (!active) return
+        setStoredTokens(tokens.access_token, tokens.refresh_token)
+        await useAuthStore.getState().initialize()
+        if (!useAuthStore.getState().isAuthenticated) throw new Error('Unable to verify your session.')
+        router.push(new URLSearchParams(window.location.search).get('next') === 'wallet' ? '/wallet/add' : '/dashboard')
+      })
+      .catch((err) => {
+        if (active) setLocalError(err instanceof Error ? err.message : 'Magic link is invalid or expired.')
+      })
+      .finally(() => {
+        if (active) setMethodBusy(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [router])
 
   const handlePasskey = async (enroll = false) => {
     setLocalError(null)
@@ -63,9 +123,36 @@ export default function AuthPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setLocalError(null)
+    setInfoMessage(null)
     if (tab === 'login') {
-      const ok = await login(email, password)
-      if (ok) finishSignIn()
+      if (loginMethod === 'password') {
+        const ok = await login(email, password)
+        if (ok) finishSignIn()
+        return
+      }
+      setMethodBusy(true)
+      try {
+        if (loginMethod === 'otp') {
+          if (!otpChallengeId) {
+            const res = await requestEmailOtp(email)
+            setOtpChallengeId(res.challenge_id)
+            setInfoMessage(res.dev_code ? `One-time code sent (dev preview: ${res.dev_code}).` : 'Check your email for the 6-digit sign-in code.')
+          } else {
+            const tokens = await verifyEmailOtp(otpChallengeId, otpCode)
+            await completeTokenSignIn(tokens)
+          }
+        } else if (loginMethod === 'magic') {
+          const res = await requestMagicLink(email)
+          setInfoMessage(res.dev_token ? `Magic link generated (dev token: ${res.dev_token}).` : 'Magic sign-in link sent to your email.')
+        } else if (loginMethod === 'totp') {
+          const tokens = await loginWithTotp(email, password, totpCode)
+          await completeTokenSignIn(tokens)
+        }
+      } catch (err) {
+        setLocalError(err instanceof Error ? err.message : 'Unable to complete sign-in.')
+      } finally {
+        setMethodBusy(false)
+      }
     } else {
       if (!consentData) {
         setLocalError('Data processing consent is required under DPDP guidelines.')
@@ -116,6 +203,39 @@ export default function AuthPage() {
             </div>
           )}
 
+          {infoMessage && (
+            <div role="status" className="rounded-[12px] border border-primary-500/30 bg-primary-500/10 p-3 text-xs text-primary-700 dark:text-primary-200">
+              {infoMessage}
+            </div>
+          )}
+
+          {tab === 'login' && (
+            <div className={`grid gap-1.5 ${emailAuthEnabled ? 'grid-cols-4' : 'grid-cols-2'}`} role="group" aria-label="Sign-in method">
+              {([
+                ['password', 'Password'],
+                ...(emailAuthEnabled ? ([['otp', 'Email OTP'], ['magic', 'Magic Link']] as const) : []),
+                ['totp', 'TOTP'],
+              ] as const).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => {
+                    setLoginMethod(value)
+                    setLocalError(null)
+                    setInfoMessage(null)
+                  }}
+                  className={`rounded-lg px-2 py-1.5 text-[11px] font-medium transition ${
+                    loginMethod === value
+                      ? 'bg-primary-600 text-white shadow-sm'
+                      : 'bg-black/[0.04] dark:bg-white/[0.06] text-[rgb(var(--text-secondary))] hover:text-[rgb(var(--text-primary))]'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+
           <form onSubmit={handleSubmit} className="space-y-4">
             {tab === 'register' && (
               <>
@@ -146,22 +266,52 @@ export default function AuthPage() {
               leftIcon={<Mail className="w-4 h-4" aria-hidden="true" />}
             />
 
-            <Input
-              label="Password"
-              type="password"
-              required
-              minLength={8}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              leftIcon={<Lock className="w-4 h-4" aria-hidden="true" />}
-              hint={
-                tab === 'register'
-                  ? `Password strength: ${passwordStrength} (minimum 8 characters)`
-                  : isDemoModeEnabled
-                    ? 'Use the separate demo button to try the app without a personal account.'
-                    : undefined
-              }
-            />
+            {(tab === 'register' || loginMethod === 'password' || loginMethod === 'totp') && (
+              <Input
+                label="Password"
+                type="password"
+                required
+                minLength={8}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                leftIcon={<Lock className="w-4 h-4" aria-hidden="true" />}
+                hint={
+                  tab === 'register'
+                    ? `Password strength: ${passwordStrength} (minimum 8 characters)`
+                    : isDemoModeEnabled
+                      ? 'Use the separate demo button to try the app without a personal account.'
+                      : undefined
+                }
+              />
+            )}
+
+            {tab === 'login' && loginMethod === 'otp' && otpChallengeId && (
+              <Input
+                label="6-Digit Email Code"
+                type="text"
+                inputMode="numeric"
+                required
+                minLength={6}
+                maxLength={6}
+                value={otpCode}
+                onChange={(e) => setOtpCode(e.target.value)}
+                leftIcon={<KeyRound className="w-4 h-4" aria-hidden="true" />}
+              />
+            )}
+
+            {tab === 'login' && loginMethod === 'totp' && (
+              <Input
+                label="Authenticator Code (TOTP)"
+                type="text"
+                inputMode="numeric"
+                required
+                minLength={6}
+                maxLength={8}
+                value={totpCode}
+                onChange={(e) => setTotpCode(e.target.value)}
+                leftIcon={<KeyRound className="w-4 h-4" aria-hidden="true" />}
+              />
+            )}
 
             {tab === 'register' && (
               <label className="flex items-start gap-2.5 text-xs text-[rgb(var(--text-secondary))] cursor-pointer">
@@ -178,8 +328,16 @@ export default function AuthPage() {
               </label>
             )}
 
-            <Button type="submit" isLoading={isLoading || passkeyBusy} className="w-full" size="lg">
-              {tab === 'login' ? 'Sign In' : 'Create Free Account'}
+            <Button type="submit" isLoading={isLoading || passkeyBusy || methodBusy} className="w-full" size="lg">
+              {tab === 'register'
+                ? 'Create Free Account'
+                : loginMethod === 'otp'
+                  ? (otpChallengeId ? 'Verify Code & Sign In' : 'Send One-Time Code')
+                  : loginMethod === 'magic'
+                    ? 'Send Magic Sign-In Link'
+                    : loginMethod === 'totp'
+                      ? 'Verify Authenticator & Sign In'
+                      : 'Sign In'}
             </Button>
           </form>
 
