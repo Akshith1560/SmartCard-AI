@@ -536,7 +536,7 @@ async def test_transaction_atomicity_and_alembic_single_head(db_session: AsyncSe
     alembic_cfg.set_main_option("script_location", str(backend_root / "alembic"))
     script = ScriptDirectory.from_config(alembic_cfg)
     heads = script.get_heads()
-    assert heads == ["c3e8f1a4b290"]
+    assert heads == ["d7a4c2e8f103"]
 
     # 2. Transaction atomicity via savepoint rollback
     sentinel_name = f"AtomicRollbackBank-{uuid.uuid4().hex[:8]}"

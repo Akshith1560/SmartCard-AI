@@ -173,3 +173,51 @@ async def test_auth_capabilities_flag(client: AsyncClient, monkeypatch):
     prod_on = await client.get("/api/v1/auth/capabilities")
     assert prod_on.status_code == 200
     assert prod_on.json()["email_auth_enabled"] is True
+
+
+@pytest.mark.asyncio
+async def test_k06_seed_guard_and_credential_rotation(client: AsyncClient, db_session, monkeypatch):
+    from app.core.security import get_password_hash
+    from app.db.seed import run_seed, seed_if_empty
+    from app.models.users import User
+
+    # Ensure seeded emails exist in test DB, then rotate/disable via migration helper
+    seeded_specs = [
+        ("demo@smartcard.ai", "SmartCard@2024"),
+        ("admin@smartcard.ai", "Admin@SmartCard2024"),
+        ("upi.student@smartcard.ai", "Student@UPI2024"),
+    ]
+    for email, pw in seeded_specs:
+        existing = (await db_session.execute(select(User).where(User.email == email))).scalar_one_or_none()
+        if not existing:
+            db_session.add(
+                User(
+                    email=email,
+                    hashed_password=get_password_hash(pw),
+                    full_name=email.split("@")[0],
+                    is_active=True,
+                    is_verified=True,
+                )
+            )
+    await db_session.flush()
+
+    # Rotate & disable all 3 seeded accounts
+    import importlib.util
+    from pathlib import Path
+    mig_path = Path(__file__).resolve().parents[1] / "alembic" / "versions" / "d7a4c2e8f103_disable_seeded_credentials_in_prod.py"
+    spec = importlib.util.spec_from_file_location("k06_mig", mig_path)
+    assert spec and spec.loader
+    mig = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mig)
+    await db_session.run_sync(lambda sync_sess: mig.disable_seeded_accounts_in_connection(sync_sess.connection()))
+    await db_session.flush()
+
+    for email, pw in seeded_specs:
+        resp = await client.post("/api/v1/auth/login", json={"email": email, "password": pw})
+        assert resp.status_code in (401, 403)
+
+    # Seed guard in production refuses to recreate/re-enable
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    await seed_if_empty(db_session)
+    with pytest.raises(RuntimeError, match="forbidden in production"):
+        await run_seed(db_session)
