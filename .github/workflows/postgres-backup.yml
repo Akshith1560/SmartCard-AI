@@ -17,11 +17,13 @@ jobs:
         env:
           HAS_DB_URL: ${{ secrets.DATABASE_PUBLIC_URL != '' }}
           HAS_PASSPHRASE: ${{ secrets.BACKUP_GPG_PASSPHRASE != '' }}
+          HAS_S3_BUCKET: ${{ secrets.BACKUP_S3_BUCKET != '' }}
         run: |
           if [ "$HAS_DB_URL" != "true" ] || [ "$HAS_PASSPHRASE" != "true" ]; then
             echo "::error::Configure GitHub Actions secrets DATABASE_PUBLIC_URL and BACKUP_GPG_PASSPHRASE before running backups."
             exit 1
           fi
+          echo "HAS_S3_BUCKET=$HAS_S3_BUCKET" >> "$GITHUB_ENV"
 
       - name: Create & verify compressed PostgreSQL 18 dump
         env:
@@ -58,7 +60,7 @@ jobs:
           ls -lh "$ENC" "${ENC}.sha256"
 
       - name: Upload encrypted backup to S3 / Cloudflare R2 (when configured)
-        if: ${{ secrets.BACKUP_S3_BUCKET != '' }}
+        if: ${{ env.HAS_S3_BUCKET == 'true' }}
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
@@ -75,7 +77,7 @@ jobs:
           aws s3 cp $ENDPOINT_ARG "$RUNNER_TEMP/backups/smartcard_pg18_${BACKUP_TS}.dump.gpg.sha256" "s3://${BACKUP_S3_BUCKET}/postgres-backups/smartcard_pg18_${BACKUP_TS}.dump.gpg.sha256"
 
       - name: Upload encrypted backup as private workflow artifact (30-day retention)
-        if: ${{ secrets.BACKUP_S3_BUCKET == '' }}
+        if: ${{ env.HAS_S3_BUCKET != 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: smartcard-pg18-backup-${{ env.BACKUP_TS }}
