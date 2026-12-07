@@ -152,3 +152,24 @@ async def test_production_filters_demo_offers(client: AsyncClient, monkeypatch):
     resp = await client.get("/api/v1/offers?limit=100")
     assert resp.status_code == 200
     assert not any(item["title"].startswith("[Demo]") for item in resp.json()["items"])
+
+
+@pytest.mark.asyncio
+async def test_auth_capabilities_flag(client: AsyncClient, monkeypatch):
+    # Non-production enables email auth even without RESEND_API_KEY
+    dev_resp = await client.get("/api/v1/auth/capabilities")
+    assert dev_resp.status_code == 200
+    assert dev_resp.json()["email_auth_enabled"] is True
+
+    # Production without RESEND_API_KEY disables email auth
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    monkeypatch.setattr(settings, "RESEND_API_KEY", None)
+    prod_off = await client.get("/api/v1/auth/capabilities")
+    assert prod_off.status_code == 200
+    assert prod_off.json()["email_auth_enabled"] is False
+
+    # Production with RESEND_API_KEY enables email auth
+    monkeypatch.setattr(settings, "RESEND_API_KEY", "re_test_123")
+    prod_on = await client.get("/api/v1/auth/capabilities")
+    assert prod_on.status_code == 200
+    assert prod_on.json()["email_auth_enabled"] is True

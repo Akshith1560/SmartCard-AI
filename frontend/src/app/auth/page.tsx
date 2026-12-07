@@ -11,6 +11,7 @@ import { SegmentedControl } from '@/components/ui/SegmentedControl'
 import { isDemoModeEnabled, useAuthStore } from '@/lib/stores/authStore'
 import { addPasskey, signInWithPasskey } from '@/lib/api/passkeys'
 import {
+  getAuthCapabilities,
   loginWithTotp,
   requestEmailOtp,
   requestMagicLink,
@@ -35,6 +36,7 @@ export default function AuthPage() {
   const [consentData, setConsentData] = useState(true)
   const [passkeyBusy, setPasskeyBusy] = useState(false)
   const [methodBusy, setMethodBusy] = useState(false)
+  const [emailAuthEnabled, setEmailAuthEnabled] = useState(false)
   const [infoMessage, setInfoMessage] = useState<string | null>(null)
   const [localError, setLocalError] = useState<string | null>(null)
 
@@ -49,6 +51,20 @@ export default function AuthPage() {
     if (!useAuthStore.getState().isAuthenticated) throw new Error('Unable to verify your session.')
     finishSignIn()
   }
+
+  useEffect(() => {
+    let active = true
+    getAuthCapabilities()
+      .then((caps) => {
+        if (active) setEmailAuthEnabled(Boolean(caps.email_auth_enabled))
+      })
+      .catch(() => {
+        if (active) setEmailAuthEnabled(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
 
   useEffect(() => {
     const magicToken = new URLSearchParams(window.location.search).get('magic_token')
@@ -194,11 +210,10 @@ export default function AuthPage() {
           )}
 
           {tab === 'login' && (
-            <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="Sign-in method">
+            <div className={`grid gap-1.5 ${emailAuthEnabled ? 'grid-cols-4' : 'grid-cols-2'}`} role="group" aria-label="Sign-in method">
               {([
                 ['password', 'Password'],
-                ['otp', 'Email OTP'],
-                ['magic', 'Magic Link'],
+                ...(emailAuthEnabled ? ([['otp', 'Email OTP'], ['magic', 'Magic Link']] as const) : []),
                 ['totp', 'TOTP'],
               ] as const).map(([value, label]) => (
                 <button

@@ -6,6 +6,16 @@ export interface TokenPair {
   expires_in: number
 }
 
+export interface AuthCapabilities {
+  passkeys_enabled: boolean
+  totp_enabled: boolean
+  email_auth_enabled: boolean
+}
+
+export function getAuthCapabilities() {
+  return apiRequest<AuthCapabilities>('/auth/capabilities')
+}
+
 export function requestEmailOtp(email: string) {
   return apiRequest<{ challenge_id: string; expires_in: number; dev_code?: string }>('/auth/otp/request', {
     method: 'POST',

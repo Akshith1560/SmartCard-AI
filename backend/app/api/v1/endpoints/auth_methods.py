@@ -106,6 +106,15 @@ class TotpLoginRequest(BaseModel):
     code: str = Field(min_length=6, max_length=8)
 
 
+@router.get("/capabilities")
+async def auth_capabilities():
+    return {
+        "passkeys_enabled": True,
+        "totp_enabled": True,
+        "email_auth_enabled": bool(settings.RESEND_API_KEY) or settings.ENVIRONMENT != "production",
+    }
+
+
 @router.post("/otp/request")
 async def request_email_otp(
     payload: EmailChallengeRequest,
