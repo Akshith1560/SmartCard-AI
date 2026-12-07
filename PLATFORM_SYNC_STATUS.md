@@ -2,7 +2,7 @@
 
 > **Purpose:** Tracks exact commit, schema, and artifact synchronization across local workspaces, GitHub, Railway, Google Drive, and GCP.  
 > **Rule:** No platform is marked `SYNCED` without direct verification.  
-> **Last Verified:** 2026-12-06 (from `#111`, `#115`, `#119`, `#120`, `#121`, `#122`)
+> **Last Verified:** 2026-12-06 (from `#111`, `#115`, `#119`, `#120`, `#121`, `#122`, `#136`, `#137`, `#140`, `#141`, `#142`)
 
 ---
 
@@ -10,7 +10,7 @@
 
 | Platform / Target | Current State / Ref / Timestamp | Sync Status vs Authoritative Branch | Drift / Gap Details |
 |---|---|---|---|
-| **Local Authoritative Repo** (`/home/akshith/.gemini/antigravity/scratch/smartcard-ai-sync-checkout`) | Branch `release/smartcard-v1-unified` (`22aae971` + `b4ee4de3`) | **AUTHORITATIVE WORKING COPY** | `18/18` merge conflicts & `8/8` CodeRabbit PR #8 items resolved; `139/139` pytest, `15/15` Vitest, `32/32` Next.js build, `11/11` research notebooks verified (`#122`); ready for merge commit & push. |
+| **Local Authoritative Repo** (`/home/akshith/.gemini/antigravity/scratch/smartcard-ai-sync-checkout`) | Branch `release/smartcard-v1-unified` (`bee19c5f` + `f6a202d954c1` + `ac7c7c00` rims + `ecosystem`) | **AUTHORITATIVE WORKING COPY** | Recovered `f6a202d954c1_add_passkeys.py` (`140/140` pytest, `0` warnings), integrated `ac7c7c00` light-mode glass rims (`15/15` Vitest, `32/32` build), and verified `GET /api/v1/offers` (`total: 0` in prod). |
 | **GitHub `feature/smartcard-production-transformation`** (PR #8) | `b4ee4de32f697f2e93e89811e1132024b7d16e7c` | **MERGED INTO `release/smartcard-v1-unified`** | Integrated into `release/smartcard-v1-unified` while preserving Phase 1–3 backend/CI/doc invariants (`#115`, `#120`, `#121`, `#122`). |
 | **Local Snapshot Dir** (`/home/akshith/.gemini/antigravity/scratch/smartcard-ai`) | No `.git` directory (`2026-11-30` snapshot) | **STALE / UNTRACKED** | Missing `AGENTS.md`, `32+` docs, `LiquidSurface.tsx`, `SpatialCardCanvas.tsx`, `SpatialWalletStage.tsx`, and `39d3635`/`ae776a0` updates. Do not edit. |
 | **GitHub `main`** | `3b082ff5` | **BEHIND** | Behind `feature/wallet-liquid-glass` (`39d3635e`) and `sync/knowledge-reconciliation-spatial-3d` (`ae776a0e`). Open PRs: `#4`, `#5`, `#6`, `#7` (`#27`). |

@@ -2,7 +2,7 @@
 
 > **Scope:** Next.js `14.2.35` Web Frontend (`frontend/src/`) — `31` App Router `page.tsx` routes (incl. `/card-catalog`, `32` static build targets).  
 > **Related Docs:** [docs/APPLE_DESIGN_AND_GLASS_SYSTEM.md](docs/APPLE_DESIGN_AND_GLASS_SYSTEM.md) · [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md) (`K-01`, `K-06`, `K-08`)  
-> **Last Updated:** 2026-12-06 (from `#53`, `#54`, `#93`, `#97`, `#121`, `#122`)
+> **Last Updated:** 2026-12-06 (from `#53`, `#54`, `#93`, `#97`, `#121`, `#122`, `#140`, `#143`)
 
 ---
 
@@ -44,12 +44,11 @@
 
 ## 4. Unified Branch Build & Verification Status (`release/smartcard-v1-unified`, `#121`, `#122`)
 
-- **Unified Frontend Fixes (`#121`):** Deleted `demoFallback.ts` (`0` imports remain; honest `PanelStatus` states); resolved `11` frontend merge conflicts; fixed `/auth` missing `<h1>` (`h1Count: 1`) and `390x844` overflow; resolved all `6` frontend CodeRabbit items (`client.ts` concurrent 401 refresh serialization, `authStore.ts` `isLoading: false` on missing token, `LiveActivityCapsule.tsx` mobile `320px` width & `focus-visible` ring, `workspace.css` `reduced-transparency` blur disable, `AppShell.tsx` `prefers-reduced-motion` page transition).
-- **Vitest (`npm run test`):** Exit `0` — **15 passed (3 files)** (`#121`, `#122`)
-- **`tsc --noEmit`:** Exit `0` (`#121`, `#122`)
-- **`next lint`:** Exit `0` (`No ESLint warnings or errors`) (`#121`, `#122`)
-- **`next build`:** Exit `0` (`32/32` static pages generated incl. `/card-catalog`; `.next/static` & `public` staged into `.next/standalone/`) (`#121`)
-- **Standalone Production Browser Audit (Pre-Merge `14/30` Routes Inspected, `#59`, `#97`):**
-  - **Phase 2 (`9` routes: `/`, `/dashboard`, `/analyse`, `/wallet`, `/ai-agents`, `/price-intel`, `/innovation-lab`, `/settings`, `/settings/privacy`):** All `HTTP 200`, `22/22` `_next/static/*` loaded on `/ai-agents` hard reload (`0` `ChunkLoadError`, `0` React `#423`), `0` overflow/clipping across `320x720`–`1440x900`, `ArrowLeft`/`ArrowRight` `SegmentedControl` nav & `Build v1.0.0 · dev` verified (`#59`).
-  - **Phase 3 (`5` additional routes: `/analyse/1`, `/analytics`, `/analytics/missed`, `/admin`, `/auth`, `#97`):** All `HTTP 200`, `0` static chunk failures. (`/auth` `<h1>` & `0.4px` overflow at `390x844` were subsequently fixed in `#121`.)
-  - **Pending Post-Merge QA:** Browser re-verification on `release/smartcard-v1-unified` across remaining routes + `/card-catalog`, `Slider.tsx` drag, and `prefers-reduced-motion` media emulation.
+- **Unified Frontend Fixes (`#121`, `#140`):** Deleted `demoFallback.ts` (`0` imports remain; honest `PanelStatus` states); resolved `11` frontend merge conflicts; fixed `/auth` missing `<h1>` (`h1Count: 1`) and `390x844` overflow; integrated `ac7c7c00` light-mode cool glass rims into `frontend/src/styles/workspace.css` (`#140`); updated `ecosystem/page.tsx` with `min-w-0 max-w-full` / `overflow-x-auto`; resolved all `6` frontend CodeRabbit items (`client.ts`, `authStore.ts`, `LiveActivityCapsule.tsx`, `workspace.css`, `AppShell.tsx`).
+- **Vitest (`npm run test`):** Exit `0` — **15 passed (3 files)** (`#140`, `#142`)
+- **`tsc --noEmit`:** Exit `0` (`#140`, `#142`)
+- **`next lint`:** Exit `0` (`No ESLint warnings or errors`) (`#140`, `#142`)
+- **`next build`:** Exit `0` (`32/32` static pages generated incl. `/card-catalog`; `.next/static` & `public` staged into `.next/standalone/`) (`#140`)
+- **Standalone Production Browser Audit (`release/smartcard-v1-unified`, `#59`, `#97`, `#143`):**
+  - **Light-Mode Glass, Controls & FPS (`#143`):** Browser-verified `ac7c7c00` light-mode cool glass rims on `/`, `/wallet`, and `/settings`; verified `Slider.tsx` drag (`145 -> 1602`) & keyboard navigation on `/price-intel`; verified `SegmentedControl` & `/wallet` live Spatial 3D FPS (`65–105 fps`).
+  - **Remaining Minor UI Defect (`#143`):** On `/ecosystem` at `390x844`, the `Filter graph entity types` tablist overflows (`435.83px`).

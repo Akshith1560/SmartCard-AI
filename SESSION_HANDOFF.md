@@ -2,29 +2,26 @@
 
 > **Date:** 2026-12-06  
 > **Authoritative Workspace:** `/home/akshith/.gemini/antigravity/scratch/smartcard-ai-sync-checkout`  
-> **Branch / HEAD:** `release/smartcard-v1-unified` (`22aae971` + `b4ee4de3`, `18/18` conflicts & `8/8` CodeRabbit items resolved)  
+> **Branch / HEAD:** `release/smartcard-v1-unified` (`bee19c5f` + `f6a202d954c1` + `ac7c7c00` rims + `ecosystem`)  
 > **Fixed Targets:** Private V1.0 Release **January 2, 2027** · First Mid Examination **January 5, 2027**
 
 ---
 
 ## 1. What Was Completed on `release/smartcard-v1-unified`
 
-1. **Unified 3-Way Integration (`#115`, `#119`, `#120`, `#121`, `#122`):**
-   - Branched `release/smartcard-v1-unified` from `sync/knowledge-reconciliation-spatial-3d` (`22aae971`) and merged `origin/feature/smartcard-production-transformation` (`b4ee4de3`), resolving all `18/18` merge conflicts semantically and all `8/8` CodeRabbit PR #8 inline review comments (`pii.py` x2, `client.ts`, `authStore.ts`, `LiveActivityCapsule.tsx` x2, `workspace.css`, `AppShell.tsx`).
-2. **Backend, CI & Research Verification (`#120`, `#122`):**
-   - `backend/.venv/bin/pytest backend/tests/ -v > docs/test_logs/unified_pytest.log 2>&1`: **Exit `0` (`139 passed, 0 failed, 0 warnings` in `39.85s`; `@verifier` `40.45s`)**.
-   - `research/.venv/bin/python research/scripts/verify_notebooks.py`: **Exit `0` (`11` notebooks verified, `0` PII)**.
-   - `.github/workflows/ci-cd.yml`: Preserved `backend-postgres-test` (`postgres:18`) + Vitest/frontend/recovery-check jobs for `release/smartcard-v1-unified`.
-3. **Frontend & Apple UI Verification (`#121`, `#122`):**
-   - Deleted `demoFallback.ts` (`0` imports remain; honest `PanelStatus` states), fixed `/auth` `<h1>` & `390x844` overflow, and preserved `webglcontextrestored`, `SegmentedControl` wrapping, `Slider` `onCommit`, and `card-catalog` WebGL2 artwork.
-   - `npm run test` (Vitest): **Exit `0` (`15 passed`, `3` files)**; `tsc --noEmit`: **Exit `0`**; `next lint`: **Exit `0`**; `next build`: **Exit `0` (`32/32` static pages)**.
-4. **Unified Documentation (`#119`, `#123`):**
-   - Resolved `PROJECT_KNOWLEDGE_INDEX.md` and `docs/DEPLOYMENT.md` (`§6` Railway proposal + `§7` `infra/recovery/recovery.py`); audited `docs/FEATURE_INVENTORY.md`; updated `TEST_RESULTS.md`, `PROJECT_STATUS.md`, `PLATFORM_SYNC_STATUS.md`, `docs/KNOWN_ISSUES.md`, `UI_QUALITY_AUDIT.md`, and `SESSION_HANDOFF.md`.
+1. **Alembic `f6a202d954c1` Root Cause & Recovery (`#136`, `#137`, `#141`, `#142`):**
+   - Identified why all 10 recent deploys of `feature/smartcard-production-transformation` failed: live Railway `Postgres` `alembic_version` was stamped at `f6a202d954c1` (`4d7c285` / `0f5762d`), which was missing from `feature/smartcard-production-transformation` and `release/smartcard-v1-unified`.
+   - Recovered `backend/alembic/versions/f6a202d954c1_add_passkeys.py` (`b9c4e1a27d03 -> f6a202d954c1`) and added `test_alembic_fresh_upgrade_head_and_passkey_step`.
+   - `backend/.venv/bin/pytest backend/tests/ -v > docs/test_logs/unified_pytest.log 2>&1`: **Exit `0` (`140 passed, 0 failed, 0 warnings` in `42.88s`; `@verifier` `45.60s`)**.
+2. **Frontend, `ac7c7c00` Glass Rims & Browser Verification (`#140`, `#142`, `#143`):**
+   - Integrated `ac7c7c00` light-mode cool glass rims into `frontend/src/styles/workspace.css` and updated `ecosystem/page.tsx` wrappers; `npm run test` (**15 passed**), `tsc --noEmit` (Exit `0`), `next lint` (Exit `0`), `next build` (**32/32**, Exit `0`).
+   - Browser-verified `ac7c7c00` light-mode glass rims on `/`, `/wallet`, `/settings`; `Slider.tsx` drag (`145 -> 1602`) & keyboard on `/price-intel`; `SegmentedControl` & `/wallet` live FPS (`65–105 fps`). Remaining minor defect: `/ecosystem` `390x844` `Filter graph entity types` tablist overflow (`435.83px`).
+3. **Live Offers Provenance (`#136`, `#142`):**
+   - Confirmed `GET https://backend-production-2a4c75aa.up.railway.app/api/v1/offers` returns `HTTP 200` with `total: 0, items: []` (zero misclassified `VERIFIED` demo offers in live `production`).
 
 ---
 
 ## 2. Immediate Next Actions (Dec 7–16, 2026)
 
-1. **Commit, Push & PR Review:** Commit the unified merge on `release/smartcard-v1-unified`, push to `origin`, and open/review PR into `main`.
-2. **Post-Merge Browser & Accessibility QA:** Run browser + `axe` verification on `release/smartcard-v1-unified` across all routes (including `/card-catalog`, `/auth`, `Slider.tsx` drag, and `prefers-reduced-motion`).
-3. **Backup Drill & Prod Credential Rotation (Urgent `K-06`):** Run `pg_dump -Fc` + `pg_restore` against `SmartCard-AI-pr-7` (or CI `postgres:18`) from a host with `postgresql-client` (v18) and SSH key configured (`BACKUP_AND_RECOVERY_PLAN.md`). Rotate/disable the 3 active seeded `seed.py` accounts on Railway `production` (`#73`) after user approval (`SECURITY_AUDIT.md` §4).
+1. **Fix `/ecosystem` Mobile Tablist Overflow & Commit:** Wrap `Filter graph entity types` tablist (`flex-wrap`) in `ecosystem/page.tsx`, commit & push `release/smartcard-v1-unified`, and merge PR into `main`.
+2. **Backup Drill & Prod Credential Rotation (Urgent `K-06`):** Run `pg_dump -Fc` + `pg_restore` against `SmartCard-AI-pr-7` (or CI `postgres:18`) from a host with `postgresql-client` (v18) and SSH key configured (`BACKUP_AND_RECOVERY_PLAN.md`). Rotate/disable the 3 active seeded `seed.py` accounts on Railway `production` (`#73`) after user approval (`SECURITY_AUDIT.md` §4).

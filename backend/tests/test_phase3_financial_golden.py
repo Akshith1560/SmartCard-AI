@@ -10,6 +10,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from alembic import command
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 from sqlalchemy import select
@@ -535,7 +536,7 @@ async def test_transaction_atomicity_and_alembic_single_head(db_session: AsyncSe
     alembic_cfg.set_main_option("script_location", str(backend_root / "alembic"))
     script = ScriptDirectory.from_config(alembic_cfg)
     heads = script.get_heads()
-    assert len(heads) == 1
+    assert heads == ["f6a202d954c1"]
 
     # 2. Transaction atomicity via savepoint rollback
     sentinel_name = f"AtomicRollbackBank-{uuid.uuid4().hex[:8]}"
@@ -547,3 +548,25 @@ async def test_transaction_atomicity_and_alembic_single_head(db_session: AsyncSe
 
     res = await db_session.execute(select(Bank).where(Bank.name == sentinel_name))
     assert res.scalar_one_or_none() is None
+
+
+def test_alembic_fresh_upgrade_head_and_passkey_step(tmp_path, monkeypatch):
+    """Fresh `alembic upgrade head` and `b9c4e1a27d03 -> f6a202d954c1` both succeed cleanly."""
+    from app.core.config import settings
+
+    backend_root = Path(__file__).resolve().parents[1]
+
+    # 1. Fresh upgrade to head
+    fresh_db = tmp_path / "fresh_head.db"
+    monkeypatch.setattr(settings, "DATABASE_URL", f"sqlite+aiosqlite:///{fresh_db}")
+    cfg_fresh = Config(str(backend_root / "alembic.ini"))
+    cfg_fresh.set_main_option("script_location", str(backend_root / "alembic"))
+    command.upgrade(cfg_fresh, "head")
+
+    # 2. Stepwise upgrade b9c4e1a27d03 -> f6a202d954c1
+    step_db = tmp_path / "step_upgrade.db"
+    monkeypatch.setattr(settings, "DATABASE_URL", f"sqlite+aiosqlite:///{step_db}")
+    cfg_step = Config(str(backend_root / "alembic.ini"))
+    cfg_step.set_main_option("script_location", str(backend_root / "alembic"))
+    command.upgrade(cfg_step, "b9c4e1a27d03")
+    command.upgrade(cfg_step, "f6a202d954c1")

@@ -1,8 +1,8 @@
 # Database Health Report (`DATABASE_HEALTH_REPORT.md`)
 
 > **Service:** Railway `Postgres` (`0c6a9f66-6aa0-423f-a3cc-305ad788eb8b`, `postgres-ssl:18`)  
-> **Schema:** `46` ORM tables + `alembic_version` (Alembic head `b9c4e1a27d03`)  
-> **Last Updated:** 2026-12-05 (from `#50`, `#51`, `#54`)
+> **Schema:** `46+` ORM tables + `alembic_version` (Alembic head `f6a202d954c1`, `7` migrations)  
+> **Last Updated:** 2026-12-06 (from `#50`, `#51`, `#54`, `#136`, `#137`, `#141`, `#142`)
 
 ---
 
@@ -31,4 +31,9 @@
 5. **Test Suite Warning Cleanup (`backend/tests/test_recommendation_engine.py`, `backend/pytest.ini`):**
    - Fixed all 3 SQLAlchemy `SAWarning` autoflush notices by adding `pm` to `db_session` (`db_session.add(pm); await db_session.flush()`).
    - Added `backend/pytest.ini` (`asyncio_default_fixture_loop_scope = function`).
-   - Result: **`67 passed, 0 failed, 0 warnings`** (`docs/test_logs/phase2_pytest.log`).
+   - Result: **`140 passed, 0 failed, 0 warnings`** (`docs/test_logs/unified_pytest.log`, `#141`, `#142`).
+6. **Alembic `f6a202d954c1` Root Cause & Recovery (`#136`, `#137`, `#141`, `#142`):**
+   - **Root Cause:** Live Railway `production` Postgres `alembic_version` was stamped at `f6a202d954c1` from `origin/feature/wallet-liquid-glass` (`4d7c285`) / `origin/design/smartcard-spatial-craft` (`0f5762d`), causing all 10 recent deploys of `feature/smartcard-production-transformation` (lacking `f6a202d954c1_add_passkeys.py`) to fail `PRE_DEPLOY_COMMAND` with `Can't locate revision identified by 'f6a202d954c1'`.
+   - **Fix:** Recovered `backend/alembic/versions/f6a202d954c1_add_passkeys.py` (`b9c4e1a27d03 -> f6a202d954c1`, creating `passkeys` & `passkey_challenges`) onto `release/smartcard-v1-unified` and added `test_alembic_fresh_upgrade_head_and_passkey_step` (`140/140` pass).
+7. **Live Offers Provenance (`#136`, `#142`):**
+   - Verified `GET https://backend-production-2a4c75aa.up.railway.app/api/v1/offers` returns `HTTP 200` with `total: 0, items: []` (zero misclassified `VERIFIED` demo offers in live `production`).
