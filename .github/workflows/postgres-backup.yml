@@ -18,12 +18,14 @@ jobs:
           HAS_DB_URL: ${{ secrets.DATABASE_PUBLIC_URL != '' }}
           HAS_PASSPHRASE: ${{ secrets.BACKUP_GPG_PASSPHRASE != '' }}
           HAS_S3_BUCKET: ${{ secrets.BACKUP_S3_BUCKET != '' }}
+          HAS_BACKUP_REPO: ${{ secrets.BACKUP_GIT_REPO != '' && secrets.BACKUP_GIT_TOKEN != '' }}
         run: |
           if [ "$HAS_DB_URL" != "true" ] || [ "$HAS_PASSPHRASE" != "true" ]; then
             echo "::error::Configure GitHub Actions secrets DATABASE_PUBLIC_URL and BACKUP_GPG_PASSPHRASE before running backups."
             exit 1
           fi
           echo "HAS_S3_BUCKET=$HAS_S3_BUCKET" >> "$GITHUB_ENV"
+          echo "HAS_BACKUP_REPO=$HAS_BACKUP_REPO" >> "$GITHUB_ENV"
 
       - name: Create & verify compressed PostgreSQL 18 dump
         env:
@@ -76,8 +78,27 @@ jobs:
           aws s3 cp $ENDPOINT_ARG "$RUNNER_TEMP/backups/smartcard_pg18_${BACKUP_TS}.dump.gpg" "s3://${BACKUP_S3_BUCKET}/postgres-backups/smartcard_pg18_${BACKUP_TS}.dump.gpg"
           aws s3 cp $ENDPOINT_ARG "$RUNNER_TEMP/backups/smartcard_pg18_${BACKUP_TS}.dump.gpg.sha256" "s3://${BACKUP_S3_BUCKET}/postgres-backups/smartcard_pg18_${BACKUP_TS}.dump.gpg.sha256"
 
+      - name: Push encrypted backup to private GitHub backup repo (when configured)
+        if: ${{ env.HAS_S3_BUCKET != 'true' && env.HAS_BACKUP_REPO == 'true' }}
+        env:
+          BACKUP_GIT_REPO: ${{ secrets.BACKUP_GIT_REPO }}
+          BACKUP_GIT_TOKEN: ${{ secrets.BACKUP_GIT_TOKEN }}
+        run: |
+          set -euo pipefail
+          WORK="$RUNNER_TEMP/backup-repo"
+          git clone --depth 1 "https://x-access-token:${BACKUP_GIT_TOKEN}@github.com/${BACKUP_GIT_REPO}.git" "$WORK" >/dev/null 2>&1
+          mkdir -p "$WORK/postgres-backups"
+          cp "$RUNNER_TEMP/backups/smartcard_pg18_${BACKUP_TS}.dump.gpg" "$WORK/postgres-backups/"
+          cp "$RUNNER_TEMP/backups/smartcard_pg18_${BACKUP_TS}.dump.gpg.sha256" "$WORK/postgres-backups/"
+          cd "$WORK"
+          git config user.name "smartcard-backup-bot"
+          git config user.email "backup-bot@users.noreply.github.com"
+          git add "postgres-backups/smartcard_pg18_${BACKUP_TS}.dump.gpg" "postgres-backups/smartcard_pg18_${BACKUP_TS}.dump.gpg.sha256"
+          git commit -m "backup(pg18): ${BACKUP_TS}"
+          git push origin HEAD >/dev/null 2>&1
+
       - name: Upload encrypted backup as private workflow artifact (30-day retention)
-        if: ${{ env.HAS_S3_BUCKET != 'true' }}
+        if: ${{ env.HAS_S3_BUCKET != 'true' && env.HAS_BACKUP_REPO != 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: smartcard-pg18-backup-${{ env.BACKUP_TS }}
