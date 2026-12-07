@@ -115,7 +115,9 @@ class SecurityAndRateLimitMiddleware(BaseHTTPMiddleware):
         path = request.url.path
 
         limit = settings.RATE_LIMIT_PER_MINUTE
-        if path.startswith("/api/v1/auth/login") or path.startswith("/api/v1/auth/register"):
+        if path in ("/api/v1/auth/totp/login", "/api/v1/auth/otp/verify", "/api/v1/auth/magic-link/verify"):
+            limit = 10
+        elif path.startswith("/api/v1/auth/"):
             limit = max(20, settings.RATE_LIMIT_PER_MINUTE // 2)
 
         if path not in ("/health", "/health/ready", "/openapi.json", "/docs", "/redoc"):

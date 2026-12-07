@@ -56,8 +56,12 @@ export default function AuthPage() {
     let active = true
     setMethodBusy(true)
     verifyMagicLink(magicToken)
-      .then((tokens) => {
-        if (active) return completeTokenSignIn(tokens)
+      .then(async (tokens) => {
+        if (!active) return
+        setStoredTokens(tokens.access_token, tokens.refresh_token)
+        await useAuthStore.getState().initialize()
+        if (!useAuthStore.getState().isAuthenticated) throw new Error('Unable to verify your session.')
+        router.push(new URLSearchParams(window.location.search).get('next') === 'wallet' ? '/wallet/add' : '/dashboard')
       })
       .catch((err) => {
         if (active) setLocalError(err instanceof Error ? err.message : 'Magic link is invalid or expired.')
@@ -68,7 +72,7 @@ export default function AuthPage() {
     return () => {
       active = false
     }
-  }, [])
+  }, [router])
 
   const handlePasskey = async (enroll = false) => {
     setLocalError(null)
