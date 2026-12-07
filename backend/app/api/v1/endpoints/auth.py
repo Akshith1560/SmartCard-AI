@@ -31,6 +31,7 @@ from app.models.notifications import Notification
 from app.models.payment_methods import PaymentMethod
 from app.models.recommendations import PurchaseQuery
 from app.models.users import User, UserPreferences
+from app.services.auth_notifications import record_signin_event
 from app.schemas.schemas import (
     RefreshTokenRequest,
     TokenResponse,
@@ -139,15 +140,8 @@ async def login(
             detail="Account is deactivated.",
         )
 
-    user.last_login_at = datetime.now(timezone.utc)
-    db.add(
-        AuditLog(
-            user_id=user.id,
-            action="user.login",
-            resource_type="user",
-            resource_id=str(user.id),
-            ip_address=request.client.host if request.client else None,
-        )
+    await record_signin_event(
+        db, user, "password", request.client.host if request.client else None
     )
     token_data = {"sub": str(user.id), "email": user.email}
     return TokenResponse(

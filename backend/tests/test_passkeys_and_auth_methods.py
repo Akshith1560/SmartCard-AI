@@ -1,0 +1,154 @@
+import time
+
+import pytest
+from httpx import AsyncClient
+from sqlalchemy import select
+
+from app.api.v1.endpoints.auth_methods import _generate_totp_code
+from app.core.config import settings
+from app.models.notifications import Notification
+
+
+@pytest.mark.asyncio
+async def test_passkey_options_and_origin_guard(client: AsyncClient, db_session):
+    # Unauthenticated register/options must fail
+    unauth = await client.post("/api/v1/auth/passkeys/register/options", json={"password": "Password123!"})
+    assert unauth.status_code == 401
+
+    # Register a user
+    reg = await client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "passkey.user@example.com",
+            "password": "Password123!",
+            "full_name": "Passkey User",
+            "consent_data_processing": True,
+        },
+    )
+    assert reg.status_code == 201
+    token = reg.json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}", "Origin": "http://localhost:3000"}
+
+    # Disallowed origin must be rejected
+    bad_origin = await client.post(
+        "/api/v1/auth/passkeys/login/options",
+        headers={"Origin": "https://evil.example.com"},
+    )
+    assert bad_origin.status_code == 403
+
+    # Login options succeeds with allowed origin
+    login_opts = await client.post(
+        "/api/v1/auth/passkeys/login/options",
+        headers={"Origin": "http://localhost:3000"},
+    )
+    assert login_opts.status_code == 200
+    body = login_opts.json()
+    assert body["challenge_id"]
+    assert body["options"]["rpId"] == "localhost"
+    assert body["options"]["challenge"]
+
+    # Register options with wrong password fails
+    bad_pw = await client.post(
+        "/api/v1/auth/passkeys/register/options",
+        headers=headers,
+        json={"password": "WrongPassword1!"},
+    )
+    assert bad_pw.status_code == 401
+
+    # Register options with right password succeeds
+    reg_opts = await client.post(
+        "/api/v1/auth/passkeys/register/options",
+        headers=headers,
+        json={"password": "Password123!"},
+    )
+    assert reg_opts.status_code == 200
+    assert reg_opts.json()["options"]["rp"]["id"] == "localhost"
+
+    # Invalid challenge on login/verify fails cleanly
+    bad_verify = await client.post(
+        "/api/v1/auth/passkeys/login/verify",
+        json={"challenge_id": "nonexistent", "credential": {"id": "abc", "rawId": "abc"}},
+    )
+    assert bad_verify.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_otp_magic_link_totp_and_signin_notifications(client: AsyncClient, db_session):
+    reg = await client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "methods.user@example.com",
+            "password": "Password123!",
+            "full_name": "Methods User",
+            "consent_data_processing": True,
+        },
+    )
+    assert reg.status_code == 201
+    token = reg.json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    # 1. Email OTP
+    otp_req = await client.post("/api/v1/auth/otp/request", json={"email": "methods.user@example.com"})
+    assert otp_req.status_code == 200
+    cid = otp_req.json()["challenge_id"]
+    dev_code = otp_req.json()["dev_code"]
+
+    wrong_otp = await client.post("/api/v1/auth/otp/verify", json={"challenge_id": cid, "code": "000000"})
+    assert wrong_otp.status_code in (401,)
+
+    ok_otp = await client.post("/api/v1/auth/otp/verify", json={"challenge_id": cid, "code": dev_code})
+    assert ok_otp.status_code == 200
+    assert ok_otp.json()["access_token"]
+
+    # Reuse must fail
+    reuse_otp = await client.post("/api/v1/auth/otp/verify", json={"challenge_id": cid, "code": dev_code})
+    assert reuse_otp.status_code == 400
+
+    # 2. Magic Link
+    ml_req = await client.post("/api/v1/auth/magic-link/request", json={"email": "methods.user@example.com"})
+    assert ml_req.status_code == 200
+    dev_token = ml_req.json()["dev_token"]
+
+    ml_ok = await client.post("/api/v1/auth/magic-link/verify", json={"token": dev_token})
+    assert ml_ok.status_code == 200
+    assert ml_ok.json()["access_token"]
+
+    ml_reuse = await client.post("/api/v1/auth/magic-link/verify", json={"token": dev_token})
+    assert ml_reuse.status_code == 400
+
+    # 3. TOTP setup -> enable -> login -> disable
+    setup = await client.post("/api/v1/auth/totp/setup", headers=headers)
+    assert setup.status_code == 200
+    secret_b32 = setup.json()["secret"]
+    assert "otpauth://totp/" in setup.json()["otpauth_uri"]
+
+    code = _generate_totp_code(secret_b32, int(time.time()) // 30)
+    en = await client.post("/api/v1/auth/totp/enable", headers=headers, json={"code": code})
+    assert en.status_code == 200
+    assert en.json()["enabled"] is True
+
+    totp_login = await client.post(
+        "/api/v1/auth/totp/login",
+        json={"email": "methods.user@example.com", "password": "Password123!", "code": code},
+    )
+    assert totp_login.status_code == 200
+    assert totp_login.json()["access_token"]
+
+    dis = await client.post("/api/v1/auth/totp/disable", headers=headers, json={"code": code})
+    assert dis.status_code == 200
+    assert dis.json()["enabled"] is False
+
+    # 4. Sign-in notifications emitted
+    notifs = (await db_session.execute(select(Notification))).scalars().all()
+    titles = [n.title for n in notifs]
+    assert any("Email One-Time Code" in t for t in titles)
+    assert any("Magic Sign-In Link" in t for t in titles)
+    assert any("Authenticator App (TOTP)" in t for t in titles)
+
+
+@pytest.mark.asyncio
+async def test_production_filters_demo_offers(client: AsyncClient, monkeypatch):
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    resp = await client.get("/api/v1/offers?limit=100")
+    assert resp.status_code == 200
+    assert not any(item["title"].startswith("[Demo]") for item in resp.json()["items"])
