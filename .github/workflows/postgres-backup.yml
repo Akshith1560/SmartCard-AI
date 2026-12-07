@@ -1,0 +1,85 @@
+name: Scheduled Encrypted PostgreSQL 18 Backup
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pg-backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Verify required backup secrets
+        env:
+          HAS_DB_URL: ${{ secrets.DATABASE_PUBLIC_URL != '' }}
+          HAS_PASSPHRASE: ${{ secrets.BACKUP_GPG_PASSPHRASE != '' }}
+        run: |
+          if [ "$HAS_DB_URL" != "true" ] || [ "$HAS_PASSPHRASE" != "true" ]; then
+            echo "::error::Configure GitHub Actions secrets DATABASE_PUBLIC_URL and BACKUP_GPG_PASSPHRASE before running backups."
+            exit 1
+          fi
+
+      - name: Create & verify compressed PostgreSQL 18 dump
+        env:
+          DATABASE_PUBLIC_URL: ${{ secrets.DATABASE_PUBLIC_URL }}
+        run: |
+          set -euo pipefail
+          TS=$(date -u +%Y%m%dT%H%M%SZ)
+          echo "BACKUP_TS=$TS" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/backups"
+          docker run --rm -i \
+            -e DATABASE_PUBLIC_URL \
+            -v "$RUNNER_TEMP/backups:/backups" \
+            postgres:18-alpine \
+            sh -ec '
+              pg_dump "$DATABASE_PUBLIC_URL" -Fc -Z 9 -f "/backups/smartcard_pg18_${0}.dump"
+              pg_restore --list "/backups/smartcard_pg18_${0}.dump" > /dev/null
+            ' "$TS"
+          test -s "$RUNNER_TEMP/backups/smartcard_pg18_${TS}.dump"
+
+      - name: Encrypt dump with AES-256 GPG and compute SHA-256
+        env:
+          BACKUP_GPG_PASSPHRASE: ${{ secrets.BACKUP_GPG_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          DUMP="$RUNNER_TEMP/backups/smartcard_pg18_${BACKUP_TS}.dump"
+          ENC="${DUMP}.gpg"
+          printf '%s' "$BACKUP_GPG_PASSPHRASE" | gpg \
+            --batch --yes --pinentry-mode loopback \
+            --symmetric --cipher-algo AES256 \
+            --passphrase-fd 0 \
+            -o "$ENC" "$DUMP"
+          shred -u "$DUMP" || rm -f "$DUMP"
+          (cd "$RUNNER_TEMP/backups" && sha256sum "smartcard_pg18_${BACKUP_TS}.dump.gpg" > "smartcard_pg18_${BACKUP_TS}.dump.gpg.sha256")
+          ls -lh "$ENC" "${ENC}.sha256"
+
+      - name: Upload encrypted backup to S3 / Cloudflare R2 (when configured)
+        if: ${{ secrets.BACKUP_S3_BUCKET != '' }}
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ secrets.BACKUP_S3_REGION || 'auto' }}
+          BACKUP_S3_BUCKET: ${{ secrets.BACKUP_S3_BUCKET }}
+          BACKUP_S3_ENDPOINT: ${{ secrets.BACKUP_S3_ENDPOINT }}
+        run: |
+          set -euo pipefail
+          ENDPOINT_ARG=""
+          if [ -n "$BACKUP_S3_ENDPOINT" ]; then
+            ENDPOINT_ARG="--endpoint-url $BACKUP_S3_ENDPOINT"
+          fi
+          aws s3 cp $ENDPOINT_ARG "$RUNNER_TEMP/backups/smartcard_pg18_${BACKUP_TS}.dump.gpg" "s3://${BACKUP_S3_BUCKET}/postgres-backups/smartcard_pg18_${BACKUP_TS}.dump.gpg"
+          aws s3 cp $ENDPOINT_ARG "$RUNNER_TEMP/backups/smartcard_pg18_${BACKUP_TS}.dump.gpg.sha256" "s3://${BACKUP_S3_BUCKET}/postgres-backups/smartcard_pg18_${BACKUP_TS}.dump.gpg.sha256"
+
+      - name: Upload encrypted backup as private workflow artifact (30-day retention)
+        if: ${{ secrets.BACKUP_S3_BUCKET == '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: smartcard-pg18-backup-${{ env.BACKUP_TS }}
+          path: |
+            ${{ runner.temp }}/backups/smartcard_pg18_${{ env.BACKUP_TS }}.dump.gpg
+            ${{ runner.temp }}/backups/smartcard_pg18_${{ env.BACKUP_TS }}.dump.gpg.sha256
+          retention-days: 30
