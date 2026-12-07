@@ -311,7 +311,7 @@ export default function EcosystemInnovationsPage() {
       title="Ecosystem Innovations"
       subtitle="Universal Payment Graph, Portable Shopping Passport, Verified Marketplace, Scoped APIs & Global Payment Translator."
     >
-      <div className="overflow-x-auto no-scrollbar pb-1">
+      <div className="min-w-0 max-w-full overflow-x-auto no-scrollbar pb-1">
         <SegmentedControl
           layoutId="ecosystem-tabs"
           ariaLabel="Ecosystem innovations"
@@ -319,11 +319,11 @@ export default function EcosystemInnovationsPage() {
           value={tab}
           onChange={setTab}
           options={[
-            { value: 'graph', label: '102 · Universal Payment Graph' },
-            { value: 'passport', label: '99 · Shopping Passport' },
-            { value: 'marketplace', label: '101 · Benefits Marketplace' },
-            { value: 'apis', label: '100 & 103 · Intelligence APIs' },
-            { value: 'global', label: '104 · Global Payment Translator' },
+            { value: 'graph', label: 'Universal Payment Graph' },
+            { value: 'passport', label: 'Shopping Passport' },
+            { value: 'marketplace', label: 'Benefits Marketplace' },
+            { value: 'apis', label: 'Intelligence APIs' },
+            { value: 'global', label: 'Global Payment Translator' },
           ]}
         />
       </div>
@@ -340,13 +340,13 @@ export default function EcosystemInnovationsPage() {
             ))}
           </div>
 
-          <div className="grid lg:grid-cols-2 gap-6">
-            <Card className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="grid lg:grid-cols-2 gap-6 min-w-0">
+            <Card className="min-w-0 max-w-full space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
                 <h2 className="text-headline flex items-center gap-2">
                   <Network className="w-4 h-4 text-primary-600 dark:text-primary-400" /> Graph Entities
                 </h2>
-                <div className="overflow-x-auto no-scrollbar max-w-full">
+                <div className="min-w-0 max-w-full overflow-x-auto no-scrollbar">
                   <SegmentedControl
                     layoutId="eco-graph-filter"
                     ariaLabel="Filter graph entity types"
@@ -471,8 +471,8 @@ export default function EcosystemInnovationsPage() {
       {/* Feature 101: Benefits Marketplace */}
       {tab === 'marketplace' && mktData && (
         <div className="space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="overflow-x-auto no-scrollbar max-w-full">
+          <div className="flex flex-wrap items-center justify-between gap-3 min-w-0">
+            <div className="min-w-0 max-w-full overflow-x-auto no-scrollbar">
               <SegmentedControl
                 layoutId="eco-mkt-filter"
                 ariaLabel="Filter benefits by category"
@@ -561,8 +561,8 @@ export default function EcosystemInnovationsPage() {
               value={newGrantType}
               onChange={setNewGrantType}
               options={[
-                { value: 'PERSONAL', label: '103 · Personal API' },
-                { value: 'MERCHANT', label: '100 · Merchant API' },
+                { value: 'PERSONAL', label: 'Personal API' },
+                { value: 'MERCHANT', label: 'Merchant API' },
               ]}
             />
             <Input label="Authorized App Name" value={newAppName} onChange={(e) => setNewAppName(e.target.value)} />

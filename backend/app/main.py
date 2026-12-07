@@ -1,7 +1,11 @@
+import os
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -12,13 +16,21 @@ from app.db.seed import seed_if_empty
 from app.middleware.security_headers import SecurityAndRateLimitMiddleware
 
 
+def _should_bootstrap_db() -> bool:
+    """Only auto-create tables and seed outside production unless explicitly opted in."""
+    if settings.ENVIRONMENT.lower() != "production":
+        return True
+    return bool(settings.AUTO_BOOTSTRAP_DB)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings.validate_production_safety()
-    await create_all_tables()
-    async with AsyncSessionLocal() as session:
-        await seed_if_empty(session)
-        await session.commit()
+    if _should_bootstrap_db():
+        await create_all_tables()
+        async with AsyncSessionLocal() as session:
+            await seed_if_empty(session)
+            await session.commit()
     yield
 
 
@@ -38,15 +50,29 @@ app.add_middleware(
 )
 app.add_middleware(SecurityAndRateLimitMiddleware)
 
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_without_input(_: Request, exc: RequestValidationError) -> JSONResponse:
+    # FastAPI echoes the rejected value back by default. A rejected value can be a full card number,
+    # so return only where and why validation failed.
+    errors = [{k: v for k, v in err.items() if k not in ("input", "ctx")} for err in exc.errors()]
+    return JSONResponse(status_code=422, content={"detail": jsonable_encoder(errors)})
+
+
 app.include_router(api_v1_router, prefix="/api/v1")
 
 
 @app.get("/health", tags=["Health"])
 async def health_check():
+    git_sha = os.getenv("GIT_SHA") or os.getenv("RAILWAY_GIT_COMMIT_SHA") or "dev"
+    build_id = os.getenv("BUILD_ID") or os.getenv("RAILWAY_DEPLOYMENT_ID") or "local"
     return {
         "status": "healthy",
         "service": settings.APP_NAME,
         "version": settings.VERSION,
+        "api_version": "v1",
+        "git_sha": git_sha,
+        "build_id": build_id,
         "environment": settings.ENVIRONMENT,
     }
 

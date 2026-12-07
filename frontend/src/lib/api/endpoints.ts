@@ -57,11 +57,24 @@ export const recommendationsApi = {
     }),
   byId: (id: string) => apiRequest<RecommendationQueryResponse>(`/recommendations/${id}`),
   history: () => apiRequest<{ items: Record<string, unknown>[]; total: number }>('/recommendations/history'),
-  compareEmi: (body: Record<string, unknown>) =>
-    apiRequest<EMIComparisonResponse>('/recommendations/emi-compare', {
+  compareEmi: async (body: Record<string, unknown>) => {
+    const result = await apiRequest<EMIComparisonResponse>('/recommendations/emi-compare', {
       method: 'POST',
       body: JSON.stringify(body),
-    }),
+    })
+    // FastAPI serializes Decimal fields as strings. Normalize before arithmetic.
+    for (const key of [
+      'purchase_amount', 'monthly_emi', 'total_payment', 'total_interest', 'processing_fee',
+      'gst_on_processing_fee', 'total_emi_cost', 'full_payment_net_cost', 'emi_additional_cost',
+    ] as const) {
+      const raw: unknown = result[key]
+      if ((typeof raw !== 'number' && typeof raw !== 'string') || String(raw).trim() === '' || !Number.isFinite(Number(raw))) {
+        throw new Error('Incomplete EMI comparison')
+      }
+      result[key] = Number(raw)
+    }
+    return result
+  },
 }
 
 export const offersApi = {

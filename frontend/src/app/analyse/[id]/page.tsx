@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { ArrowLeft, ShieldCheck } from 'lucide-react'
@@ -9,7 +9,7 @@ import { Card } from '@/components/ui/Card'
 import { RecommendationCard } from '@/components/ui/RecommendationCard'
 import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton'
 import { recommendationsApi } from '@/lib/api/endpoints'
-import { computeDemoRecommendations } from '@/lib/api/demoFallback'
+import { PanelStatus, usePanelRequests } from '@/components/ui/PanelStatus'
 import type { RecommendationQueryResponse } from '@/lib/types'
 import { formatINR } from '@/lib/utils'
 
@@ -17,15 +17,13 @@ export default function PurchaseAnalysisDetailPage() {
   const params = useParams()
   const id = String(params?.id || '')
   const [data, setData] = useState<RecommendationQueryResponse | null>(null)
-  const [loading, setLoading] = useState(true)
-
+  const { states, run } = usePanelRequests()
+  // An audit trail must only ever show the stored calculation for this query id — never a substitute.
+  const load = useCallback(() => run('audit', () => recommendationsApi.byId(id), setData, () => setData(null)), [id, run])
   useEffect(() => {
-    recommendationsApi
-      .byId(id)
-      .then(setData)
-      .catch(() => setData(computeDemoRecommendations(25000, 'Amazon India')))
-      .finally(() => setLoading(false))
-  }, [id])
+    void load()
+  }, [load])
+  const loading = states.audit?.phase === 'loading' || !states.audit
 
   return (
     <AppShell
@@ -62,7 +60,9 @@ export default function PurchaseAnalysisDetailPage() {
             ))}
           </div>
         </div>
-      ) : null}
+      ) : (
+        <PanelStatus state={states.audit} empty onRetry={load} idle="No stored calculation exists for this reference." />
+      )}
     </AppShell>
   )
 }

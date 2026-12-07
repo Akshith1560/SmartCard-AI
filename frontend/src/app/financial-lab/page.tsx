@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { Input } from '@/components/ui/Input'
 import { SegmentedControl } from '@/components/ui/SegmentedControl'
+import { PanelStatus, usePanelRequests } from '@/components/ui/PanelStatus'
 import { financialIntelApi } from '@/lib/api/endpoints'
 import { formatDate, formatINR } from '@/lib/utils'
 
@@ -45,61 +46,38 @@ export default function FinancialLabPage() {
   // Efficiency Report (85)
   const [effRes, setEffRes] = useState<Record<string, unknown> | null>(null)
 
-  const runBreakEven = async () => {
-    try {
-      setBeRes(
-        await financialIntelApi.breakEven({
-          additional_fee_or_spend: Number(beFee) || 100,
-          expected_reward_rate_pct: Number(beRate) || 1,
-          unlocked_benefit_inr: Number(beUnlock) || 0,
-        })
-      )
-    } catch {
-      const eff = (Number(beFee) || 1000) * 1.18
-      const net = (Number(beUnlock) || 2400) - eff
-      setBeRes({ effective_cost_with_gst: eff, net_benefit_after_cost: net, is_worthwhile: net > 0, verdict: `Net gain: ₹${net.toFixed(2)}` })
-    }
-  }
-
-  const runSmallPurchase = async () => {
-    try {
-      setSpRes(await financialIntelApi.smallPurchase({ amount: Number(spAmt) || 50, gateway_fee_inr: Number(spFee) || 0 }))
-    } catch {
-      setSpRes({ recommendation: 'Use Zero-Fee UPI', explanation: 'Gateway fee + GST outweighs micro-spend rewards.' })
-    }
-  }
-
-  const runTimelineAndForecast = async () => {
-    financialIntelApi
-      .costTimeline({ amount: Number(tlAmt) || 25000, method_type: 'CREDIT_CARD', instant_discount: 1500, annual_fee: 1000, emi_months: Number(tlEmi) || 0, annual_interest_rate: 15 })
-      .then(setTlRes)
-      .catch(() => {})
-    financialIntelApi
-      .forecast({ monthly_ecommerce: Number(fcEcom) || 0, monthly_food_grocery: Number(fcFood) || 0, monthly_travel: 5000, monthly_utilities: 3000 })
-      .then(setFcRes)
-      .catch(() => {})
-  }
+  const { states, run } = usePanelRequests()
+  const visited = React.useRef(new Set<TabKey>())
+  const runBreakEven = () => run('breakEven', () => financialIntelApi.breakEven({
+    additional_fee_or_spend: Number(beFee), expected_reward_rate_pct: Number(beRate), unlocked_benefit_inr: Number(beUnlock),
+  }), setBeRes, () => setBeRes(null))
+  const runSmallPurchase = () => run('small', () => financialIntelApi.smallPurchase({
+    amount: Number(spAmt), gateway_fee_inr: Number(spFee),
+  }), setSpRes, () => setSpRes(null))
+  const runTimeline = () => run('timeline', () => financialIntelApi.costTimeline({
+    amount: Number(tlAmt), method_type: 'CREDIT_CARD', instant_discount: 1500, annual_fee: 1000, emi_months: Number(tlEmi), annual_interest_rate: 15,
+  }), setTlRes, () => setTlRes(null))
+  const runForecast = () => run('forecast', () => financialIntelApi.forecast({
+    monthly_ecommerce: Number(fcEcom), monthly_food_grocery: Number(fcFood), monthly_travel: 5000, monthly_utilities: 3000,
+  }), setFcRes, () => setFcRes(null))
+  const runTimelineAndForecast = () => { void runTimeline(); void runForecast() }
+  const loadMatrix = () => run('matrix', () => financialIntelApi.compatibilityMatrix(), setMatrixRes, () => setMatrixRes(null))
+  const loadHidden = () => run('hidden', () => financialIntelApi.hiddenCosts(), setHiddenRes, () => setHiddenRes(null))
+  const loadCalendar = () => run('calendar', () => financialIntelApi.opportunityCalendar(), setCalRes, () => setCalRes(null))
+  const loadDevaluation = () => run('devaluation', () => financialIntelApi.devaluationAndChanges(), setDevRes, () => setDevRes(null))
+  const loadEfficiency = () => run('efficiency', () => financialIntelApi.efficiencyReport(), setEffRes, () => setEffRes(null))
 
   useEffect(() => {
-    runBreakEven()
-    runSmallPurchase()
-    runTimelineAndForecast()
-    financialIntelApi.compatibilityMatrix().then(setMatrixRes).catch(() => {})
-    financialIntelApi.hiddenCosts().then(setHiddenRes).catch(() => {})
-    financialIntelApi.opportunityCalendar().then(setCalRes).catch(() => {})
-    financialIntelApi.devaluationAndChanges().then(setDevRes).catch(() => {})
-    financialIntelApi.efficiencyReport().then(setEffRes).catch(() => {
-      setEffRes({
-        efficiency_score: 78,
-        total_spent_inr: 50189,
-        realised_savings_inr: 2072,
-        blended_yield_pct: 4.13,
-        unused_perks: ['HDFC Millennia: ₹21,500 away from waiving ₹1,000 annual fee.'],
-        recommendations: ['Use Checkout Intelligence for spends ≥ ₹2,000.'],
-      })
-    })
+    if (visited.current.has(tab)) return
+    visited.current.add(tab)
+    if (tab === 'breakeven') { void runBreakEven(); void runSmallPurchase() }
+    if (tab === 'timeline') runTimelineAndForecast()
+    if (tab === 'matrix') { void loadMatrix(); void loadHidden() }
+    if (tab === 'calendar') { void loadCalendar(); void loadDevaluation() }
+    if (tab === 'efficiency') void loadEfficiency()
+    // Load only the selected workspace on its first visit.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [tab])
 
   const TABS: { key: TabKey; label: string; icon: React.ElementType }[] = [
     { key: 'breakeven', label: 'Break-Even & Micro-Spend', icon: Scale },
@@ -136,6 +114,7 @@ export default function FinancialLabPage() {
             <Input label="Card Reward Rate (%)" type="number" value={beRate} onChange={(e) => setBeRate(e.target.value)} />
             <Input label="Benefit Unlocked (₹)" type="number" value={beUnlock} onChange={(e) => setBeUnlock(e.target.value)} />
             <Button onClick={runBreakEven} className="w-full">Calculate Break-Even</Button>
+            <PanelStatus state={states.breakEven} empty={!beRes} onRetry={runBreakEven} />
             {beRes && (
               <div className="rounded-xl bg-slate-50 dark:bg-zinc-950/60 p-3.5 text-xs space-y-1">
                 <Badge variant={beRes.is_worthwhile ? 'success' : 'warning'}>{beRes.is_worthwhile ? 'Worthwhile' : 'Caution'}</Badge>
@@ -150,6 +129,7 @@ export default function FinancialLabPage() {
             <Input label="Micro Purchase Amount (₹)" type="number" value={spAmt} onChange={(e) => setSpAmt(e.target.value)} />
             <Input label="Gateway Convenience Fee (₹)" type="number" value={spFee} onChange={(e) => setSpFee(e.target.value)} />
             <Button onClick={runSmallPurchase} variant="outline" className="w-full">Check Fee vs Reward</Button>
+            <PanelStatus state={states.small} empty={!spRes} onRetry={runSmallPurchase} />
             {spRes && (
               <div className="rounded-xl bg-slate-50 dark:bg-zinc-950/60 p-3.5 text-xs space-y-1">
                 <p className="font-bold text-primary-600">{String(spRes.recommendation)}</p>
@@ -169,6 +149,7 @@ export default function FinancialLabPage() {
               <Input label="EMI Months (0 = Full Pay)" type="number" value={tlEmi} onChange={(e) => setTlEmi(e.target.value)} />
             </div>
             <Button onClick={runTimelineAndForecast} className="w-full">Update Timeline & Forecast</Button>
+            <PanelStatus state={states.timeline} empty={!((tlRes?.timeline as unknown[]) || []).length} onRetry={runTimeline} />
             <div className="space-y-2">
               {((tlRes?.timeline as Record<string, unknown>[]) || []).map((step, i) => (
                 <div key={i} className="rounded-xl border border-slate-200 dark:border-zinc-800 p-3 text-xs flex justify-between gap-3">
@@ -190,6 +171,7 @@ export default function FinancialLabPage() {
               <Input label="Monthly E-Com (₹)" type="number" value={fcEcom} onChange={(e) => setFcEcom(e.target.value)} />
               <Input label="Monthly Food/Grocery (₹)" type="number" value={fcFood} onChange={(e) => setFcFood(e.target.value)} />
             </div>
+            <PanelStatus state={states.forecast} empty={!((fcRes?.scenarios as unknown[]) || []).length} onRetry={runForecast} />
             {fcRes && (
               <>
                 <Badge variant="warning">{String(fcRes.label)}</Badge>
@@ -214,8 +196,9 @@ export default function FinancialLabPage() {
 
       {tab === 'matrix' && (
         <div className="space-y-6">
-          <Card className="overflow-x-auto space-y-3">
+          <Card className="min-w-0 max-w-full overflow-x-auto space-y-3">
             <h2 className="text-base font-bold">Benefits Compatibility Matrix</h2>
+            <PanelStatus state={states.matrix} empty={!((matrixRes?.matrix as unknown[]) || []).length} onRetry={loadMatrix} />
             {matrixRes && (
               <table className="w-full text-xs text-left">
                 <thead>
@@ -242,8 +225,9 @@ export default function FinancialLabPage() {
             )}
           </Card>
 
-          <Card className="overflow-x-auto space-y-3">
+          <Card className="min-w-0 max-w-full overflow-x-auto space-y-3">
             <h2 className="text-base font-bold">Hidden Cost Benchmarking</h2>
+            <PanelStatus state={states.hidden} empty={!((hiddenRes?.items as unknown[]) || []).length} onRetry={loadHidden} />
             <table className="w-full text-xs text-left">
               <thead>
                 <tr className="border-b border-slate-200 dark:border-zinc-800">
@@ -274,6 +258,7 @@ export default function FinancialLabPage() {
         <div className="grid lg:grid-cols-2 gap-6">
           <Card className="space-y-3">
             <h2 className="text-base font-bold">Financial Opportunity Calendar</h2>
+            <PanelStatus state={states.calendar} empty={!((calRes?.events as unknown[]) || []).length} onRetry={loadCalendar} />
             <div className="space-y-2.5">
               {((calRes?.events as Record<string, unknown>[]) || []).map((ev, i) => (
                 <div key={i} className="rounded-xl border border-slate-200 dark:border-zinc-800 p-3 text-xs space-y-1">
@@ -291,6 +276,7 @@ export default function FinancialLabPage() {
 
           <Card className="space-y-3">
             <h2 className="text-base font-bold flex items-center gap-2"><ShieldAlert className="w-4 h-4 text-amber-500" /> Devaluation Predictor & History</h2>
+            <PanelStatus state={states.devaluation} empty={!((devRes?.devaluation_predictions as unknown[]) || []).length && !((devRes?.change_history as unknown[]) || []).length} onRetry={loadDevaluation} />
             <div className="space-y-2.5">
               {((devRes?.devaluation_predictions as Record<string, unknown>[]) || []).map((p, i) => (
                 <div key={i} className="rounded-xl bg-slate-50 dark:bg-zinc-950/60 p-3 text-xs flex justify-between items-center gap-2">
@@ -318,6 +304,7 @@ export default function FinancialLabPage() {
         </div>
       )}
 
+      {tab === 'efficiency' && !effRes && <Card><PanelStatus state={states.efficiency} empty onRetry={loadEfficiency} /></Card>}
       {tab === 'efficiency' && effRes && (
         <Card className="max-w-3xl space-y-4">
           <div className="flex items-center justify-between">

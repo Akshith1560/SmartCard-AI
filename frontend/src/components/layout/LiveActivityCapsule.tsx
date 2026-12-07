@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { AnimatePresence, motion } from 'framer-motion'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { Activity, AlertCircle, AlertTriangle, CheckCircle2, ChevronDown, Loader2, Sparkles, Wifi, WifiOff, X } from 'lucide-react'
 import { useActivityStore } from '@/lib/stores/activityStore'
 import { Symbol, SymbolReplace } from '@/components/ui/Symbol'
@@ -10,8 +10,7 @@ import { LiquidSurface } from '@/components/ui/LiquidSurface'
 import { nextgenApi } from '@/lib/api/endpoints'
 import { useAuthStore } from '@/lib/stores/authStore'
 import { useRecommendationStore } from '@/lib/stores/recommendationStore'
-import { SPRING_SNAPPY } from '@/lib/motion'
-import { formatINR } from '@/lib/utils'
+import { cn, formatINR } from '@/lib/utils'
 
 interface HealthSnapshot {
   overall_platform_health?: string
@@ -20,17 +19,22 @@ interface HealthSnapshot {
 }
 
 /**
- * Dynamic Island-inspired Floating Activity Capsule for web chrome.
+ * Island-style activity capsule for web chrome: one glass surface that springs between a pill and a panel.
  * Surfaces live backend health, session mode, and active checkout calculation without obscuring page content.
  * Note: This is a responsive web UI capsule (not native iOS ActivityKit).
  */
 export function LiveActivityCapsule() {
+  const reduceMotion = useReducedMotion()
   const { user, isDemoMode, isAuthenticated } = useAuthStore()
   const { currentResult } = useRecommendationStore()
   const [expanded, setExpanded] = useState(false)
+  const [closing, setClosing] = useState(false)
+  const shellOpen = expanded || closing
   const [health, setHealth] = useState<HealthSnapshot | null>(null)
   const [backendReachable, setBackendReachable] = useState<boolean | null>(null)
   const wrapperRef = useRef<HTMLDivElement>(null)
+  const islandRef = useRef<HTMLElement | null>(null)
+  const [compactWidth, setCompactWidth] = useState<number | undefined>()
   const { activities, dismiss } = useActivityStore()
   const latest = activities[0]
   const running = activities.filter((a) => a.status === 'running').length
@@ -99,51 +103,56 @@ export function LiveActivityCapsule() {
     ? 'Synced'
     : 'Live Engine'
 
-  return (
-    <div ref={wrapperRef} className="relative">
-      <LiquidSurface as="button" type="button" size="compact" fluid
-        onClick={() => setExpanded((v) => !v)}
-        aria-expanded={expanded}
-        aria-label="Live activity status capsule"
-        className="inline-flex items-center gap-1.5 min-h-[36px] px-2.5 sm:px-3 py-1 rounded-full text-[11px] font-semibold tracking-tight transition-all focus-ring cursor-pointer whitespace-nowrap"
-      >
-        <SymbolReplace stateKey={latest ? latest.status : 'idle'}>
-          {latest?.status === 'running' ? (
-            <Symbol icon={Loader2} tone="blue" mode="hierarchical" weight="semibold" size={14} effect="pulse" />
-          ) : latest?.status === 'success' ? (
-            <Symbol icon={CheckCircle2} tone="green" mode="hierarchical" weight="semibold" size={14} effect="scale" effectKey={latest.id} />
-          ) : latest?.status === 'warning' ? (
-            <Symbol icon={AlertTriangle} tone="orange" mode="hierarchical" weight="semibold" size={14} effect="bounce" effectKey={latest.id} />
-          ) : latest?.status === 'error' ? (
-            <Symbol icon={AlertCircle} tone="red" mode="hierarchical" weight="semibold" size={14} effect="bounce" effectKey={latest.id} />
-          ) : (
-            <span
-              className={`w-2 h-2 rounded-full shrink-0 ${backendReachable === false ? 'bg-amber-500' : bestRec ? 'bg-emerald-500' : 'bg-primary-500'}`}
-              aria-hidden="true"
-            />
-          )}
-        </SymbolReplace>
-        <span className={`hidden sm:inline max-w-[170px] truncate ${statusTone}`}>{compactLabel}</span>{running > 1 && <span className="hidden sm:inline text-[10px] tabular-nums text-[rgb(var(--text-tertiary))]">+{running - 1}</span>}
-        <Activity className="w-3.5 h-3.5 sm:hidden text-primary-600 dark:text-primary-400 shrink-0" aria-hidden="true" />
-        <ChevronDown
-          className={`w-3 h-3 text-[rgb(var(--text-tertiary))] transition-transform duration-150 ${expanded ? 'rotate-180' : ''}`}
-          aria-hidden="true"
-        />
-      </LiquidSurface>
+  const toggle = () => {
+    if (expanded) setClosing(true)
+    if (!shellOpen && islandRef.current) setCompactWidth(islandRef.current.offsetWidth)
+    setExpanded((v) => !v)
+  }
 
-      <AnimatePresence>
-        {expanded && (
-          <LiquidSurface size="large" className="fixed sm:absolute right-2 sm:right-0 top-16 sm:top-12 w-[calc(100vw-1rem)] max-w-[320px] rounded-[26px] p-4 z-50 liquid-glass-popover">
-          <motion.div
-            style={{ transformOrigin: 'top right' }}
-            initial={{ opacity: 0, y: 8, scale: 0.9 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 6, scale: 0.96 }}
-            transition={SPRING_SNAPPY}
-            role="dialog"
-            aria-label="SmartCard Live Activity Summary"
-            className="space-y-3 text-xs"
-          >
+  return (
+    <div ref={wrapperRef} className="relative h-9" style={{ minWidth: shellOpen ? compactWidth : undefined }}>
+      <LiquidSurface as="div" size={shellOpen ? 'large' : 'compact'} fluid
+        ref={(node: HTMLElement | null) => { islandRef.current = node }}
+        style={{ borderRadius: shellOpen ? 26 : 18 }}
+        data-island={shellOpen ? 'open' : 'closed'}
+        className={cn(
+          'liquid-glass-island overflow-hidden',
+          shellOpen
+            ? 'liquid-glass-popover island-open z-50 max-sm:fixed max-sm:right-3 max-sm:top-16 max-sm:w-[calc(100vw-1.5rem)] sm:absolute sm:right-0 sm:top-0 sm:w-[320px]'
+            : 'relative inline-flex'
+        )}
+      >
+        <button type="button" onClick={toggle} aria-expanded={expanded} aria-label="Live activity status capsule"
+          className={cn('relative z-[1] inline-flex items-center gap-1.5 min-h-[36px] px-2.5 sm:px-3 py-1 text-[11px] font-semibold tracking-tight rounded-full focus-ring focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500 cursor-pointer whitespace-nowrap', shellOpen && 'w-full rounded-[20px]')}>
+        <SymbolReplace stateKey={latest ? latest.status : 'idle'}>
+            {latest?.status === 'running' ? (
+              <Symbol icon={Loader2} tone="blue" mode="hierarchical" weight="semibold" size={14} effect="pulse" />
+            ) : latest?.status === 'success' ? (
+              <Symbol icon={CheckCircle2} tone="green" mode="hierarchical" weight="semibold" size={14} effect="scale" effectKey={latest.id} />
+            ) : latest?.status === 'warning' ? (
+              <Symbol icon={AlertTriangle} tone="orange" mode="hierarchical" weight="semibold" size={14} effect="bounce" effectKey={latest.id} />
+            ) : latest?.status === 'error' ? (
+              <Symbol icon={AlertCircle} tone="red" mode="hierarchical" weight="semibold" size={14} effect="bounce" effectKey={latest.id} />
+            ) : (
+              <span
+                className={`w-2 h-2 rounded-full shrink-0 ${backendReachable === false ? 'bg-amber-500' : bestRec ? 'bg-emerald-500' : 'bg-primary-500'}`}
+                aria-hidden="true"
+              />
+            )}
+          </SymbolReplace>
+          <span className={`hidden sm:inline max-w-[170px] truncate ${statusTone}`}>{compactLabel}</span>{running > 1 && <span className="hidden sm:inline text-[10px] tabular-nums text-[rgb(var(--text-tertiary))]">+{running - 1}</span>}
+          <Activity className="w-3.5 h-3.5 sm:hidden text-primary-600 dark:text-primary-400 shrink-0" aria-hidden="true" />
+          <ChevronDown
+            className={`w-3 h-3 text-[rgb(var(--text-tertiary))] transition-transform duration-150 ${expanded ? 'rotate-180' : ''}`}
+            aria-hidden="true"
+          />
+        </button>
+        <AnimatePresence initial={false} onExitComplete={() => setClosing(false)}>
+          {expanded && (
+            <motion.div key="panel" role="dialog" aria-label="SmartCard Live Activity Summary"
+              initial={reduceMotion ? false : { opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }} transition={{ duration: reduceMotion ? 0 : 0.18 }}
+              className="relative z-[1] overflow-hidden space-y-3 text-xs px-4 pb-4 pt-1">
             <div className="flex items-center justify-between gap-2 pb-2 border-b border-[rgb(var(--separator)/var(--separator-alpha))]">
               <div className="flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-primary-600 dark:text-primary-400 shrink-0" aria-hidden="true" />
@@ -255,10 +264,10 @@ export function LiveActivityCapsule() {
                 Health &amp; Rules
               </Link>
             </div>
-          </motion.div>
-          </LiquidSurface>
-        )}
-      </AnimatePresence>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </LiquidSurface>
     </div>
   )
 }

@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import React, { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Check, ChevronRight, CreditCard, ShieldCheck, Smartphone, Sparkles, Wallet } from 'lucide-react'
@@ -16,6 +17,8 @@ const CATEGORIES = ['ELECTRONICS', 'FOOD', 'GROCERIES', 'TRAVEL', 'FASHION', 'UT
 export default function OnboardingPage() {
   const router = useRouter()
   const { addMethod } = useWalletStore()
+  const [saveError, setSaveError] = useState('')
+  const [saving, setSaving] = useState(false)
   const [step, setStep] = useState(1)
   const [employment, setEmployment] = useState(PROFILES[1])
   const [ageGroup, setAgeGroup] = useState<'18+' | 'under18'>('18+')
@@ -32,18 +35,27 @@ export default function OnboardingPage() {
 
   const handleFinish = async () => {
     const primaryRail = ageGroup === 'under18' ? 'UPI' : selectedRails[0] || 'UPI'
-    await addMethod({
-      type: primaryRail,
-      nickname: nickname || primaryRail.replace('_', ' '),
-      last4: last4.length === 4 ? last4 : undefined,
-      network: primaryRail === 'UPI' ? 'RUPAY' : 'VISA',
-    })
-    setStep(5)
+    setSaveError('')
+    setSaving(true)
+    try {
+      await addMethod({
+        type: primaryRail,
+        nickname: nickname || primaryRail.replace('_', ' '),
+        last4: last4.length === 4 ? last4 : undefined,
+        network: primaryRail === 'UPI' ? 'RUPAY' : 'VISA',
+      })
+      setStep(5)
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : 'Unable to save your method. Try again.')
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
     <AppShell title="Welcome to SmartCard AI" subtitle="Personalise your payment intelligence in under 60 seconds">
       <div className="max-w-2xl mx-auto space-y-6">
+        {saveError && <p role="alert" className="text-sm text-danger-600">{saveError} <Link href="/auth?next=wallet" className="underline">Sign in</Link></p>}
         {/* Progress bar */}
         <div className="flex items-center gap-2" role="progressbar" aria-valuenow={step} aria-valuemin={1} aria-valuemax={5}>
           {[1, 2, 3, 4, 5].map((s) => (
@@ -198,7 +210,7 @@ export default function OnboardingPage() {
               </div>
               <div className="flex gap-3">
                 <Button variant="outline" onClick={() => setStep(3)}>Back</Button>
-                <Button onClick={handleFinish} rightIcon={<Check className="w-4 h-4" />}>
+                <Button isLoading={saving} onClick={handleFinish} rightIcon={<Check className="w-4 h-4" />}>
                   Complete Setup
                 </Button>
               </div>

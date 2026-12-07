@@ -1,11 +1,9 @@
 'use client'
 
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import {
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   FlaskConical,
   Lock,
   ThumbsUp,
@@ -16,14 +14,14 @@ import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton'
 import { SmartIcon } from '@/components/ui/SmartIcon'
-import { LiquidSurface } from '@/components/ui/LiquidSurface'
+import { SegmentedControl } from '@/components/ui/SegmentedControl'
 import { innovationApi } from '@/lib/api/endpoints'
 import { useAuthStore } from '@/lib/stores/authStore'
 import type { InnovationProposal } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
 export default function InnovationLabPage() {
-  const { isAuthenticated, isOfflineFallback, enterDemoMode } = useAuthStore()
+  const { isAuthenticated, enterDemoMode } = useAuthStore()
   const [proposals, setProposals] = useState<InnovationProposal[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -33,7 +31,6 @@ export default function InnovationLabPage() {
   const [votingId, setVotingId] = useState<string | null>(null)
   const [voteNotice, setVoteNotice] = useState<{ type: 'info' | 'auth' | 'error'; text: string } | null>(null)
 
-  const railRef = useRef<HTMLElement>(null)
 
   const loadProposals = async () => {
     setLoading(true)
@@ -81,13 +78,10 @@ export default function InnovationLabPage() {
     setExpandedIds({})
   }
 
-  const scrollCategories = (dir: 'left' | 'right') => {
-    if (!railRef.current) return
-    railRef.current.scrollBy({ left: dir === 'left' ? -200 : 200, behavior: 'smooth' })
-  }
+
 
   const handleVote = async (p: InnovationProposal) => {
-    if (!isAuthenticated || isOfflineFallback) {
+    if (!isAuthenticated) {
       setVoteNotice({
         type: 'auth',
         text: `Sign in required to save your vote for "${p.title}". Account-bound voting prevents duplicate counting.`,
@@ -136,55 +130,12 @@ export default function InnovationLabPage() {
         </Button>
       }
     >
-      {/* Responsive Liquid Glass Category Filter Rail with Mobile Scroll Controls & Desktop Wrapping */}
-      <div className="flex items-center gap-2 max-w-full min-w-0">
-        <LiquidSurface as="button" type="button" size="compact" fluid
-          aria-label="Scroll categories left"
-          onClick={() => scrollCategories('left')}
-          className="md:hidden min-w-[34px] min-h-[34px] rounded-full inline-flex items-center justify-center shrink-0 focus-ring"
-        >
-          <ChevronLeft className="w-4 h-4" aria-hidden="true" />
-        </LiquidSurface>
-
-        <LiquidSurface
-          ref={railRef}
-          role="tablist"
-          aria-label="Filter proposals by category"
-          size="regular"
-          fluid
-          className="flex md:flex-wrap items-center gap-1.5 p-1.5 rounded-[18px] overflow-x-auto md:overflow-visible no-scrollbar flex-1 min-w-0"
-        >
-          {categories.map((cat) => {
-            const selected = categoryFilter === cat
-            return (
-              <button
-                key={cat}
-                role="tab"
-                type="button"
-                aria-selected={selected}
-                onClick={() => setCategoryFilter(cat)}
-                className={cn(
-                  'shrink-0 whitespace-nowrap min-h-[34px] px-3 rounded-[12px] text-xs font-medium transition-all focus-ring cursor-pointer inline-flex items-center gap-1.5',
-                  selected
-                    ? 'bg-[rgb(var(--bg-surface))] text-primary-700 dark:text-primary-300 font-semibold shadow-card'
-                    : 'text-[rgb(var(--text-secondary))] hover:text-[rgb(var(--text-primary))] hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
-                )}
-              >
-                <span>{cat === 'ALL' ? 'All Proposals' : cat}</span>
-                <span className="text-[10px] opacity-75 tabular-nums">({countFor(cat)})</span>
-              </button>
-            )
-          })}
-        </LiquidSurface>
-
-        <LiquidSurface as="button" type="button" size="compact" fluid
-          aria-label="Scroll categories right"
-          onClick={() => scrollCategories('right')}
-          className="md:hidden min-w-[34px] min-h-[34px] rounded-full inline-flex items-center justify-center shrink-0 focus-ring"
-        >
-          <ChevronRight className="w-4 h-4" aria-hidden="true" />
-        </LiquidSurface>
-      </div>
+      <SegmentedControl
+        ariaLabel="Filter proposals by category"
+        options={categories.map(cat => ({ value: cat, label: `${cat === 'ALL' ? 'All Proposals' : cat} (${countFor(cat)})` }))}
+        value={categoryFilter}
+        onChange={setCategoryFilter}
+      />
 
       {/* Explicit Auth / Idempotent Vote Feedback Bar */}
       {voteNotice && (

@@ -450,6 +450,8 @@ async def get_catalog_quality_audit(db: AsyncSession = Depends(get_db)):
 @router.get("/review-queue")
 async def list_review_queue(
     status_filter: Optional[str] = Query(default=None),
+    # Items hold users' raw research queries and candidate payloads: admins only.
+    _admin_user: User = Depends(get_current_admin_user),
     db: AsyncSession = Depends(get_db),
 ):
     items = await FinancialDataPipeline(db).list_review_items(status_filter=status_filter)

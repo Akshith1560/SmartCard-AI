@@ -26,6 +26,7 @@ export default function AddPaymentMethodPage() {
   const [last4, setLast4] = useState('')
   const [network, setNetwork] = useState('VISA')
   const [pointsBalance, setPointsBalance] = useState('0')
+  const [saveError, setSaveError] = useState('')
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
@@ -41,17 +42,23 @@ export default function AddPaymentMethodPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setSaving(true)
-    await addMethod({
-      type,
-      bank_id: bankId || undefined,
-      card_product_id: cardProductId || undefined,
-      nickname: nickname || selectedProduct?.name || `${type.replace('_', ' ')} Account`,
-      last4: (type === 'CREDIT_CARD' || type === 'DEBIT_CARD') && last4.length === 4 ? last4 : undefined,
-      network: selectedProduct?.network || (type === 'UPI' ? 'RUPAY' : network),
-      reward_points_balance: Number(pointsBalance) || 0,
-    })
-    setSaving(false)
-    router.push('/wallet')
+    setSaveError('')
+    try {
+      await addMethod({
+        type,
+        bank_id: bankId || undefined,
+        card_product_id: cardProductId || undefined,
+        nickname: nickname || selectedProduct?.name || `${type.replace('_', ' ')} Account`,
+        last4: (type === 'CREDIT_CARD' || type === 'DEBIT_CARD') && last4.length === 4 ? last4 : undefined,
+        network: selectedProduct?.network || (type === 'UPI' ? 'RUPAY' : network),
+        reward_points_balance: Number(pointsBalance) || 0,
+      })
+      router.push('/wallet')
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : 'Unable to save your method. Try again.')
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -178,6 +185,7 @@ export default function AddPaymentMethodPage() {
             />
           )}
 
+          {saveError && <p role="alert" className="text-sm text-danger-600">{saveError}</p>}
           <Button type="submit" size="lg" isLoading={saving} className="w-full">
             Save to Smart Wallet
           </Button>

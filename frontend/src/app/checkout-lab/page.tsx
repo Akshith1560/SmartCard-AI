@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import {
   AlertTriangle,
   CheckCircle2,
@@ -21,6 +21,7 @@ import { SmartIcon } from '@/components/ui/SmartIcon'
 import { Card } from '@/components/ui/Card'
 import { Input } from '@/components/ui/Input'
 import { SegmentedControl } from '@/components/ui/SegmentedControl'
+import { PanelStatus, usePanelRequests } from '@/components/ui/PanelStatus'
 import { Select } from '@/components/ui/Select'
 import { Switch } from '@/components/ui/Switch'
 import { paymentIntelApi, shoppingIntelApi } from '@/lib/api/endpoints'
@@ -37,6 +38,16 @@ export default function CheckoutLabPage() {
   const [chkCoupon, setChkCoupon] = useState('SMART500')
   const [chkRes, setChkRes] = useState<Record<string, unknown> | null>(null)
   const [chkLoading, setChkLoading] = useState(false)
+
+  const [checkoutError, setCheckoutError] = useState('')
+  const checkoutRequest = useRef(0)
+
+  function invalidateCheckout() {
+    checkoutRequest.current++
+    setChkRes(null)
+    setCheckoutError('')
+    setChkLoading(false)
+  }
 
   // Acceptance Predictor (72)
   const [accMerch, setAccMerch] = useState('BigBasket')
@@ -77,193 +88,63 @@ export default function CheckoutLabPage() {
   const [loyaltyRes, setLoyaltyRes] = useState<Record<string, unknown> | null>(null)
 
   const runCheckout = async () => {
+    const request = ++checkoutRequest.current
+    const amount = Number(chkAmt)
+    setChkRes(null)
+    if (!Number.isFinite(amount) || amount <= 0 || !chkMerch.trim()) {
+      setCheckoutError('Enter a purchase amount above zero and a merchant.')
+      return
+    }
+    setCheckoutError('')
     setChkLoading(true)
     try {
       const res = await paymentIntelApi.checkoutAnalyze({
-        amount: Number(chkAmt) || 1000,
-        merchant_name: chkMerch,
-        coupon_code: chkCoupon || undefined,
+        amount,
+        merchant_name: chkMerch.trim(),
+        coupon_code: chkCoupon.trim() || undefined,
       })
-      setChkRes(res)
+      if (request === checkoutRequest.current) setChkRes(res)
     } catch {
-      const a = Number(chkAmt) || 25000
-      setChkRes({
-        merchant_name: chkMerch,
-        amount: a,
-        recommended_option: {
-          rail_label: 'HDFC Millennia',
-          net_benefit: Math.min(a * 0.1, 1500),
-          final_payable: a - Math.min(a * 0.1, 1500),
-          confidence: 'HIGH',
-          explanation: 'Demo preview: 10% instant discount capped at ₹1,500.',
-        },
-        stacking_scenarios: [
-          {
-            scenario_name: 'Coupon + Bank Offer (Non-double-counted)',
-            layers: ['1. Coupon on cart', '2. Bank instant discount on net payable'],
-            combined_net_savings: Math.min(a * 0.1, 1500) + (chkCoupon ? 500 : 0),
-            final_payable: a - Math.min(a * 0.1, 1500) - (chkCoupon ? 500 : 0),
-            stacking_rule: 'CONDITIONAL — Bank offer applies on post-coupon net amount.',
-          },
-          {
-            scenario_name: 'Gift Card Balance + Bank Instant Discount',
-            layers: ['Gift voucher checkout', 'Bank discount'],
-            combined_net_savings: 0,
-            final_payable: a,
-            stacking_rule: 'INCOMPATIBLE — Gift balance checkouts exclude bank instant discounts.',
-          },
-        ],
-      })
+      if (request === checkoutRequest.current) setCheckoutError('Checkout offers could not be verified. Check your connection and sign-in, then try again.')
     } finally {
-      setChkLoading(false)
+      if (request === checkoutRequest.current) setChkLoading(false)
     }
   }
 
-  const runAcceptance = async () => {
-    try {
-      setAccRes(await paymentIntelApi.acceptancePredict(accMerch))
-    } catch {
-      setAccRes({
-        merchant_name: accMerch,
-        confidence: 'ESTIMATED',
-        rails: { UPI: true, RUPAY_UPI: true, VISA: true, MASTERCARD: true, AMEX: false, DINERS: false, NET_BANKING: true, WALLETS: true, EMI: true, SPLIT_TENDER: true },
-        notes: 'Demo acceptance estimate — connect backend for live verified registry.',
-        wallet_compatibility: [],
-      })
-    }
-  }
-
-  const runRecovery = async () => {
-    try {
-      setRecRes(
-        await paymentIntelApi.failureRecovery({
-          failure_reason: failCode,
-          failed_method_label: failMethod,
-          merchant_name: 'Amazon India',
-          amount: Number(failAmt) || 1000,
-          amount_debited: debited,
-        })
-      )
-    } catch {
-      setRecRes({
-        failure_code: failCode,
-        probable_cause: 'ACS OTP timeout or gateway session disconnect.',
-        duplicate_charge_risk: debited ? 'HIGH — Verify debit reversal before retrying' : 'LOW',
-        safety_steps: ['Check SMS/statement for pending debit', 'RBI reversal TAT: T+1 UPI / T+5 cards'],
-        safe_alternatives: [{ rank: 1, rail_label: 'HDFC UPI (GPay)', net_benefit: 150, final_payable: Number(failAmt) - 150, why_safe: 'Independent payment rail' }],
-      })
-    }
-  }
-
-  const runFx = async () => {
-    try {
-      setFxRes(
-        await paymentIntelApi.currencyTrap({
-          foreign_amount: Number(fxAmt) || 100,
-          foreign_currency: fxCur,
-          card_fx_markup_pct: Number(fxMarkup) || 0,
-        })
-      )
-    } catch {
-      const f = Number(fxAmt) || 150
-      const base = f * 84.5
-      const mk = base * ((Number(fxMarkup) || 3.5) / 100)
-      const gst = mk * 0.18
-      const fcTotal = base + mk + gst
-      const dcc = base * 1.055
-      setFxRes({
-        foreign_currency: fxCur,
-        spot_inr_equivalent: base,
-        fx_markup_inr: mk,
-        gst_on_markup_inr: gst,
-        pay_in_foreign_currency_total_inr: fcTotal,
-        pay_in_inr_dcc_total_inr: dcc,
-        dcc_extra_cost_inr: dcc - fcTotal,
-        recommended_billing_currency: fxCur,
-        warnings: [`Paying in INR (DCC) costs ₹${(dcc - fcTotal).toFixed(2)} MORE than paying in ${fxCur}.`],
-      })
-    }
-  }
-
-  const runSim = async () => {
-    try {
-      setSimRes(
-        await shoppingIntelApi.checkoutSimulate({
-          merchant_name: simMerch,
-          cart_subtotal: Number(simSub) || 400,
-          has_merchant_membership: simMember,
-        })
-      )
-    } catch {
-      const sub = Number(simSub) || 420
-      const deliv = simMember ? 0 : 39
-      setSimRes({
-        merchant_name: simMerch,
-        cart_subtotal: sub,
-        delivery_fee: deliv,
-        platform_fee: 10,
-        gross_checkout_total: sub + deliv + 10,
-        recommended_payment: { rail_label: 'RUPAY125 / UPI', instant_discount: 0, cashback_and_rewards: 20, final_payable: sub + deliv + 10, net_benefit: 20 },
-        delivery_intelligence: { delivery_note: simMember ? 'Membership waives delivery fee' : 'Membership saves ₹39 delivery fee' },
-        cart_threshold_opportunities: sub < 499 ? [{ offer_title: 'Swiggy RUPAY125', extra_spend_needed: 499 - sub, benefit_unlocked: 125, recommendation: `Add ₹${499 - sub} only if needed — unlocks ₹125 off` }] : [],
-      })
-    }
-  }
-
-  const runReconcile = async () => {
-    try {
-      setRcpRes(
-        await shoppingIntelApi.receiptReconcile({
-          merchant_name: rcpMerch,
-          payment_method_label: 'HDFC Millennia',
-          purchase_amount: Number(rcpAmt) || 1000,
-          actual_discount_or_cashback: Number(rcpApplied) || 0,
-          raw_receipt_text: rcpText,
-        })
-      )
-    } catch {
-      setRcpRes({
-        status: 'SHORTFALL',
-        expected_benefit: 1500,
-        actual_benefit_applied: Number(rcpApplied) || 0,
-        discrepancy_amount: Math.max(0, 1500 - (Number(rcpApplied) || 0)),
-        findings: ['Demo reconciliation: expected ₹1,500 instant discount vs applied amount.'],
-      })
-    }
-  }
-
-  const runRefund = async () => {
-    try {
-      setRefRes(
-        await shoppingIntelApi.refundImpact({
-          original_amount: Number(refOrig) || 1000,
-          refund_amount: Number(refAmt) || 500,
-          original_discount_received: Number(refDisc) || 0,
-          min_offer_threshold: Number(refMin) || undefined,
-        })
-      )
-    } catch {
-      const rem = (Number(refOrig) || 6000) - (Number(refAmt) || 2000)
-      const broken = rem > 0 && rem < (Number(refMin) || 5000)
-      setRefRes({
-        remaining_kept_spend: rem,
-        threshold_broken: broken,
-        discount_clawback_inr: broken ? Number(refDisc) : 200,
-        expected_net_refund_to_source_inr: (Number(refAmt) || 2000) - (broken ? Number(refDisc) : 200),
-        explanation: broken ? 'Remaining spend dropped below offer minimum — full discount claws back.' : 'Proportional clawback.',
-      })
-    }
-  }
+  const { states, run } = usePanelRequests()
+  const visited = useRef(new Set<TabKey>())
+  const runAcceptance = () => run('acceptance', () => paymentIntelApi.acceptancePredict(accMerch), setAccRes, () => setAccRes(null))
+  const runRecovery = () => run('recovery', () => paymentIntelApi.failureRecovery({
+    failure_reason: failCode, failed_method_label: failMethod, merchant_name: 'Amazon India',
+    amount: Number(failAmt), amount_debited: debited,
+  }), setRecRes, () => setRecRes(null))
+  const runFx = () => run('fx', () => paymentIntelApi.currencyTrap({
+    foreign_amount: Number(fxAmt), foreign_currency: fxCur, card_fx_markup_pct: Number(fxMarkup),
+  }), setFxRes, () => setFxRes(null))
+  const runSim = () => run('simulator', () => shoppingIntelApi.checkoutSimulate({
+    merchant_name: simMerch, cart_subtotal: Number(simSub), has_merchant_membership: simMember,
+  }), setSimRes, () => setSimRes(null))
+  const runReconcile = () => run('receipt', () => shoppingIntelApi.receiptReconcile({
+    merchant_name: rcpMerch, payment_method_label: 'HDFC Millennia', purchase_amount: Number(rcpAmt),
+    actual_discount_or_cashback: Number(rcpApplied), raw_receipt_text: rcpText,
+  }), setRcpRes, () => setRcpRes(null))
+  const runRefund = () => run('refund', () => shoppingIntelApi.refundImpact({
+    original_amount: Number(refOrig), refund_amount: Number(refAmt), original_discount_received: Number(refDisc),
+    min_offer_threshold: refMin.trim() ? Number(refMin) : undefined,
+  }), setRefRes, () => setRefRes(null))
+  const loadLoyalty = () => run('loyalty', () => shoppingIntelApi.loyaltyOverlaps(), setLoyaltyRes, () => setLoyaltyRes(null))
 
   useEffect(() => {
-    runCheckout()
-    runAcceptance()
-    runRecovery()
-    runFx()
-    runSim()
-    shoppingIntelApi.loyaltyOverlaps().then(setLoyaltyRes).catch(() => {})
+    if (visited.current.has(tab)) return
+    visited.current.add(tab)
+    if (tab === 'checkout') void runCheckout()
+    if (tab === 'acceptance') void runAcceptance()
+    if (tab === 'recovery') void runRecovery()
+    if (tab === 'fx') void runFx()
+    if (tab === 'simulator') void runSim()
+    if (tab === 'reconcile') void loadLoyalty()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [tab])
 
   const TABS: { key: TabKey; label: string; icon: React.ElementType }[] = [
     { key: 'checkout', label: 'Checkout & Stacking', icon: Layers },
@@ -295,7 +176,7 @@ export default function CheckoutLabPage() {
 
       {tab === 'checkout' && (
         <div className="grid lg:grid-cols-12 gap-6">
-          <Card className="lg:col-span-4 space-y-4 h-fit">
+          <Card className="lg:col-span-4 space-y-4 h-fit" onChangeCapture={invalidateCheckout}>
             <h2 className="text-base font-bold">Checkout & Stacking Input</h2>
             <Input label="Amount (₹)" type="number" value={chkAmt} onChange={(e) => setChkAmt(e.target.value)} />
             <Input label="Merchant" value={chkMerch} onChange={(e) => setChkMerch(e.target.value)} />
@@ -306,6 +187,7 @@ export default function CheckoutLabPage() {
           </Card>
 
           <div className="lg:col-span-8 space-y-4">
+            {checkoutError && <Card role="alert">{checkoutError}</Card>}
             {chkRes && (
               <>
                 <Card className="border-primary-300 dark:border-primary-500/30 space-y-2">
@@ -331,12 +213,13 @@ export default function CheckoutLabPage() {
                   <div className="space-y-3">
                     {((chkRes.stacking_scenarios as Record<string, unknown>[]) || []).map((sc, i) => {
                       const incompat = String(sc.stacking_rule).startsWith('INCOMPATIBLE')
+                      const unconfirmed = sc.combined_net_savings == null
                       return (
                         <div key={i} className="rounded-xl border border-slate-200/80 dark:border-zinc-800 p-4 space-y-1.5">
                           <div className="flex items-center justify-between gap-2">
                             <span className="font-semibold text-sm">{String(sc.scenario_name)}</span>
-                            <Badge variant={incompat ? 'error' : 'success'}>
-                              {incompat ? 'Incompatible' : `Save ${formatINR(Number(sc.combined_net_savings))}`}
+                            <Badge variant={incompat ? 'error' : unconfirmed ? 'warning' : 'success'}>
+                              {incompat ? 'Incompatible' : unconfirmed ? 'Check eligibility' : `Save ${formatINR(Number(sc.combined_net_savings))}`}
                             </Badge>
                           </div>
                           <ul className="text-xs text-slate-500 dark:text-zinc-400 list-disc pl-4">
@@ -363,7 +246,8 @@ export default function CheckoutLabPage() {
             <Button onClick={runAcceptance}>Check Payment Acceptance</Button>
           </Card>
 
-          {accRes && (
+          <PanelStatus state={states.acceptance} empty={!accRes} onRetry={runAcceptance} />
+            {accRes && (
             <Card className="space-y-4">
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <h2 className="text-lg font-bold">{String(accRes.merchant_name)}</h2>
@@ -405,6 +289,7 @@ export default function CheckoutLabPage() {
           </Card>
 
           <Card className="lg:col-span-7 space-y-4">
+            <PanelStatus state={states.recovery} empty={!recRes} onRetry={runRecovery} />
             {recRes && (
               <>
                 <div className="flex items-center gap-2">
@@ -446,6 +331,7 @@ export default function CheckoutLabPage() {
           </Card>
 
           <Card className="lg:col-span-7 space-y-4">
+            <PanelStatus state={states.fx} empty={!fxRes} onRetry={runFx} />
             {fxRes && (
               <>
                 <div className="grid sm:grid-cols-2 gap-4">
@@ -484,6 +370,7 @@ export default function CheckoutLabPage() {
           </Card>
 
           <Card className="lg:col-span-8 space-y-4">
+            <PanelStatus state={states.simulator} empty={!simRes} onRetry={runSim} />
             {simRes && (
               <>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs bg-slate-50 dark:bg-zinc-950/60 p-4 rounded-xl">
@@ -526,6 +413,7 @@ export default function CheckoutLabPage() {
             </div>
             <Input label="Paste Receipt Snippet" value={rcpText} onChange={(e) => setRcpText(e.target.value)} />
             <Button onClick={runReconcile} className="w-full">Reconcile Receipt</Button>
+            <PanelStatus state={states.receipt} empty={!rcpRes} onRetry={runReconcile} />
             {rcpRes && (
               <div className="rounded-xl bg-slate-50 dark:bg-zinc-950/60 p-3.5 text-xs space-y-1.5">
                 <Badge variant={rcpRes.status === 'MATCHED' ? 'success' : 'warning'}>{String(rcpRes.status)}</Badge>
@@ -547,6 +435,7 @@ export default function CheckoutLabPage() {
               <Input label="Offer Min Threshold (₹)" type="number" value={refMin} onChange={(e) => setRefMin(e.target.value)} />
             </div>
             <Button onClick={runRefund} variant="outline" className="w-full">Calculate Refund Clawback</Button>
+            <PanelStatus state={states.refund} empty={!refRes} onRetry={runRefund} />
             {refRes && (
               <div className="rounded-xl bg-slate-50 dark:bg-zinc-950/60 p-3.5 text-xs space-y-1">
                 <p className="font-semibold">Expected Net Refund: {formatINR(Number(refRes.expected_net_refund_to_source_inr))}</p>
@@ -569,7 +458,7 @@ export default function CheckoutLabPage() {
                 ))}
               </div>
             ) : (
-              <p className="text-xs text-slate-500">Loyalty overlap data is not available yet.</p>
+              <PanelStatus state={states.loyalty} empty onRetry={loadLoyalty} />
             )}
           </Card>
         </div>

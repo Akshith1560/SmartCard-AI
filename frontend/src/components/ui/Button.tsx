@@ -5,6 +5,7 @@ import { motion, HTMLMotionProps } from 'framer-motion'
 import { Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { SPRING_SNAPPY } from '@/lib/motion'
+import { releaseStudioLight, trackStudioLight } from '@/lib/studioLight'
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'destructive' | 'outline' | 'accent'
 type ButtonSize = 'sm' | 'md' | 'lg'
@@ -50,6 +51,8 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       rightIcon,
       disabled,
       children,
+      onPointerMove,
+      onPointerLeave,
       ...props
     },
     ref
@@ -60,8 +63,13 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         whileTap={{ scale: disabled || isLoading ? 1 : 0.97 }}
         transition={SPRING_SNAPPY}
         disabled={disabled || isLoading}
+        onPointerMove={(event) => {
+          if (event.pointerType === 'mouse') trackStudioLight(event.currentTarget, event.clientX, event.clientY)
+          onPointerMove?.(event)
+        }}
+        onPointerLeave={(event) => { releaseStudioLight(event.currentTarget); onPointerLeave?.(event) }}
         className={cn(
-          'inline-flex items-center justify-center font-medium tracking-[-0.008em] transition-colors duration-150 focus-ring disabled:opacity-45 disabled:pointer-events-none select-none cursor-pointer',
+          'studio-light inline-flex items-center justify-center font-medium tracking-[-0.008em] transition-colors duration-150 focus-ring disabled:opacity-45 disabled:pointer-events-none select-none cursor-pointer',
           variantStyles[variant],
           sizeStyles[size],
           className

@@ -6,6 +6,7 @@ Never uses float for financial figures.
 """
 from __future__ import annotations
 
+import re
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -331,6 +332,8 @@ class RecommendationEngine:
         Compare Full Payment vs No-Cost / Regular EMI using exact reducing-balance math.
         """
         p = _round2(purchase_amount)
+        if emi_months <= 0:
+            raise ValueError("emi_months must be positive")
         n = emi_months
         monthly_rate = annual_interest_rate / Decimal("12") / Decimal("100")
 
@@ -476,6 +479,19 @@ class RecommendationEngine:
             if pm.card_product_id is None:
                 return False
             if str(pm.card_product_id) not in [str(x) for x in offer.eligible_card_product_ids]:
+                return False
+
+        # Older offer records identify excluded products by name, while wallets
+        # reference the canonical product (nicknames can be changed by users).
+        exclusions = (offer.exclusions or "").casefold()
+        if exclusions and pm.type in {PaymentMethodType.CREDIT_CARD, PaymentMethodType.DEBIT_CARD}:
+            excluded_names = re.sub(r"\b(?:credit|debit) cards?\b", "card", exclusions)
+            if pm.card_product:
+                name = re.sub(r"\b(?:credit|debit) cards?\b", "card", pm.card_product.name.casefold())
+                if re.search(rf"(?<!\w){re.escape(name)}(?!\w)", excluded_names):
+                    return False
+            elif "sbi cashback card" in excluded_names:
+                # Without a product ID an SBI instrument cannot clear this restriction.
                 return False
 
         return True
@@ -725,6 +741,9 @@ class RecommendationEngine:
 
         if card_product.reward_type == RewardType.MILES:
             miles = int((amount / Decimal("100")) * card_product.reward_rate * multiplier)
+            if card_product.reward_cap_monthly and card_product.reward_point_value > 0:
+                max_miles = int(card_product.reward_cap_monthly / card_product.reward_point_value)
+                miles = min(miles, max_miles)
             val = _round2(Decimal(miles) * card_product.reward_point_value * DEFAULT_POINT_REALISABILITY)
             return Decimal("0.00"), miles, val
 

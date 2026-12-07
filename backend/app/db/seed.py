@@ -17,6 +17,7 @@ from decimal import Decimal
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.security import get_password_hash
 from app.db.base import AsyncSessionLocal, create_all_tables
 from app.models.analytics import SavingsRecord, UserTransaction
@@ -61,6 +62,9 @@ from app.models.users import AdminUser, User, UserPreferences
 
 
 async def seed_if_empty(db: AsyncSession) -> None:
+    # Startup must never populate production with public demo credentials or synthetic offers.
+    if settings.ENVIRONMENT.strip().lower() == "production":
+        return
     count = (await db.execute(select(func.count(Bank.id)))).scalar() or 0
     if count > 0:
         return
@@ -68,6 +72,9 @@ async def seed_if_empty(db: AsyncSession) -> None:
 
 
 async def run_seed(db: AsyncSession) -> None:
+    # Defense in depth for direct callers of the demo seeder.
+    if settings.ENVIRONMENT.strip().lower() == "production":
+        raise RuntimeError("Demonstration data seeding is forbidden in production.")
     now = datetime.now(timezone.utc)
 
     # 1. Users (Demo + Admin + UPI-only)
@@ -375,7 +382,7 @@ async def run_seed(db: AsyncSession) -> None:
     def mk_offer(
         title, desc, bank_key, merch_key, pm_types, otype, dtype, dval,
         max_d=None, min_t=None, cats_list=None, excl=None, code=None,
-        card_keys=None, valid_until=None, cond=False, status=VerificationStatus.VERIFIED,
+        card_keys=None, valid_until=None, cond=False, status=VerificationStatus.UNVERIFIED,
         url=None, terms=None,
     ):
         return Offer(
@@ -395,7 +402,9 @@ async def run_seed(db: AsyncSession) -> None:
             valid_from=vf,
             valid_until=valid_until or vu,
             coupon_code=code,
-            terms_and_conditions=terms or "Demo dataset offer. Verify exact T&Cs on official merchant checkout.",
+            # Development fixtures are never issuer-verified: they must not carry a Verified badge
+            # or pass "verified only" filters (see tests/test_production_safety.py).
+            terms_and_conditions=terms or "Development sample offer. Not sourced from an issuer; do not rely on it.",
             source_url=url or (merchants[merch_key].website_url if merch_key else "https://smartcard.ai/demo-data"),
             is_conditional=cond,
             verification_status=status,

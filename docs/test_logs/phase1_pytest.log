@@ -1,0 +1,56 @@
+/home/akshith/.gemini/antigravity/scratch/smartcard-ai-sync-checkout/backend/.venv/lib/python3.13/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+============================= test session starts ==============================
+platform linux -- Python 3.13.5, pytest-9.2.0, pluggy-1.7.0 -- /home/akshith/.gemini/antigravity/scratch/smartcard-ai-sync-checkout/backend/.venv/bin/python3
+cachedir: .pytest_cache
+rootdir: /home/akshith/.gemini/antigravity/scratch/smartcard-ai-sync-checkout/backend
+plugins: anyio-4.16.0, cov-7.1.0, asyncio-1.5.0
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collecting ... collected 33 items
+
+tests/test_ai_ecosystem_and_provenance.py::test_pii_redaction_and_numeric_grounding PASSED [  3%]
+tests/test_ai_ecosystem_and_provenance.py::test_production_secret_safety_guard PASSED [  6%]
+tests/test_ai_ecosystem_and_provenance.py::test_provider_status_truthful_and_health_ready PASSED [  9%]
+tests/test_ai_ecosystem_and_provenance.py::test_router_fallback_and_invocation_telemetry PASSED [ 12%]
+tests/test_ai_ecosystem_and_provenance.py::test_all_10_specialized_agents_run_grounded PASSED [ 15%]
+tests/test_ai_ecosystem_and_provenance.py::test_provenance_audit_review_queue_rbac_and_sync PASSED [ 18%]
+tests/test_ai_ecosystem_and_provenance.py::test_ai_router_live_status_query_sync_errors_and_telemetry_filters PASSED [ 21%]
+tests/test_api_integration_and_security.py::test_health_and_security_headers PASSED [ 24%]
+tests/test_api_integration_and_security.py::test_auth_register_login_and_dpdp_export_delete PASSED [ 27%]
+tests/test_api_integration_and_security.py::test_minor_blocked_from_adding_credit_card PASSED [ 30%]
+tests/test_api_integration_and_security.py::test_full_card_number_rejected_by_validation PASSED [ 33%]
+tests/test_api_integration_and_security.py::test_recommendation_query_emi_and_assistant PASSED [ 36%]
+tests/test_api_integration_and_security.py::test_analytics_rewards_offers_and_innovation_lab PASSED [ 39%]
+tests/test_api_integration_and_security.py::test_innovation_concurrent_upvotes_isolated_sessions PASSED [ 42%]
+tests/test_api_integration_and_security.py::test_admin_rbac_protection_and_offer_verification PASSED [ 45%]
+tests/test_features_105_134.py::test_features_105_to_116_transactions_and_safety PASSED [ 48%]
+tests/test_features_105_134.py::test_features_117_to_122_price_intelligence PASSED [ 51%]
+tests/test_features_105_134.py::test_features_123_to_134_experience_and_platform PASSED [ 54%]
+tests/test_features_71_104.py::test_features_71_to_75_payment_intelligence PASSED [ 57%]
+tests/test_features_71_104.py::test_features_76_to_85_financial_intelligence PASSED [ 60%]
+tests/test_features_71_104.py::test_features_86_to_91_shopping_intelligence PASSED [ 63%]
+tests/test_features_71_104.py::test_features_92_to_98_trust_and_protection PASSED [ 66%]
+tests/test_features_71_104.py::test_features_99_to_104_ecosystem_innovations PASSED [ 69%]
+tests/test_recommendation_engine.py::test_cashback_cap_enforced PASSED   [ 72%]
+tests/test_recommendation_engine.py::test_minimum_transaction_excludes_offer PASSED [ 75%]
+tests/test_recommendation_engine.py::test_expired_and_ineligible_offers_excluded PASSED [ 78%]
+tests/test_recommendation_engine.py::test_reward_point_conversion_and_realisability PASSED [ 81%]
+tests/test_recommendation_engine.py::test_emi_reducing_balance_and_gst_on_processing_fee PASSED [ 84%]
+tests/test_recommendation_engine.py::test_fuel_surcharge_and_gst_deducted_when_no_waiver PASSED [ 87%]
+tests/test_recommendation_engine.py::test_minor_safe_mode_blocks_credit_cards PASSED [ 90%]
+tests/test_recommendation_engine.py::test_no_card_user_and_missing_data_honesty PASSED [ 93%]
+tests/test_recommendation_engine.py::test_conflicting_offers_no_double_counting_and_highest_wins PASSED [ 96%]
+tests/test_recommendation_engine.py::test_flipkart_offer_excludes_sbi_cashback_even_after_rename PASSED [100%]
+
+=============================== warnings summary ===============================
+tests/test_recommendation_engine.py::test_cashback_cap_enforced
+  <sys>:0: SAWarning: Object of type <PaymentMethod> not in session, add operation along 'CardProduct.payment_methods' will not proceed
+
+tests/test_recommendation_engine.py::test_reward_point_conversion_and_realisability
+tests/test_recommendation_engine.py::test_fuel_surcharge_and_gst_deducted_when_no_waiver
+  <sys>:0: SAWarning: Object of type <PaymentMethod> not in session, add operation along 'CardProduct.payment_methods' will not proceed (This warning originated from the Session 'autoflush' process, which was invoked automatically in response to a user-initiated operation. Consider using ``no_autoflush`` context manager if this warning happened while initializing objects.)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================= 33 passed, 3 warnings in 28.97s ========================

@@ -3,16 +3,16 @@
 import { create } from 'zustand'
 import { walletApi } from '@/lib/api/endpoints'
 import { getStoredToken } from '@/lib/api/client'
-import { useAuthStore } from '@/lib/stores/authStore'
-import { DEMO_BANKS, DEMO_CARD_PRODUCTS, DEMO_PAYMENT_METHODS } from '@/lib/api/demoFallback'
 import type { Bank, CardProduct, PaymentMethod } from '@/lib/types'
 
 interface WalletState {
   methods: PaymentMethod[]
   banks: Bank[]
   cardProducts: CardProduct[]
+  /** Always false: the wallet never shows fabricated payment methods. Kept for API compatibility. */
   isDemoMode: boolean
   isLoading: boolean
+  loadError: string | null
   fetchWallet: () => Promise<void>
   fetchCatalog: () => Promise<void>
   addMethod: (payload: Record<string, unknown>) => Promise<PaymentMethod>
@@ -21,77 +21,50 @@ interface WalletState {
 
 export const useWalletStore = create<WalletState>((set, get) => ({
   methods: [],
+  loadError: null,
   banks: [],
   cardProducts: [],
   isDemoMode: false,
   isLoading: false,
 
   fetchWallet: async () => {
-    if (!getStoredToken()) {
-      const { isOfflineFallback } = useAuthStore.getState()
-      set({
-        methods: isOfflineFallback ? DEMO_PAYMENT_METHODS : [],
-        isDemoMode: isOfflineFallback,
-        isLoading: false,
-      })
+    const token = getStoredToken()
+    if (!token) {
+      set({ methods: [], loadError: null, isDemoMode: false, isLoading: false })
       return
     }
-    set({ isLoading: true })
+    set({ isLoading: true, loadError: null })
     try {
       const methods = await walletApi.list()
+      if (getStoredToken() !== token) return
       set({ methods, isDemoMode: false, isLoading: false })
     } catch {
-      const { isOfflineFallback } = useAuthStore.getState()
-      set({
-        methods: isOfflineFallback ? DEMO_PAYMENT_METHODS : [],
-        isDemoMode: isOfflineFallback,
-        isLoading: false,
-      })
+      if (getStoredToken() === token) {
+        set({ methods: [], isLoading: false, loadError: 'Your wallet could not be loaded. Try again.' })
+      }
     }
   },
 
   fetchCatalog: async () => {
     try {
-      const [banks, cardProducts] = await Promise.all([
-        walletApi.banks(),
-        walletApi.cardProducts(),
-      ])
+      const [banks, cardProducts] = await Promise.all([walletApi.banks(), walletApi.cardProducts()])
       set({ banks, cardProducts })
     } catch {
-      set({ banks: DEMO_BANKS, cardProducts: DEMO_CARD_PRODUCTS })
+      // Keep the catalog empty rather than inventing bank or card-product terms.
+      set({ banks: [], cardProducts: [], loadError: 'The card catalog could not be loaded. Try again.' })
     }
   },
 
+  // A method appears in the wallet only after the server has stored it.
   addMethod: async (payload) => {
-    try {
-      const created = await walletApi.add(payload)
-      set({ methods: [created, ...get().methods] })
-      return created
-    } catch {
-      const fallback: PaymentMethod = {
-        id: `demo-${Date.now()}`,
-        type: (payload.type as PaymentMethod['type']) || 'UPI',
-        nickname: (payload.nickname as string) || 'New Payment Method',
-        last4: (payload.last4 as string) || null,
-        network: (payload.network as PaymentMethod['network']) || 'RUPAY',
-        annual_spend_ytd: 0,
-        reward_points_balance: 0,
-        is_active: true,
-        created_at: new Date().toISOString(),
-        bank: get().banks.find((b) => b.id === payload.bank_id) || DEMO_BANKS[0],
-        card_product: get().cardProducts.find((c) => c.id === payload.card_product_id) || null,
-      }
-      set({ methods: [fallback, ...get().methods], isDemoMode: true })
-      return fallback
-    }
+    if (!getStoredToken()) throw new Error('Sign in to save a payment method to your wallet.')
+    const created = await walletApi.add(payload)
+    set({ methods: [created, ...get().methods] })
+    return created
   },
 
   removeMethod: async (id) => {
-    try {
-      await walletApi.remove(id)
-    } catch {
-      // demo fallback removal below
-    }
+    await walletApi.remove(id)
     set({ methods: get().methods.filter((m) => m.id !== id) })
   },
 }))

@@ -20,6 +20,8 @@ import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { Badge } from '@/components/ui/Badge'
 import { SPRING_SMOOTH } from '@/lib/motion'
+import { WalletArtwork } from '@/components/layout/WalletArtwork'
+import studio from './wallet/Wallet.module.css'
 import { LiquidSurface } from '@/components/ui/LiquidSurface'
 
 const FEATURES = [
@@ -78,7 +80,12 @@ export default function LandingPage() {
   const [openFaq, setOpenFaq] = useState<number | null>(0)
 
   return (
-    <div className="min-h-screen bg-[rgb(var(--bg-canvas))] text-[rgb(var(--text-primary))]">
+    <div className="min-h-screen smart-color-canvas text-[rgb(var(--text-primary))]"
+      onPointerMove={event => {
+        if (event.pointerType !== 'mouse' || !window.matchMedia('(prefers-reduced-motion: no-preference)').matches) return
+        event.currentTarget.style.setProperty('--canvas-x', `${event.clientX}px`)
+        event.currentTarget.style.setProperty('--canvas-y', `${event.clientY}px`)
+      }}>
       {/* Floating Translucent Navbar */}
       <LiquidSurface as="header" size="large" className="sticky top-0 z-30 border-b border-black/[0.06] dark:border-white/[0.08] liquid-header">
         <div className="max-w-6xl mx-auto px-4 sm:px-8 min-h-[64px] flex items-center justify-between gap-4">
@@ -123,43 +130,23 @@ export default function LandingPage() {
         </div>
       </LiquidSurface>
 
-      {/* Editorial Hero */}
-      <section className="relative overflow-hidden gradient-mesh pt-16 pb-20 sm:pt-24 sm:pb-28">
-        <div className="max-w-4xl mx-auto px-4 sm:px-8 text-center space-y-6">
-          <Badge variant="primary" className="px-3.5 py-1 text-xs">
-            Universal Payment Intelligence for India
-          </Badge>
-
-          <motion.h1
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={SPRING_SMOOTH}
-            className="text-4xl sm:text-6xl font-bold tracking-[-0.032em] text-[rgb(var(--text-primary))] leading-[1.08]"
-          >
-            Pay Smarter.{' '}
-            <span className="gradient-text-primary">Save More.</span> Every Time.
-          </motion.h1>
-
-          <p className="text-base sm:text-xl text-[rgb(var(--text-secondary))] max-w-2xl mx-auto leading-relaxed">
-            One purchase. Every possible payment option. One intelligent recommendation—calculated
-            in real net rupees after caps, fees, GST, and point realisability.
-          </p>
-
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-            <Link href="/analyse">
-              <Button size="lg" rightIcon={<ArrowRight className="w-4 h-4" aria-hidden="true" />}>
-                Analyse a Purchase Free
-              </Button>
-            </Link>
-            <Link href="/onboarding">
-              <Button size="lg" variant="outline">
-                Set Up Smart Wallet
-              </Button>
-            </Link>
+      <section className="max-w-6xl mx-auto px-4 sm:px-8 pt-5 sm:pt-8">
+        <div className={studio.studio}>
+          <div>
+            <h1 className="text-[clamp(42px,5.8vw,82px)] font-semibold leading-[0.99] tracking-[-0.065em]">
+              Which way<br />to pay?
+            </h1>
+            <p className="mt-5">Compare the cards, UPI and wallets you already use. See what you save in rupees after fees and rewards.</p>
+            <div className="flex flex-wrap items-center gap-4 mt-6">
+              <Link href="/analyse" className={studio.action + ' focus-ring'}>Compare a purchase <ArrowRight size={16} /></Link>
+              <Link href="/wallet" className="py-3 text-sm font-semibold focus-ring">Open wallet</Link>
+            </div>
           </div>
-
+          <div className={studio.art}><WalletArtwork /></div>
+        </div>
+        <div>
           {/* Grounded Math Preview */}
-          <Card variant="elevated" className="mt-10 max-w-2xl mx-auto text-left">
+          <Card variant="elevated" className="mt-6 text-left">
             <div className="flex items-center justify-between border-b border-black/[0.06] dark:border-white/[0.08] pb-4 gap-3 flex-wrap">
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[rgb(var(--text-secondary))]">
@@ -167,7 +154,7 @@ export default function LandingPage() {
                 </p>
                 <p className="text-title-2 mt-1 tabular-nums">Purchase: ₹25,000</p>
               </div>
-              <Badge variant="success">Verified Offer Math</Badge>
+              <Badge variant="success">Illustrative example</Badge>
             </div>
             <div className="grid sm:grid-cols-3 gap-3.5 pt-4 text-sm">
               <div className="rounded-[14px] bg-accent-500/10 border border-accent-500/25 p-3.5">
@@ -273,7 +260,7 @@ export default function LandingPage() {
         <div className="text-center mb-10">
           <h2 className="text-title-1">Why SmartCard AI Outperforms Legacy Apps</h2>
         </div>
-        <Card className="overflow-x-auto p-0">
+        <Card className="min-w-0 max-w-full overflow-x-auto p-0">
           <table className="w-full text-sm text-left">
             <thead className="border-b border-black/[0.06] dark:border-white/[0.08] bg-[rgb(var(--bg-surface-sub))] text-xs">
               <tr>

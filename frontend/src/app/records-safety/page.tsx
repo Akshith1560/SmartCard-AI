@@ -23,6 +23,7 @@ import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { Input } from '@/components/ui/Input'
 import { SegmentedControl } from '@/components/ui/SegmentedControl'
+import { PanelStatus, usePanelRequests } from '@/components/ui/PanelStatus'
 import { Select } from '@/components/ui/Select'
 import { Switch } from '@/components/ui/Switch'
 import { nextgenApi } from '@/lib/api/endpoints'
@@ -134,65 +135,25 @@ export default function RecordsSafetyPage() {
   const [scams, setScams] = useState<Record<string, unknown>[]>([])
   const [quizFeedback, setQuizFeedback] = useState<Record<string, Record<string, unknown>>>({})
 
-  const loadVault = async (q = vaultSearch, rtype = vaultTypeFilter) => {
-    try {
-      const items = await nextgenApi.listVault(q || undefined, rtype || undefined)
-      setVaultItems(items)
-    } catch {
-      setVaultItems([])
-    }
-  }
+  const { states, run } = usePanelRequests()
+  const visited = React.useRef(new Set<SafetyTab>())
+  const loadVault = (q = vaultSearch, rtype = vaultTypeFilter) => run('vault', () => nextgenApi.listVault(q || undefined, rtype || undefined), setVaultItems, () => setVaultItems([]))
+  const loadHealth = () => run('health', () => nextgenApi.networkHealth(), setHealthData, () => setHealthData(null))
+  const loadScams = () => run('scams', () => nextgenApi.scamEducation(), data => setScams((data.scenarios as Record<string, unknown>[]) || []), () => setScams([]))
+  const loadMandates = () => run('mandates', () => nextgenApi.listMandates(), setMandates, () => setMandates([]))
+  const loadPatterns = () => run('patterns', () => nextgenApi.transactionPatterns(), setPatternsData, () => setPatternsData(null))
+  const loadDuplicates = () => run('duplicates', () => nextgenApi.duplicateCharges(), setDupData, () => setDupData(null))
 
   useEffect(() => {
-    let cancelled = false
-    const init = async () => {
-      try {
-        const h = await nextgenApi.networkHealth()
-        if (!cancelled) setHealthData(h)
-      } catch {
-        if (!cancelled) {
-          setHealthData({
-            overall_status: 'DEGRADED_ADVISORY',
-            degraded_count: 1,
-            providers: [
-              { id: '1', provider_name: 'NPCI UPI Switch', provider_type: 'PAYMENT_RAIL', status: 'OPERATIONAL', latency_ms: 110, success_rate_pct: 99.45 },
-              { id: '2', provider_name: 'SBI YONO & Debit Rail', provider_type: 'ISSUING_BANK', status: 'DEGRADED', latency_ms: 640, success_rate_pct: 94.8, incident_summary: 'Elevated 3DS OTP delay; use UPI rail instead.' },
-            ],
-          })
-        }
-      }
-
-      try {
-        const sc = await nextgenApi.scamEducation()
-        const loaded = (sc.scenarios as Record<string, unknown>[]) || []
-        if (!cancelled) setScams(loaded.length ? loaded : FALLBACK_SCAM_SCENARIOS)
-      } catch {
-        if (!cancelled) setScams(FALLBACK_SCAM_SCENARIOS)
-      }
-
-      try {
-        const [v, m, pat, dup] = await Promise.all([
-          nextgenApi.listVault(),
-          nextgenApi.listMandates(),
-          nextgenApi.transactionPatterns(),
-          nextgenApi.duplicateCharges(),
-        ])
-        if (!cancelled) {
-          setAuthNeeded(false)
-          setVaultItems(v)
-          setMandates(m)
-          setPatternsData(pat)
-          setDupData(dup)
-        }
-      } catch {
-        if (!cancelled) setAuthNeeded(true)
-      }
-    }
-    init()
-    return () => {
-      cancelled = true
-    }
-  }, [])
+    if (visited.current.has(tab)) return
+    visited.current.add(tab)
+    if (tab === 'decoder') { void loadPatterns(); void loadDuplicates() }
+    if (tab === 'vault') void loadVault()
+    if (tab === 'network_status') void loadHealth()
+    if (tab === 'mandates') void loadMandates()
+    if (tab === 'scam_centre') void loadScams()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab])
 
   const runDecode = async () => {
     setDecodeLoading(true)
@@ -317,10 +278,7 @@ export default function RecordsSafetyPage() {
         })
       )
     } catch {
-      setStRes({
-        classification: stDebited && !stMerchantConf ? 'HANGING_DEBIT_AUTO_REVERSAL_PENDING' : 'SETTLED_MATCHED',
-        explanation: 'Demo status reconciliation.',
-      })
+      setStRes({ classification: 'UNVERIFIED_OFFLINE', explanation: 'Live settlement status could not be verified.', recommended_next_step: 'Check the official bank or payment provider status before taking action.' })
     }
   }
 
@@ -374,7 +332,7 @@ export default function RecordsSafetyPage() {
       title="Records, Transaction Decoding & Safety"
       subtitle="Transaction Decoder, GST Invoice Intelligence, Searchable Vault, QR & Mandate Protection & Scam Defence."
     >
-      {authNeeded && (
+      {(authNeeded || Object.values(states).some(s => s.auth)) && (
         <Card className="border-amber-200 dark:border-amber-900/40 bg-amber-50/70 dark:bg-amber-950/20 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-800 dark:text-amber-200">
           <span>Sign in to access your persistent Records Vault, Duplicate Charge Monitor, Transaction Patterns &amp; Active Mandates.</span>
           <Link href="/auth"><Button size="sm" variant="outline">Sign In</Button></Link>
@@ -465,7 +423,7 @@ export default function RecordsSafetyPage() {
                 <Activity className="w-4 h-4 text-primary-500" /> Authorised Transaction Pattern Explainer
               </h3>
               {!patternsData || !patternsData.has_sufficient_data ? (
-                <p className="text-xs text-slate-500">Sign in or log authorised digital/cash spends to analyse recurring patterns and unusual spikes.</p>
+                <PanelStatus state={states.patterns} empty onRetry={loadPatterns} idle="Add authorised transactions to analyse patterns." />
               ) : (
                 <div className="space-y-2 text-xs">
                   <p className="text-slate-600 dark:text-zinc-300">{String(patternsData.summary)}</p>
@@ -487,7 +445,7 @@ export default function RecordsSafetyPage() {
                 <AlertTriangle className="w-4 h-4 text-primary-500" /> Duplicate Charge Monitor
               </h3>
               {!dupData ? (
-                <p className="text-xs text-slate-500">Sign in to scan authorised transactions for duplicate same-merchant debits within 48 hours.</p>
+                <PanelStatus state={states.duplicates} empty onRetry={loadDuplicates} />
               ) : (
                 <div className="space-y-2 text-xs">
                   <div className="flex items-center justify-between">
@@ -583,7 +541,7 @@ export default function RecordsSafetyPage() {
               <Button variant="outline" onClick={() => loadVault()}>Filter</Button>
             </div>
             {vaultItems.length === 0 ? (
-              <p className="text-xs text-slate-500 py-4 text-center">No vault records found (sign in or check search filters).</p>
+              <PanelStatus state={states.vault} empty onRetry={() => loadVault()} />
             ) : (
               <div className="divide-y divide-slate-100 dark:divide-zinc-800 max-h-96 overflow-y-auto">
                 {vaultItems.map((item) => (
@@ -689,6 +647,7 @@ export default function RecordsSafetyPage() {
               </h2>
               {healthData && <Badge variant={healthData.degraded_count ? 'warning' : 'success'}>{String(healthData.overall_status)}</Badge>}
             </div>
+            <PanelStatus state={states.health} empty={!((healthData?.providers as unknown[]) || []).length} onRetry={loadHealth} />
             <div className="divide-y divide-slate-100 dark:divide-zinc-800">
               {((healthData?.providers as Record<string, unknown>[]) || []).map((p) => (
                 <div key={String(p.id)} className="py-2.5 text-xs space-y-1">
@@ -744,7 +703,7 @@ export default function RecordsSafetyPage() {
               <Repeat className="w-4 h-4 text-primary-500" /> Active Recurring Mandates
             </h2>
             {mandates.length === 0 ? (
-              <p className="text-xs text-slate-500">Sign in to inspect your recurring UPI AutoPay, e-NACH &amp; Card SI mandates.</p>
+              <PanelStatus state={states.mandates} empty onRetry={loadMandates} />
             ) : (
               mandates.map((m) => (
                 <div key={String(m.id)} className="rounded-xl border border-slate-100 dark:border-zinc-800 p-3.5 text-xs space-y-2">
@@ -800,6 +759,7 @@ export default function RecordsSafetyPage() {
       {/* Tab 6: 116 Payment Scam Education Centre */}
       {tab === 'scam_centre' && (
         <div className="space-y-4">
+          <PanelStatus state={states.scams} empty={!scams.length} onRetry={loadScams} />
           {scams.map((sc) => {
             const sid = String(sc.id)
             const fb = quizFeedback[sid]

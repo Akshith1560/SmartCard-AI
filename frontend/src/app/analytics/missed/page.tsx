@@ -66,12 +66,19 @@ const FALLBACK_MISSED = {
 export default function MissedSavingsPage() {
   const [data, setData] = useState(FALLBACK_MISSED)
   const [loading, setLoading] = useState(true)
+  const [isFallback, setIsFallback] = useState(false)
 
   useEffect(() => {
     analyticsApi
       .missedSavings()
-      .then((res) => setData(res as typeof FALLBACK_MISSED))
-      .catch(() => setData(FALLBACK_MISSED))
+      .then((res) => {
+        setData(res as typeof FALLBACK_MISSED)
+        setIsFallback(false)
+      })
+      .catch(() => {
+        setData(FALLBACK_MISSED)
+        setIsFallback(true)
+      })
       .finally(() => setLoading(false))
   }, [])
 
@@ -88,7 +95,9 @@ export default function MissedSavingsPage() {
       <Card className="border-amber-400/35 bg-amber-50/70 dark:bg-amber-500/10 flex items-start gap-3">
         <Info className="w-5 h-5 text-warning-600 dark:text-amber-400 shrink-0 mt-0.5" />
         <div className="space-y-1 text-xs text-amber-900 dark:text-amber-200">
-          <p className="font-semibold">Honesty &amp; Classification Notice</p>
+          <p className="font-semibold">
+            {isFallback ? 'Illustrative Offline Sample · Honesty & Classification Notice' : 'Honesty & Classification Notice'}
+          </p>
           <p>{data.disclaimer}</p>
         </div>
       </Card>

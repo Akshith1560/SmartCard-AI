@@ -1,6 +1,20 @@
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
 
+/** Turns FastAPI error bodies (a string, or a list of validation errors) into a sentence a person can read. */
+export function describeErrorDetail(detail: unknown): string | null {
+  if (typeof detail === 'string') return detail
+  if (Array.isArray(detail)) {
+    const messages = detail
+      .map((item) => (item && typeof item === 'object' && typeof (item as { msg?: unknown }).msg === 'string'
+        ? (item as { msg: string }).msg.replace(/^Value error, /, '')
+        : null))
+      .filter((msg): msg is string => Boolean(msg))
+    if (messages.length) return messages.join(' ')
+  }
+  return null
+}
+
 export class ApiError extends Error {
   status: number
   detail: string
@@ -29,62 +43,108 @@ export function clearStoredTokens() {
   localStorage.removeItem('smartcard_refresh_token')
 }
 
-export async function apiRequest<T>(
-  path: string,
-  options: RequestInit = {}
-): Promise<T> {
+// Bound connection waits without discarding a valid session on transient network failures.
+const REQUEST_TIMEOUT_MS = 15000
+async function boundedFetch(url: string, options: RequestInit): Promise<Response> {
+  const controller = new AbortController()
+  const upstream = options.signal
+  const forwardAbort = () => controller.abort(upstream?.reason)
+  if (upstream?.aborted) forwardAbort()
+  else upstream?.addEventListener('abort', forwardAbort, { once: true })
+  let timedOut = false
+  const timer = setTimeout(() => { timedOut = true; controller.abort() }, REQUEST_TIMEOUT_MS)
+  try {
+    return await fetch(url, { ...options, signal: controller.signal })
+  } catch (error) {
+    if (timedOut) throw new ApiError(408, 'The service took too long to respond. Please retry.')
+    if (upstream?.aborted) throw error
+    throw new ApiError(0, 'Unable to reach the SmartCard service. Check your connection and retry.')
+  } finally {
+    clearTimeout(timer)
+    upstream?.removeEventListener('abort', forwardAbort)
+  }
+}
+
+/** Reads the account id (`sub`) from a JWT without verifying it; used only to compare two of our own tokens. */
+export function tokenSubject(jwt: string | null): string | null {
+  const payload = jwt?.split('.')[1]
+  if (!payload) return null
+  try {
+    const sub = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/')))?.sub
+    return typeof sub === 'string' && sub ? sub : null
+  } catch {
+    return null
+  }
+}
+
+export function isSameAccount(a: string | null, b: string | null): boolean {
+  const subject = tokenSubject(a)
+  return subject !== null && subject === tokenSubject(b)
+}
+
+let refreshFlight: { key: string; promise: Promise<string | null> } | null = null
+function refreshAccess(key: string): Promise<string | null> {
+  if (refreshFlight?.key === key) return refreshFlight.promise
+  const promise = (async () => {
+    const response = await boundedFetch(API_BASE_URL + '/api/v1/auth/refresh', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh_token: key }),
+    })
+    // Never replace a newer login or resurrect a signed-out session.
+    if (localStorage.getItem('smartcard_refresh_token') !== key) return null
+    if (response.status === 401 || response.status === 403) {
+      clearStoredTokens()
+      return null
+    }
+    if (!response.ok) throw new ApiError(response.status, 'Session renewal is temporarily unavailable.')
+    const tokens = await response.json()
+    if (typeof tokens.access_token !== 'string' || typeof tokens.refresh_token !== 'string') {
+      throw new ApiError(502, 'Invalid session renewal response.')
+    }
+    setStoredTokens(tokens.access_token, tokens.refresh_token)
+    return tokens.access_token as string
+  })()
+  refreshFlight = { key, promise }
+  const clearFlight = () => { if (refreshFlight?.promise === promise) refreshFlight = null }
+  void promise.then(clearFlight, clearFlight)
+  return promise
+}
+
+export async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = getStoredToken()
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-    ...((options.headers as Record<string, string>) || {}),
+  const initialRefresh = typeof window !== 'undefined' ? localStorage.getItem('smartcard_refresh_token') : null
+  const headers = new Headers(options.headers)
+  if (!headers.has('Content-Type') && !(typeof FormData !== 'undefined' && options.body instanceof FormData)) {
+    headers.set('Content-Type', 'application/json')
   }
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`
-  }
-
-  const response = await fetch(`${API_BASE_URL}/api/v1${path}`, {
-    ...options,
-    headers,
-  })
-
-  if (response.status === 401 && typeof window !== 'undefined') {
-    const refresh = localStorage.getItem('smartcard_refresh_token')
-    if (refresh && !path.includes('/auth/refresh')) {
-      try {
-        const refreshRes = await fetch(`${API_BASE_URL}/api/v1/auth/refresh`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ refresh_token: refresh }),
-        })
-        if (refreshRes.ok) {
-          const tokens = await refreshRes.json()
-          setStoredTokens(tokens.access_token, tokens.refresh_token)
-          headers['Authorization'] = `Bearer ${tokens.access_token}`
-          const retry = await fetch(`${API_BASE_URL}/api/v1${path}`, {
-            ...options,
-            headers,
-          })
-          if (retry.ok) {
-            return retry.status === 204 ? (undefined as T) : retry.json()
-          }
-        }
-      } catch {
-        clearStoredTokens()
-      }
+  if (token) headers.set('Authorization', 'Bearer ' + token)
+  const url = API_BASE_URL + '/api/v1' + path
+  let response = await boundedFetch(url, { ...options, headers })
+  if (response.status === 401 && initialRefresh && typeof window !== 'undefined' &&
+      !/^\/auth\/(login|register|refresh|passkeys\/login)(?:$|[/?])/.test(path)) {
+    const currentRefresh = localStorage.getItem('smartcard_refresh_token')
+    const latest = getStoredToken()
+    const rotated = Boolean(latest && latest !== token)
+    // Same refresh token: reuse a newer access token or renew once. Different refresh token: another
+    // request already renewed, so retry only if the new token is for the same account, never for
+    // a different account that signed in meanwhile.
+    const renewed = currentRefresh === initialRefresh
+      ? (rotated ? latest : await refreshAccess(initialRefresh))
+      : (rotated && isSameAccount(token, latest) ? latest : null)
+    if (renewed && !options.signal?.aborted) {
+      headers.set('Authorization', 'Bearer ' + renewed)
+      response = await boundedFetch(url, { ...options, headers })
     }
   }
-
   if (!response.ok) {
-    let detail = `Request failed (${response.status})`
+    let detail = 'Request failed (' + response.status + ')'
     try {
-      const err = await response.json()
-      detail = typeof err.detail === 'string' ? err.detail : JSON.stringify(err.detail || err)
-    } catch {
-      // keep default detail
-    }
+      const error = await response.json()
+      detail = describeErrorDetail(error.detail) ?? detail
+    } catch { /* use safe status description */ }
     throw new ApiError(response.status, detail)
   }
-
   if (response.status === 204) return undefined as T
   return response.json()
 }

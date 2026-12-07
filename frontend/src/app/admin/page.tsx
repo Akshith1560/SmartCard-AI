@@ -10,7 +10,6 @@ import { MetricCard } from '@/components/ui/MetricCard'
 import { SegmentedControl } from '@/components/ui/SegmentedControl'
 import { adminApi, aiEcosystemApi } from '@/lib/api/endpoints'
 import { getStoredToken } from '@/lib/api/client'
-import { DEMO_OFFERS } from '@/lib/api/demoFallback'
 import { useAuthStore } from '@/lib/stores/authStore'
 import type { Offer } from '@/lib/types'
 import { formatDate } from '@/lib/utils'
@@ -20,15 +19,13 @@ type AdminTab = 'offers' | 'ai_router' | 'review_queue' | 'provenance'
 export default function AdminDashboardPage() {
   const { user } = useAuthStore()
   const [tab, setTab] = useState<AdminTab>('offers')
-  const [stats, setStats] = useState({
-    total_users: 3,
-    total_offers: 55,
-    verified_offers: 53,
-    unverified_offers: 1,
-    expired_offers: 1,
-    stale_offers: 1,
-  })
-  const [offers, setOffers] = useState<Offer[]>(DEMO_OFFERS)
+  // Admin figures come only from the admin API; nothing is shown until it answers.
+  const [stats, setStats] = useState<{
+    total_users: number; total_offers: number; verified_offers: number
+    unverified_offers: number; expired_offers: number; stale_offers: number
+  } | null>(null)
+  const [offers, setOffers] = useState<Offer[]>([])
+  const [actionError, setActionError] = useState<string | null>(null)
   const [sweepMsg, setSweepMsg] = useState<string | null>(null)
   const [models, setModels] = useState<Record<string, unknown>[]>([])
   const [reviewQueue, setReviewQueue] = useState<Record<string, unknown>[]>([])
@@ -46,16 +43,25 @@ export default function AdminDashboardPage() {
     }
   }, [user?.is_admin])
 
+  // Only reflect a status change after the server has accepted it.
   const verifyOffer = async (id: string) => {
-    await adminApi.verifyOffer(id, 'VERIFIED').catch(() => {})
-    setOffers((prev) =>
-      prev.map((o) => (o.id === id ? { ...o, verification_status: 'VERIFIED' } : o))
-    )
+    setActionError(null)
+    try {
+      await adminApi.verifyOffer(id, 'VERIFIED')
+      setOffers((prev) => prev.map((o) => (o.id === id ? { ...o, verification_status: 'VERIFIED' } : o)))
+    } catch {
+      setActionError('The offer was not verified: the server rejected or did not receive the request.')
+    }
   }
 
   const removeOffer = async (id: string) => {
-    await adminApi.deleteOffer(id).catch(() => {})
-    setOffers((prev) => prev.filter((o) => o.id !== id))
+    setActionError(null)
+    try {
+      await adminApi.deleteOffer(id)
+      setOffers((prev) => prev.filter((o) => o.id !== id))
+    } catch {
+      setActionError('The offer was not removed: the server rejected or did not receive the request.')
+    }
   }
 
   const runExpireSweep = async () => {
@@ -95,18 +101,26 @@ export default function AdminDashboardPage() {
       )}
 
       {sweepMsg && <p className="text-xs text-emerald-600 dark:text-emerald-400">{sweepMsg}</p>}
+      {actionError && <p role="alert" className="text-xs text-red-600 dark:text-red-400">{actionError}</p>}
 
+      {(stats || qualityAudit) && (
       <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {stats && (<>
         <MetricCard title="Total Offers" value={stats.total_offers} isCurrency={false} accent="primary" />
         <MetricCard title="Verified Offers" value={stats.verified_offers} isCurrency={false} accent="emerald" />
         <MetricCard title="Unverified / Stale" value={stats.unverified_offers + stats.stale_offers} isCurrency={false} accent="amber" />
+        </>)}
+        {qualityAudit && (
         <MetricCard
           title="Catalog Health Score"
-          value={qualityAudit ? Number(qualityAudit.health_score_pct) : 100}
+          value={Number(qualityAudit.health_score_pct)}
           isCurrency={false}
+          suffix="%"
           accent="slate"
         />
+        )}
       </div>
+      )}
 
       <div className="overflow-x-auto no-scrollbar pb-1">
         <SegmentedControl
@@ -125,7 +139,7 @@ export default function AdminDashboardPage() {
       </div>
 
       {tab === 'offers' && (
-        <Card className="overflow-x-auto p-0">
+        <Card className="min-w-0 max-w-full overflow-x-auto p-0">
           <table className="w-full text-sm text-left">
             <thead className="border-b border-[rgb(var(--separator)/var(--separator-alpha))] bg-[rgb(var(--bg-surface-sub))] text-xs text-[rgb(var(--text-secondary))]">
               <tr>
@@ -171,7 +185,7 @@ export default function AdminDashboardPage() {
       )}
 
       {tab === 'ai_router' && (
-        <Card className="overflow-x-auto p-0">
+        <Card className="min-w-0 max-w-full overflow-x-auto p-0">
           <table className="w-full text-xs text-left">
             <thead className="border-b border-[rgb(var(--separator)/var(--separator-alpha))] bg-[rgb(var(--bg-surface-sub))] text-[rgb(var(--text-secondary))]">
               <tr>
@@ -245,7 +259,7 @@ export default function AdminDashboardPage() {
       )}
 
       {tab === 'provenance' && (
-        <Card className="overflow-x-auto p-0">
+        <Card className="min-w-0 max-w-full overflow-x-auto p-0">
           <table className="w-full text-xs text-left">
             <thead className="border-b border-[rgb(var(--separator)/var(--separator-alpha))] bg-[rgb(var(--bg-surface-sub))] text-[rgb(var(--text-secondary))]">
               <tr>

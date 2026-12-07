@@ -26,12 +26,14 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.core.pii import CARD_NUMBER_RE
 from app.models.ai_ecosystem import AIModelConfig, AIModelInvocation
 
 COMPLEXITY_ORDER = {"LOW": 1, "MEDIUM": 2, "HIGH": 3}
 
 # Regex patterns to mask sensitive user details before calling any external LLM
-_PAN_CARD_DIGITS_RE = re.compile(r"\b\d{4}[-\s]?\d{4}[-\s]?\d{4}(?:[-\s]?\d{4})?\b")
+# Covers every 12-19 digit card number, including 15-digit Amex and 19-digit cards.
+_PAN_CARD_DIGITS_RE = CARD_NUMBER_RE
 _PHONE_RE = re.compile(r"(?:\+91[-\s]?)?\b[6-9]\d{9}\b")
 _EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 _UPI_ID_RE = re.compile(
