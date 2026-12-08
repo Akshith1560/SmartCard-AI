@@ -1,10 +1,10 @@
 'use client'
 
 import React from 'react'
-import { motion, HTMLMotionProps } from 'framer-motion'
+import { motion, HTMLMotionProps, useReducedMotion } from 'framer-motion'
 import { Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { SPRING_SNAPPY } from '@/lib/motion'
+import { APPLE_SPRING_SNAPPY } from '@/lib/applePrinciples'
 import { releaseStudioLight, trackStudioLight } from '@/lib/studioLight'
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'destructive' | 'outline' | 'accent'
@@ -34,10 +34,15 @@ const variantStyles: Record<ButtonVariant, string> = {
     'bg-danger-600 dark:bg-danger-500 text-white hover:opacity-90 border border-transparent',
 }
 
+/**
+ * Apple HIG Pill / Concentric Touch Targets:
+ * - Minimum 44px height on standard & large actions for effortless tap accuracy on phones
+ * - Studio light inside buttons responds to mouse on desktop and tactile press on mobile
+ */
 const sizeStyles: Record<ButtonSize, string> = {
-  sm: 'min-h-[38px] px-3.5 text-xs rounded-[11px] gap-1.5',
-  md: 'min-h-[44px] px-4 sm:px-5 text-sm rounded-[12px] gap-2',
-  lg: 'min-h-[50px] px-6 text-[15px] rounded-[14px] gap-2',
+  sm: 'min-h-[40px] px-4 text-xs rounded-full gap-1.5',
+  md: 'min-h-[44px] px-5 text-sm rounded-full gap-2',
+  lg: 'min-h-[50px] px-6 text-[15px] rounded-full gap-2',
 }
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
@@ -52,24 +57,39 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       disabled,
       children,
       onPointerMove,
+      onPointerDown,
+      onPointerUp,
       onPointerLeave,
       ...props
     },
     ref
   ) => {
+    const reduceMotion = useReducedMotion()
+
     return (
       <motion.button
         ref={ref}
-        whileTap={{ scale: disabled || isLoading ? 1 : 0.97 }}
-        transition={SPRING_SNAPPY}
+        whileTap={reduceMotion || disabled || isLoading ? undefined : { scale: 0.965 }}
+        transition={APPLE_SPRING_SNAPPY}
         disabled={disabled || isLoading}
         onPointerMove={(event) => {
           if (event.pointerType === 'mouse') trackStudioLight(event.currentTarget, event.clientX, event.clientY)
           onPointerMove?.(event)
         }}
-        onPointerLeave={(event) => { releaseStudioLight(event.currentTarget); onPointerLeave?.(event) }}
+        onPointerDown={(event) => {
+          if (event.pointerType === 'touch') trackStudioLight(event.currentTarget, event.clientX, event.clientY)
+          onPointerDown?.(event)
+        }}
+        onPointerUp={(event) => {
+          if (event.pointerType === 'touch') releaseStudioLight(event.currentTarget)
+          onPointerUp?.(event)
+        }}
+        onPointerLeave={(event) => {
+          releaseStudioLight(event.currentTarget)
+          onPointerLeave?.(event)
+        }}
         className={cn(
-          'studio-light inline-flex items-center justify-center font-medium tracking-[-0.008em] transition-colors duration-150 focus-ring disabled:opacity-45 disabled:pointer-events-none select-none cursor-pointer',
+          'studio-light inline-flex items-center justify-center font-medium tracking-[-0.01em] transition-colors duration-150 focus-ring disabled:opacity-45 disabled:pointer-events-none select-none cursor-pointer',
           variantStyles[variant],
           sizeStyles[size],
           className

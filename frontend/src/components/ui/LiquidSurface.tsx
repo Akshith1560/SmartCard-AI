@@ -2,13 +2,17 @@
 
 import React, { useEffect, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
-import { releaseStudioLight, trackStudioLight } from '@/lib/studioLight'
+import { bindTiltStudioLight, releaseStudioLight, trackStudioLight } from '@/lib/studioLight'
 
 type LiquidSurfaceProps = React.HTMLAttributes<HTMLElement> & {
   as?: React.ElementType
   type?: 'button' | 'submit' | 'reset'
   size?: 'compact' | 'regular' | 'large'
   fluid?: boolean
+  /** Deepens shadow & contrast automatically when page content scrolls behind floating navigation glass. */
+  adaptiveScroll?: boolean
+  /** Enables subtle DeviceOrientation specular rim shift on mobile devices. */
+  tiltLight?: boolean
   /** Passed through when `as` is a framer-motion component, so the surface can morph between sizes. */
   layout?: boolean | 'position' | 'size'
   transition?: object
@@ -16,6 +20,17 @@ type LiquidSurfaceProps = React.HTMLAttributes<HTMLElement> & {
 
 const lensCache = new Map<string, string>()
 const MAX_LENS_CACHE = 32
+
+function isConstrainedDevice(): boolean {
+  if (typeof window === 'undefined') return true
+  const coarseMobile = window.matchMedia('(pointer: coarse)').matches && window.innerWidth < 768
+  const lowCores = typeof navigator.hardwareConcurrency === 'number' && navigator.hardwareConcurrency <= 4
+  const lowMem =
+    typeof (navigator as Navigator & { deviceMemory?: number }).deviceMemory === 'number' &&
+    ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8) <= 4
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  return coarseMobile || lowCores || lowMem || reducedMotion
+}
 
 // Red and green encode the horizontal and vertical direction of refraction.
 // A neutral centre leaves content untouched. The curved rim bends it inward.
@@ -75,15 +90,46 @@ function LensDefinition({ id, map, strength }: { id: string; map: string; streng
 }
 
 export const LiquidSurface = React.forwardRef<HTMLElement, LiquidSurfaceProps>(function LiquidSurface({
-  as: Surface = 'div', size = 'regular', fluid, className, children, style, onPointerMove, onPointerLeave, ...props
+  as: Surface = 'div',
+  size = 'regular',
+  fluid,
+  adaptiveScroll = false,
+  tiltLight = false,
+  className,
+  children,
+  style,
+  onPointerMove,
+  onPointerDown,
+  onPointerUp,
+  onPointerLeave,
+  ...props
 }, forwardedRef) {
   const ref = useRef<HTMLElement | null>(null)
   const id = 'lens-' + React.useId().replace(/:/g, '')
   const [map, setMap] = useState('')
+  const [scrolled, setScrolled] = useState(false)
+
+  useEffect(() => {
+    if (!adaptiveScroll) return
+    const onScroll = () => setScrolled(window.scrollY > 24)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [adaptiveScroll])
+
+  useEffect(() => {
+    const node = ref.current
+    if (!node || !tiltLight) return
+    return bindTiltStudioLight(node)
+  }, [tiltLight])
 
   useEffect(() => {
     const node = ref.current
     if (!node || !window.ResizeObserver || !CSS.supports('backdrop-filter', 'url("#lens")')) return
+    if (isConstrainedDevice()) {
+      setMap('')
+      return
+    }
     const transparency = window.matchMedia('(prefers-reduced-transparency: reduce)')
     const contrast = window.matchMedia('(prefers-contrast: more)')
     let lastSize = ''
@@ -138,11 +184,24 @@ export const LiquidSurface = React.forwardRef<HTMLElement, LiquidSurfaceProps>(f
       data-liquid-surface=""
       data-size={size}
       data-fluid={fluid || undefined}
-      className={cn('liquid-surface', className)}
-      style={{ ...style, '--surface-lens': map ? `url("#${id}")` : 'saturate(1)' } as React.CSSProperties}
+      data-scrolled={adaptiveScroll && scrolled ? 'true' : undefined}
+      className={cn(
+        'liquid-surface transition-shadow duration-200',
+        adaptiveScroll && scrolled && 'shadow-[0_10px_32px_rgba(15,23,42,0.14)] bg-white/80 dark:bg-zinc-950/75',
+        className,
+      )}
+      style={{ ...style, '--surface-lens': map ? `url("#${id}")` : 'saturate(1.25)' } as React.CSSProperties}
       onPointerMove={(event: React.PointerEvent<HTMLElement>) => {
         if (event.pointerType === 'mouse') trackStudioLight(event.currentTarget, event.clientX, event.clientY)
         onPointerMove?.(event)
+      }}
+      onPointerDown={(event: React.PointerEvent<HTMLElement>) => {
+        if (event.pointerType === 'touch') trackStudioLight(event.currentTarget, event.clientX, event.clientY)
+        onPointerDown?.(event)
+      }}
+      onPointerUp={(event: React.PointerEvent<HTMLElement>) => {
+        if (event.pointerType === 'touch') releaseStudioLight(event.currentTarget)
+        onPointerUp?.(event)
       }}
       onPointerLeave={(event: React.PointerEvent<HTMLElement>) => { releaseStudioLight(event.currentTarget); onPointerLeave?.(event) }}
     >
@@ -155,8 +214,9 @@ export const LiquidSurface = React.forwardRef<HTMLElement, LiquidSurfaceProps>(f
 export function LiquidGlassDefinitions() {
   const [map, setMap] = useState('')
   useEffect(() => {
-    if (CSS.supports('backdrop-filter', 'url("#lens")')) setMap(makeLensMap(68, 34, 17))
+    if (!isConstrainedDevice() && CSS.supports('backdrop-filter', 'url("#lens")')) {
+      setMap(makeLensMap(68, 34, 17))
+    }
   }, [])
   return <LensDefinition id="sc-control-lens" map={map} strength={10} />
 }
-

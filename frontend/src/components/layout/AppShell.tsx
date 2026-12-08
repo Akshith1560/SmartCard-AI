@@ -362,7 +362,7 @@ export function AppShell({
       {/* Main Content Canvas */}
       <div className="flex-1 flex flex-col min-w-0 pb-[calc(7rem+env(safe-area-inset-bottom))] lg:pb-10">
         {/* Floating Translucent Header */}
-        <LiquidSurface as="header" size="large" className="sticky top-1.5 mx-2 mt-1.5 z-20 min-h-[60px] border-b border-black/[0.06] dark:border-white/[0.08] liquid-header smart-spatial-header px-3 sm:px-8 lg:ml-[280px] lg:mr-3 lg:px-5 py-2.5 flex items-center justify-between gap-2 sm:gap-4 max-w-full">
+        <LiquidSurface as="header" adaptiveScroll tiltLight size="large" className="sticky top-1.5 mx-2 mt-1.5 z-20 min-h-[60px] border-b border-black/[0.06] dark:border-white/[0.08] liquid-header smart-spatial-header px-3 sm:px-8 lg:ml-[280px] lg:mr-3 lg:px-5 py-2.5 flex items-center justify-between gap-2 sm:gap-4 max-w-full">
           <div className="min-w-0 flex-1 flex items-center gap-2.5">
             <LiquidSurface as="button" type="button" size="compact" fluid
               aria-label="Open navigation menu"

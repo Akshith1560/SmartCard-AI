@@ -47,6 +47,30 @@ function buildPaletteForMethod(method?: PaymentMethod | null): SpatialCardPalett
   if (bankRaw.includes('axis')) {
     return { ...base, primaryRgb: [0.33, 0.09, 0.24], secondaryRgb: [0.5, 0.16, 0.34], accentRgb: [0.92, 0.52, 0.72] }
   }
+  if (bankRaw.includes('infinia') || bankRaw.includes('emeralde') || bankRaw.includes('centurion')) {
+    return { ...base, primaryRgb: [0.06, 0.07, 0.09], secondaryRgb: [0.16, 0.18, 0.22], accentRgb: [0.85, 0.74, 0.45] }
+  }
+  if (bankRaw.includes('apple')) {
+    return { ...base, primaryRgb: [0.84, 0.86, 0.89], secondaryRgb: [0.93, 0.95, 0.97], accentRgb: [0.55, 0.62, 0.72] }
+  }
+  if (bankRaw.includes('chase') || bankRaw.includes('sapphire')) {
+    return { ...base, primaryRgb: [0.05, 0.14, 0.34], secondaryRgb: [0.11, 0.28, 0.58], accentRgb: [0.46, 0.76, 1.0] }
+  }
+  if (bankRaw.includes('capital one') || bankRaw.includes('venture')) {
+    return { ...base, primaryRgb: [0.08, 0.11, 0.18], secondaryRgb: [0.18, 0.25, 0.38], accentRgb: [0.32, 0.72, 0.92] }
+  }
+  if (bankRaw.includes('kotak') || bankRaw.includes('hsbc')) {
+    return { ...base, primaryRgb: [0.42, 0.07, 0.11], secondaryRgb: [0.64, 0.13, 0.19], accentRgb: [0.98, 0.76, 0.78] }
+  }
+  if (bankRaw.includes('idfc') || bankRaw.includes('citi')) {
+    return { ...base, primaryRgb: [0.26, 0.08, 0.16], secondaryRgb: [0.44, 0.14, 0.26], accentRgb: [0.94, 0.66, 0.76] }
+  }
+  if (bankRaw.includes('revolut') || bankRaw.includes('dbs')) {
+    return { ...base, primaryRgb: [0.12, 0.13, 0.16], secondaryRgb: [0.26, 0.28, 0.34], accentRgb: [0.68, 0.74, 0.86] }
+  }
+  if (bankRaw.includes('rupay') || bankRaw.includes('upi')) {
+    return { ...base, primaryRgb: [0.06, 0.28, 0.24], secondaryRgb: [0.12, 0.48, 0.42], accentRgb: [0.45, 0.92, 0.8] }
+  }
   if (bankRaw.includes('amex') || bankRaw.includes('platinum')) {
     return { ...base, primaryRgb: [0.22, 0.29, 0.36], secondaryRgb: [0.44, 0.52, 0.58], accentRgb: [0.8, 0.88, 0.95] }
   }
