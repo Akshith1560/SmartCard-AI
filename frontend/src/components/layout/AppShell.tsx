@@ -233,12 +233,12 @@ export function AppShell({
 
   return (
     <div className="min-h-screen text-[rgb(var(--text-primary))] flex flex-col">
-      <AppleGlobalNav onMobileMenuClick={() => setMobileMoreOpen(true)} />
+      <AppleGlobalNav mobileTitle={title} onMobileMenuClick={() => setMobileMoreOpen(true)} />
       <div className="flex-1 flex min-w-0">
       {/* Main Content Canvas */}
       <div className="flex-1 flex flex-col min-w-0 pb-[calc(7rem+env(safe-area-inset-bottom))] lg:pb-10">
         {/* Curved Floating Liquid Glass Contextual Header Pill (zero sharp rectangle or second bar) */}
-        <div className="sticky top-[52px] z-20 mx-auto w-[calc(100%_-_1.5rem)] max-w-6xl mt-2.5 min-h-[58px] rounded-[22px] bg-white/85 dark:bg-[#0d1326]/85 backdrop-blur-2xl border border-black/[0.08] dark:border-white/[0.12] shadow-card px-4 sm:px-6 py-2 flex items-center justify-between gap-2 sm:gap-4 transition-all">
+        <div className="hidden md:flex mx-auto w-[calc(100%_-_2.5rem)] max-w-6xl mt-3 min-h-[54px] rounded-[20px] bg-white/70 dark:bg-[#0d1326]/70 border border-black/[0.06] dark:border-white/[0.09] px-5 py-2 items-center justify-between gap-4">
           <div className="min-w-0 flex-1 flex items-center gap-2.5">
             <LiquidSurface as="button" type="button" size="compact" fluid
               aria-label="Open navigation menu"

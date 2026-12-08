@@ -235,9 +235,11 @@ const APPLE_EASE = [0.22, 1, 0.36, 1] as const
 export function AppleGlobalNav({
   showOpenAppCta = false,
   onMobileMenuClick,
+  mobileTitle,
 }: {
   showOpenAppCta?: boolean
   onMobileMenuClick?: () => void
+  mobileTitle?: string
 }) {
   const pathname = usePathname()
   const { resolvedTheme, setTheme } = useTheme()
@@ -316,13 +318,13 @@ export function AppleGlobalNav({
   return (
     <>
       <div
-        className="sticky top-0 inset-x-0 z-50"
+        className="sticky top-0 inset-x-0 z-50 px-2.5 sm:px-5 pt-2 pointer-events-none"
         onMouseEnter={clearCloseTimer}
         onMouseLeave={scheduleClose}
       >
-        {/* Single-Layer Razor-Clean Apple Global Nav Bar (zero double bar behind it) */}
-        <header className="relative z-50 w-full h-12 bg-white/82 dark:bg-[#090e1e]/85 backdrop-blur-2xl border-b border-black/[0.07] dark:border-white/[0.09] shadow-[0_1px_12px_-4px_rgba(0,0,0,0.06)] transition-colors">
-          <div className="max-w-7xl mx-auto h-full px-3 sm:px-6 flex items-center justify-between gap-3">
+        {/* Single Floating Curved Liquid Glass Header (zero bar behind it; combined 1-bar mobile header) */}
+        <header className="pointer-events-auto relative z-50 max-w-6xl mx-auto h-12 rounded-[18px] bg-white/84 dark:bg-[#0c1224]/86 backdrop-blur-2xl border border-black/[0.08] dark:border-white/[0.12] shadow-[0_6px_24px_-10px_rgba(15,23,42,0.18)] dark:shadow-[0_10px_28px_-10px_rgba(0,0,0,0.65)] transition-colors">
+          <div className="h-full px-3 sm:px-5 flex items-center justify-between gap-2.5">
             <div className="flex items-center gap-2 shrink-0">
               {onMobileMenuClick && (
                 <button
@@ -345,8 +347,15 @@ export function AppleGlobalNav({
                 <span className="w-6 h-6 rounded-[7px] gradient-primary flex items-center justify-center text-white shadow-sm">
                   <SFSymbol icon={Sparkles} scale="small" effect="bounce" />
                 </span>
-                <span className="font-semibold text-[13px] tracking-tight text-[rgb(var(--text-primary))]">
-                  SmartCard AI
+                <span className="font-semibold text-[13px] tracking-tight text-[rgb(var(--text-primary))] truncate max-w-[165px] sm:max-w-none">
+                  {mobileTitle ? (
+                    <>
+                      <span className="md:hidden">{mobileTitle}</span>
+                      <span className="hidden md:inline">SmartCard AI</span>
+                    </>
+                  ) : (
+                    'SmartCard AI'
+                  )}
                 </span>
               </Link>
             </div>
@@ -423,7 +432,7 @@ export function AppleGlobalNav({
               animate={{ opacity: 1, y: 0 }}
               exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
               transition={{ duration: reduceMotion ? 0 : 0.24, ease: APPLE_EASE }}
-              className="absolute left-0 right-0 top-12 z-40 bg-white/94 dark:bg-[#0c1224]/95 backdrop-blur-3xl border-b border-black/[0.08] dark:border-white/[0.12] shadow-[0_24px_64px_-16px_rgba(15,23,42,0.22)] dark:shadow-[0_28px_72px_-16px_rgba(0,0,0,0.75)]"
+              className="pointer-events-auto absolute left-2.5 right-2.5 sm:left-5 sm:right-5 max-w-6xl mx-auto top-[60px] z-40 rounded-[22px] bg-white/94 dark:bg-[#0c1224]/95 backdrop-blur-3xl border border-black/[0.08] dark:border-white/[0.12] shadow-[0_24px_64px_-16px_rgba(15,23,42,0.22)] dark:shadow-[0_28px_72px_-16px_rgba(0,0,0,0.75)]"
             >
               <motion.div
                 key={currentMenu.id}
@@ -473,7 +482,7 @@ export function AppleGlobalNav({
               animate={{ opacity: 1, y: 0 }}
               exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
               transition={{ duration: reduceMotion ? 0 : 0.22, ease: APPLE_EASE }}
-              className="absolute left-0 right-0 top-12 z-40 bg-white/94 dark:bg-[#0c1224]/95 backdrop-blur-3xl border-b border-black/[0.08] dark:border-white/[0.12] shadow-[0_24px_64px_-16px_rgba(15,23,42,0.22)] dark:shadow-[0_28px_72px_-16px_rgba(0,0,0,0.75)]"
+              className="pointer-events-auto absolute left-2.5 right-2.5 sm:left-5 sm:right-5 max-w-6xl mx-auto top-[60px] z-40 rounded-[22px] bg-white/94 dark:bg-[#0c1224]/95 backdrop-blur-3xl border border-black/[0.08] dark:border-white/[0.12] shadow-[0_24px_64px_-16px_rgba(15,23,42,0.22)] dark:shadow-[0_28px_72px_-16px_rgba(0,0,0,0.75)]"
             >
               <div className="max-w-4xl mx-auto px-6 sm:px-10 py-8 space-y-5">
                 <div className="relative">
@@ -526,7 +535,7 @@ export function AppleGlobalNav({
               setActiveMenu(null)
               setSearchOpen(false)
             }}
-            className="fixed inset-0 top-12 z-40 bg-black/15 dark:bg-black/45 backdrop-blur-md"
+            className="fixed inset-0 z-40 bg-black/15 dark:bg-black/45 backdrop-blur-md"
           />
         )}
       </AnimatePresence>
