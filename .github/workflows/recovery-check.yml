@@ -93,6 +93,18 @@ jobs:
             echo "ERROR: No .gpg backup archive found inside artifact." >&2
             exit 1
           fi
+          SHA_FILE="${ENC_FILE}.sha256"
+          if [ ! -f "${SHA_FILE}" ]; then
+            echo "ERROR: Missing matching checksum file ${SHA_FILE} for ${ENC_FILE}." >&2
+            exit 1
+          fi
+          ENC_BASE=$(basename "${ENC_FILE}")
+          if ! grep -Fq "${ENC_BASE}" "${SHA_FILE}"; then
+            echo "ERROR: Checksum file ${SHA_FILE} does not reference ${ENC_BASE}." >&2
+            exit 1
+          fi
+          echo "Verifying mandatory SHA-256 checksum for ${ENC_BASE}..."
+          (cd "$(dirname "${ENC_FILE}")" && sha256sum -c "$(basename "${SHA_FILE}")")
           echo "Decrypting ${ENC_FILE}..."
           gpg --batch --yes --pinentry-mode loopback \
             --passphrase "${BACKUP_GPG_PASSPHRASE}" \
