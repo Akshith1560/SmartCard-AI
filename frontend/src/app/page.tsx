@@ -28,7 +28,7 @@ import {
   Wallet,
   X,
 } from 'lucide-react'
-import { Button } from '@/components/ui/Button'
+import { AppleGlobalNav } from '@/components/layout/AppleGlobalNav'
 import { cards as CATALOG_CARDS } from '@/app/card-catalog/cards'
 
 interface MegaMenuColumn {
@@ -379,10 +379,6 @@ function CarouselShelf({
 }
 
 export default function HomePage() {
-  const { resolvedTheme, setTheme } = useTheme()
-  const [activeMenu, setActiveMenu] = useState<string | null>(null)
-  const [searchOpen, setSearchOpen] = useState(false)
-  const [searchQuery, setSearchQuery] = useState('')
   const [liveStatus, setLiveStatus] = useState<'checking' | 'live' | 'offline'>('checking')
 
   useEffect(() => {
@@ -393,185 +389,14 @@ export default function HomePage() {
       .catch(() => setLiveStatus('offline'))
   }, [])
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setActiveMenu(null)
-        setSearchOpen(false)
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [])
-
-  const currentMenu = MEGA_MENUS.find((m) => m.id === activeMenu) || null
-
-  const quickSearchItems = [
-    ...CATEGORY_STRIP.map((c) => ({ label: c.label, href: c.href, group: 'Workspace' })),
-    ...CATALOG_CARDS.map((c) => ({ label: `${c.issuer} ${c.name}`, href: '/card-catalog', group: c.market })),
-  ].filter(
-    (item) =>
-      !searchQuery.trim() ||
-      item.label.toLowerCase().includes(searchQuery.trim().toLowerCase()) ||
-      item.group.toLowerCase().includes(searchQuery.trim().toLowerCase())
-  )
-
   return (
     <div
       className="relative min-h-screen overflow-x-clip smart-color-canvas text-[rgb(var(--text-primary))]"
-      onMouseLeave={() => setActiveMenu(null)}
-    >
-      {/* Floating Curved Apple-Style Global Navigation Bar + Full-Width Mega Menu */}
-      <div className="sticky top-0 z-40 px-2.5 sm:px-5 pt-2.5">
-        <header className="max-w-7xl mx-auto rounded-[20px] liquid-surface shadow-card transition-all">
-          <div className="px-4 sm:px-6 min-h-[54px] flex items-center justify-between gap-4">
-            <Link href="/" className="flex items-center gap-2 focus-ring rounded-xl py-1 shrink-0">
-              <div className="w-7 h-7 rounded-[9px] gradient-primary flex items-center justify-center text-white shadow-primary">
-                <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-              </div>
-              <span className="font-semibold text-[15px] tracking-tight">SmartCard AI</span>
-            </Link>
-
-            <nav aria-label="Global navigation" className="hidden md:flex items-center gap-1">
-              {MEGA_MENUS.map((menu) => {
-                const isOpen = activeMenu === menu.id
-                return (
-                  <button
-                    key={menu.id}
-                    type="button"
-                    onMouseEnter={() => {
-                      setSearchOpen(false)
-                      setActiveMenu(menu.id)
-                    }}
-                    onClick={() => {
-                      setSearchOpen(false)
-                      setActiveMenu(isOpen ? null : menu.id)
-                    }}
-                    aria-expanded={isOpen}
-                    className={`px-3.5 py-2 rounded-full text-[13px] font-medium transition-colors cursor-pointer focus-ring ${
-                      isOpen
-                        ? 'bg-black/[0.07] dark:bg-white/[0.12] text-[rgb(var(--text-primary))]'
-                        : 'text-[rgb(var(--text-secondary))] hover:text-[rgb(var(--text-primary))]'
-                    }`}
-                  >
-                    {menu.label}
-                  </button>
-                )
-              })}
-            </nav>
-
-            <div className="flex items-center gap-1.5 sm:gap-2">
-              <button
-                type="button"
-                aria-label="Search SmartCard AI"
-                onClick={() => {
-                  setActiveMenu(null)
-                  setSearchOpen((v) => !v)
-                }}
-                className="w-9 h-9 rounded-full hover:bg-black/[0.06] dark:hover:bg-white/[0.10] inline-flex items-center justify-center transition-colors focus-ring cursor-pointer"
-              >
-                {searchOpen ? <X className="w-4 h-4" /> : <Search className="w-4 h-4" />}
-              </button>
-              <button
-                type="button"
-                aria-label="Toggle appearance"
-                onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
-                className="w-9 h-9 rounded-full hover:bg-black/[0.06] dark:hover:bg-white/[0.10] inline-flex items-center justify-center transition-colors focus-ring cursor-pointer"
-              >
-                <Sun className="w-4 h-4 hidden dark:block" aria-hidden="true" />
-                <Moon className="w-4 h-4 block dark:hidden" aria-hidden="true" />
-              </button>
-              <Link
-                href="/auth"
-                className="hidden sm:inline-flex items-center px-3 min-h-[36px] text-[13px] font-medium text-[rgb(var(--text-secondary))] hover:text-[rgb(var(--text-primary))] rounded-full focus-ring"
-              >
-                Sign in
-              </Link>
-              <Link href="/dashboard">
-                <Button size="sm" rightIcon={<ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />}>
-                  Open App
-                </Button>
-              </Link>
-            </div>
-          </div>
-
-          {/* Apple-Style Expanding Mega-Menu Flyout */}
-          {currentMenu && (
-            <div className="border-t border-[rgb(var(--separator)/var(--separator-alpha))] px-6 sm:px-10 py-8 rounded-b-[20px]">
-              <div className="grid sm:grid-cols-3 gap-8 max-w-4xl">
-                {currentMenu.columns.map((col) => (
-                  <div key={col.heading} className="space-y-3">
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-[rgb(var(--text-tertiary))]">
-                      {col.heading}
-                    </p>
-                    <ul className="space-y-2">
-                      {col.links.map((item) => (
-                        <li key={item.href + item.label}>
-                          <Link
-                            href={item.href}
-                            onClick={() => setActiveMenu(null)}
-                            className={`block transition-colors hover:text-primary-600 dark:hover:text-primary-400 ${
-                              col.large
-                                ? 'text-xl font-semibold tracking-tight text-[rgb(var(--text-primary))]'
-                                : 'text-sm font-medium text-[rgb(var(--text-secondary))]'
-                            }`}
-                          >
-                            {item.label}
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Apple-Style Inline Search Flyout */}
-          {searchOpen && (
-            <div className="border-t border-[rgb(var(--separator)/var(--separator-alpha))] px-6 sm:px-10 py-6 rounded-b-[20px] space-y-4">
-              <div className="relative max-w-xl">
-                <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[rgb(var(--text-tertiary))]" />
-                <input
-                  autoFocus
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search tools, cards, EMI calculator, trust & offers..."
-                  className="w-full min-h-[44px] rounded-xl control-border bg-[rgb(var(--bg-surface))] pl-10 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/30"
-                />
-              </div>
-              <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-2 max-w-3xl">
-                {quickSearchItems.slice(0, 9).map((item) => (
-                  <Link
-                    key={item.label + item.href}
-                    href={item.href}
-                    onClick={() => setSearchOpen(false)}
-                    className="flex items-center justify-between px-3 py-2 rounded-xl hover:bg-black/[0.05] dark:hover:bg-white/[0.08] text-sm transition-colors"
-                  >
-                    <span className="font-medium truncate">{item.label}</span>
-                    <span className="text-[11px] text-[rgb(var(--text-tertiary))] shrink-0 ml-2">{item.group}</span>
-                  </Link>
-                ))}
-              </div>
-            </div>
-          )}
-        </header>
-      </div>
-
-      {/* Apple-Style Background Blur Scrim When Mega-Menu or Search Is Open */}
-      {(currentMenu || searchOpen) && (
-        <div
-          aria-hidden="true"
-          onClick={() => {
-            setActiveMenu(null)
-            setSearchOpen(false)
-          }}
-          className="fixed inset-0 z-30 bg-black/15 dark:bg-black/45 backdrop-blur-md transition-opacity"
-        />
-      )}
+        >
+      <AppleGlobalNav showOpenAppCta />
 
       {/* Offer Ribbon Banner (Apple Store Top Strip) */}
-      <div className="mt-3 border-y border-[rgb(var(--separator)/var(--separator-alpha))] bg-[rgb(var(--bg-surface)/0.75)] dark:bg-[rgb(var(--bg-surface)/0.65)] backdrop-blur-md">
+      <div className="border-b border-[rgb(var(--separator)/var(--separator-alpha))] bg-[rgb(var(--bg-surface)/0.75)] dark:bg-[rgb(var(--bg-surface)/0.65)] backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-4 sm:px-8 py-2.5 text-center text-xs sm:text-[13px] text-[rgb(var(--text-secondary))]">
           <span>
             Compare true No-Cost EMI fees, verified bank cashback, and 12 global cards with zero CVV collection.{' '}

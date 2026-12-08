@@ -1,0 +1,535 @@
+'use client'
+
+import React, { useEffect, useRef, useState } from 'react'
+import Link from 'next/link'
+import { usePathname } from 'next/navigation'
+import { useTheme } from 'next-themes'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import {
+  ArrowRight,
+  Moon,
+  Search,
+  Sparkles,
+  Sun,
+  User,
+  X,
+} from 'lucide-react'
+import { cards as CATALOG_CARDS } from '@/app/card-catalog/cards'
+
+export interface AppleNavColumn {
+  heading: string
+  large?: boolean
+  links: { label: string; href: string }[]
+}
+
+export interface AppleNavCategory {
+  id: string
+  label: string
+  href: string
+  columns: AppleNavColumn[]
+}
+
+export const APPLE_NAV_CATEGORIES: AppleNavCategory[] = [
+  {
+    id: 'explore',
+    label: 'Explore',
+    href: '/dashboard',
+    columns: [
+      {
+        heading: 'Explore SmartCard AI',
+        large: true,
+        links: [
+          { label: 'Store Home', href: '/' },
+          { label: 'Dashboard', href: '/dashboard' },
+          { label: 'Smart Pay Optimiser', href: '/analyse' },
+          { label: '3D Metal Wallet', href: '/wallet' },
+          { label: 'Global Card Catalog', href: '/card-catalog' },
+          { label: 'Live Offers', href: '/offers' },
+        ],
+      },
+      {
+        heading: 'Quick Links',
+        links: [
+          { label: 'Add a Card', href: '/wallet/add' },
+          { label: 'Compare Card Fees', href: '/card-catalog' },
+          { label: 'EMI True-Cost Check', href: '/emi' },
+          { label: 'Missed Savings Audit', href: '/analytics/missed' },
+        ],
+      },
+      {
+        heading: 'Account',
+        links: [
+          { label: 'Sign In / Passkeys', href: '/auth' },
+          { label: 'Onboarding Setup', href: '/onboarding' },
+          { label: 'Privacy Controls', href: '/settings/privacy' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'wallet',
+    label: 'Wallet',
+    href: '/wallet',
+    columns: [
+      {
+        heading: 'Cards & Payment Rails',
+        large: true,
+        links: [
+          { label: '3D Spatial Wallet', href: '/wallet' },
+          { label: 'Global Card Catalog', href: '/card-catalog' },
+          { label: 'Rewards & Fee Waivers', href: '/rewards' },
+          { label: 'Add Payment Method', href: '/wallet/add' },
+        ],
+      },
+      {
+        heading: 'Optimise',
+        links: [
+          { label: 'Smart Pay Optimiser', href: '/analyse' },
+          { label: 'Checkout & Stacking Lab', href: '/checkout-lab' },
+          { label: 'Financial Breakeven Lab', href: '/financial-lab' },
+          { label: 'Spending Analytics', href: '/analytics' },
+        ],
+      },
+      {
+        heading: 'More from Wallet',
+        links: [
+          { label: 'Zero-CVV Privacy Guarantee', href: '/trust?tab=privacy' },
+          { label: 'Issuer Terms Directory', href: '/card-catalog' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'offers',
+    label: 'Offers',
+    href: '/offers',
+    columns: [
+      {
+        heading: 'Deals & Cashback',
+        large: true,
+        links: [
+          { label: 'Verified Live Offers', href: '/offers' },
+          { label: 'Price & Household Intel', href: '/price-intel' },
+          { label: 'EMI True-Cost Calculator', href: '/emi' },
+          { label: 'Rewards Optimiser', href: '/rewards' },
+        ],
+      },
+      {
+        heading: 'Verification',
+        links: [
+          { label: 'Offer Authenticity Audit', href: '/trust?tab=authenticity' },
+          { label: 'Plain-English T&C Translator', href: '/trust?tab=translator' },
+          { label: 'Savings Proof Reports', href: '/trust?tab=proof' },
+        ],
+      },
+      {
+        heading: 'Protection',
+        links: [
+          { label: 'Dispute Evidence Pack', href: '/trust?tab=dispute' },
+          { label: 'Bias & Integrity Auditor', href: '/trust?tab=bias' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'labs',
+    label: 'Labs',
+    href: '/financial-lab',
+    columns: [
+      {
+        heading: 'Intelligence Labs',
+        large: true,
+        links: [
+          { label: 'Checkout & Cart Lab', href: '/checkout-lab' },
+          { label: 'Financial Lab', href: '/financial-lab' },
+          { label: 'Platform Studio', href: '/platform-studio' },
+          { label: 'Innovation Lab', href: '/innovation-lab' },
+        ],
+      },
+      {
+        heading: 'Analytics',
+        links: [
+          { label: 'Spending Analytics', href: '/analytics' },
+          { label: 'Missed Savings Report', href: '/analytics/missed' },
+          { label: 'Ecosystem Graph', href: '/ecosystem' },
+        ],
+      },
+      {
+        heading: 'Safety & Vault',
+        links: [
+          { label: 'Records & Safety Vault', href: '/records-safety' },
+          { label: 'Knowledge Hub', href: '/learn' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'trust',
+    label: 'Trust & AI',
+    href: '/trust',
+    columns: [
+      {
+        heading: 'AI & Verification',
+        large: true,
+        links: [
+          { label: 'AI Router & Agents', href: '/ai-agents' },
+          { label: 'Trust & Proof Center', href: '/trust' },
+          { label: 'Records & Scam Safety', href: '/records-safety' },
+          { label: 'Knowledge & Guides', href: '/learn' },
+        ],
+      },
+      {
+        heading: 'Security Standards',
+        links: [
+          { label: 'Privacy Footprint', href: '/trust?tab=privacy' },
+          { label: 'Bias Audit Policy', href: '/trust?tab=bias' },
+          { label: 'Passkeys & 2FA Setup', href: '/settings' },
+        ],
+      },
+      {
+        heading: 'Ecosystem',
+        links: [
+          { label: 'Ecosystem Graph', href: '/ecosystem' },
+          { label: 'Platform Studio', href: '/platform-studio' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'support',
+    label: 'Support',
+    href: '/learn',
+    columns: [
+      {
+        heading: 'Explore Support',
+        large: true,
+        links: [
+          { label: 'Knowledge & Guides', href: '/learn' },
+          { label: 'Onboarding Guide', href: '/onboarding' },
+          { label: 'Notifications', href: '/notifications' },
+          { label: 'Settings & Security', href: '/settings' },
+        ],
+      },
+      {
+        heading: 'Account & Privacy',
+        links: [
+          { label: 'Profile', href: '/profile' },
+          { label: 'Privacy Controls', href: '/settings/privacy' },
+          { label: 'Sign In / Recovery', href: '/auth' },
+        ],
+      },
+      {
+        heading: 'Helpful Topics',
+        links: [
+          { label: 'Dispute Pack Generator', href: '/trust?tab=dispute' },
+          { label: 'T&C Translator', href: '/trust?tab=translator' },
+        ],
+      },
+    ],
+  },
+]
+
+const APPLE_EASE = [0.22, 1, 0.36, 1] as const
+
+export function AppleGlobalNav({
+  showOpenAppCta = false,
+  onMobileMenuClick,
+}: {
+  showOpenAppCta?: boolean
+  onMobileMenuClick?: () => void
+}) {
+  const pathname = usePathname()
+  const { resolvedTheme, setTheme } = useTheme()
+  const reduceMotion = useReducedMotion()
+  const [activeMenu, setActiveMenu] = useState<string | null>(null)
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const clearCloseTimer = () => {
+    if (closeTimer.current) {
+      clearTimeout(closeTimer.current)
+      closeTimer.current = null
+    }
+  }
+
+  const openMenu = (id: string) => {
+    clearCloseTimer()
+    setSearchOpen(false)
+    setActiveMenu(id)
+  }
+
+  const scheduleClose = () => {
+    clearCloseTimer()
+    closeTimer.current = setTimeout(() => {
+      setActiveMenu(null)
+    }, 110)
+  }
+
+  // Close curtain on route navigation or Escape key
+  useEffect(() => {
+    setActiveMenu(null)
+    setSearchOpen(false)
+  }, [pathname])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setActiveMenu(null)
+        setSearchOpen(false)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      clearCloseTimer()
+    }
+  }, [])
+
+  const currentMenu = APPLE_NAV_CATEGORIES.find((m) => m.id === activeMenu) || null
+  const isCurtainOpen = Boolean(currentMenu || searchOpen)
+
+  const searchItems = [
+    ...APPLE_NAV_CATEGORIES.flatMap((cat) =>
+      cat.columns.flatMap((col) =>
+        col.links.map((l) => ({ label: l.label, href: l.href, group: cat.label }))
+      )
+    ),
+    ...CATALOG_CARDS.map((c) => ({
+      label: `${c.issuer} ${c.name}`,
+      href: '/card-catalog',
+      group: c.market,
+    })),
+  ]
+    .filter(
+      (item, idx, arr) =>
+        arr.findIndex((x) => x.label === item.label && x.href === item.href) === idx
+    )
+    .filter(
+      (item) =>
+        !searchQuery.trim() ||
+        item.label.toLowerCase().includes(searchQuery.trim().toLowerCase()) ||
+        item.group.toLowerCase().includes(searchQuery.trim().toLowerCase())
+    )
+
+  return (
+    <>
+      <div
+        className="sticky top-0 inset-x-0 z-50"
+        onMouseEnter={clearCloseTimer}
+        onMouseLeave={scheduleClose}
+      >
+        {/* Single-Layer Razor-Clean Apple Global Nav Bar (zero double bar behind it) */}
+        <header className="relative z-50 w-full h-11 bg-white/85 dark:bg-[#0b1020]/85 backdrop-blur-xl border-b border-black/[0.08] dark:border-white/[0.09] transition-colors">
+          <div className="max-w-7xl mx-auto h-full px-3 sm:px-6 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2 shrink-0">
+              {onMobileMenuClick && (
+                <button
+                  type="button"
+                  aria-label="Open navigation menu"
+                  onClick={onMobileMenuClick}
+                  className="lg:hidden w-8 h-8 rounded-full hover:bg-black/[0.06] dark:hover:bg-white/[0.10] inline-flex items-center justify-center text-[rgb(var(--text-primary))] focus-ring cursor-pointer"
+                >
+                  <span className="sr-only">Menu</span>
+                  <svg className="w-4 h-4" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+                    <path d="M2.5 5.5h13M2.5 12.5h13" />
+                  </svg>
+                </button>
+              )}
+              <Link
+                href="/"
+                className="flex items-center gap-2 rounded-lg py-1 focus-ring"
+                onMouseEnter={() => scheduleClose()}
+              >
+                <span className="w-6 h-6 rounded-[7px] gradient-primary flex items-center justify-center text-white shadow-sm">
+                  <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                </span>
+                <span className="font-semibold text-[13px] tracking-tight text-[rgb(var(--text-primary))]">
+                  SmartCard AI
+                </span>
+              </Link>
+            </div>
+
+            <nav aria-label="Apple global navigation" className="hidden md:flex items-center gap-1 lg:gap-2">
+              {APPLE_NAV_CATEGORIES.map((cat) => {
+                const isOpen = activeMenu === cat.id
+                const isCurrent = pathname === cat.href || (cat.href !== '/' && pathname.startsWith(`${cat.href}/`))
+                return (
+                  <Link
+                    key={cat.id}
+                    href={cat.href}
+                    onMouseEnter={() => openMenu(cat.id)}
+                    onFocus={() => openMenu(cat.id)}
+                    aria-expanded={isOpen}
+                    className={`px-3 py-1 rounded-full text-[12px] tracking-[-0.01em] transition-colors focus-ring ${
+                      isOpen || isCurrent
+                        ? 'text-[rgb(var(--text-primary))] font-semibold'
+                        : 'text-[rgb(var(--text-secondary))] hover:text-[rgb(var(--text-primary))] font-normal'
+                    }`}
+                  >
+                    {cat.label}
+                  </Link>
+                )
+              })}
+            </nav>
+
+            <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+              <button
+                type="button"
+                aria-label="Search SmartCard AI"
+                onClick={() => {
+                  setActiveMenu(null)
+                  setSearchOpen((v) => !v)
+                }}
+                className="w-8 h-8 rounded-full hover:bg-black/[0.06] dark:hover:bg-white/[0.10] inline-flex items-center justify-center text-[rgb(var(--text-secondary))] hover:text-[rgb(var(--text-primary))] transition-colors focus-ring cursor-pointer"
+              >
+                {searchOpen ? <X className="w-3.5 h-3.5" /> : <Search className="w-3.5 h-3.5" />}
+              </button>
+              <button
+                type="button"
+                aria-label="Toggle appearance"
+                onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
+                className="w-8 h-8 rounded-full hover:bg-black/[0.06] dark:hover:bg-white/[0.10] inline-flex items-center justify-center text-[rgb(var(--text-secondary))] hover:text-[rgb(var(--text-primary))] transition-colors focus-ring cursor-pointer"
+              >
+                <Sun className="w-3.5 h-3.5 hidden dark:block" aria-hidden="true" />
+                <Moon className="w-3.5 h-3.5 block dark:hidden" aria-hidden="true" />
+              </button>
+              {showOpenAppCta ? (
+                <Link
+                  href="/dashboard"
+                  className="ml-1 inline-flex items-center gap-1 px-3 h-7 rounded-full bg-primary-600 dark:bg-primary-500 text-white text-[12px] font-medium hover:opacity-95 transition-opacity focus-ring"
+                >
+                  Open App <ArrowRight className="w-3 h-3" aria-hidden="true" />
+                </Link>
+              ) : (
+                <Link
+                  href="/auth"
+                  aria-label="Account"
+                  className="w-8 h-8 rounded-full hover:bg-black/[0.06] dark:hover:bg-white/[0.10] inline-flex items-center justify-center text-[rgb(var(--text-secondary))] hover:text-[rgb(var(--text-primary))] transition-colors focus-ring"
+                >
+                  <User className="w-3.5 h-3.5" aria-hidden="true" />
+                </Link>
+              )}
+            </div>
+          </div>
+        </header>
+
+        {/* Apple-Exact Smooth Hover Curtain Flyout (slides down on hover, retracts on leave) */}
+        <AnimatePresence>
+          {currentMenu && (
+            <motion.div
+              key="apple-mega-curtain"
+              initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
+              transition={{ duration: reduceMotion ? 0 : 0.24, ease: APPLE_EASE }}
+              className="absolute left-0 right-0 top-11 z-40 bg-white/95 dark:bg-[#0d1326]/95 backdrop-blur-2xl border-b border-black/[0.08] dark:border-white/[0.10] shadow-xl"
+            >
+              <motion.div
+                key={currentMenu.id}
+                initial={reduceMotion ? { opacity: 1 } : { opacity: 0, y: -6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: reduceMotion ? 0 : 0.18, ease: APPLE_EASE }}
+                className="max-w-5xl mx-auto px-6 sm:px-10 py-9 grid sm:grid-cols-3 gap-8"
+              >
+                {currentMenu.columns.map((col, colIdx) => (
+                  <motion.div
+                    key={col.heading}
+                    initial={reduceMotion ? { opacity: 1 } : { opacity: 0, y: -4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: reduceMotion ? 0 : 0.2, delay: reduceMotion ? 0 : colIdx * 0.03, ease: APPLE_EASE }}
+                    className="space-y-3"
+                  >
+                    <p className="text-[11px] font-medium text-[rgb(var(--text-tertiary))]">
+                      {col.heading}
+                    </p>
+                    <ul className="space-y-2">
+                      {col.links.map((item) => (
+                        <li key={item.href + item.label}>
+                          <Link
+                            href={item.href}
+                            onClick={() => setActiveMenu(null)}
+                            className={`block transition-colors hover:text-primary-600 dark:hover:text-primary-400 ${
+                              col.large
+                                ? 'text-[22px] leading-snug font-semibold tracking-[-0.02em] text-[rgb(var(--text-primary))]'
+                                : 'text-[13px] font-semibold text-[rgb(var(--text-primary))]/85'
+                            }`}
+                          >
+                            {item.label}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </motion.div>
+                ))}
+              </motion.div>
+            </motion.div>
+          )}
+
+          {searchOpen && (
+            <motion.div
+              key="apple-search-curtain"
+              initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
+              transition={{ duration: reduceMotion ? 0 : 0.22, ease: APPLE_EASE }}
+              className="absolute left-0 right-0 top-11 z-40 bg-white/95 dark:bg-[#0d1326]/95 backdrop-blur-2xl border-b border-black/[0.08] dark:border-white/[0.10] shadow-xl"
+            >
+              <div className="max-w-4xl mx-auto px-6 sm:px-10 py-8 space-y-5">
+                <div className="relative">
+                  <Search className="w-5 h-5 absolute left-1 top-1/2 -translate-y-1/2 text-[rgb(var(--text-tertiary))]" />
+                  <input
+                    autoFocus
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search SmartCard AI..."
+                    className="w-full bg-transparent pl-9 pr-4 py-2 text-xl font-semibold tracking-tight text-[rgb(var(--text-primary))] placeholder:text-[rgb(var(--text-tertiary))] focus:outline-none border-b border-[rgb(var(--separator)/var(--separator-alpha))]"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <p className="text-[11px] font-medium text-[rgb(var(--text-tertiary))]">
+                    Quick Links
+                  </p>
+                  <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-1.5">
+                    {searchItems.slice(0, 9).map((item) => (
+                      <Link
+                        key={item.label + item.href}
+                        href={item.href}
+                        onClick={() => setSearchOpen(false)}
+                        className="flex items-center justify-between px-3 py-2 rounded-xl hover:bg-black/[0.05] dark:hover:bg-white/[0.08] text-[13px] font-medium transition-colors"
+                      >
+                        <span className="truncate">{item.label}</span>
+                        <span className="text-[11px] text-[rgb(var(--text-tertiary))] shrink-0 ml-2">
+                          {item.group}
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+
+      {/* Smooth Apple Page-Blur Backdrop Scrim */}
+      <AnimatePresence>
+        {isCurtainOpen && (
+          <motion.div
+            key="apple-nav-scrim"
+            aria-hidden="true"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: reduceMotion ? 0 : 0.22, ease: APPLE_EASE }}
+            onClick={() => {
+              setActiveMenu(null)
+              setSearchOpen(false)
+            }}
+            className="fixed inset-0 top-11 z-40 bg-black/15 dark:bg-black/45 backdrop-blur-md"
+          />
+        )}
+      </AnimatePresence>
+    </>
+  )
+}

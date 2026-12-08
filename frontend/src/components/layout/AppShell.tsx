@@ -42,6 +42,7 @@ import { cn, getInitials } from '@/lib/utils'
 import { isDemoModeEnabled, useAuthStore } from '@/lib/stores/authStore'
 import { Badge } from '@/components/ui/Badge'
 import { Sheet } from '@/components/ui/Sheet'
+import { AppleGlobalNav } from '@/components/layout/AppleGlobalNav'
 import { LiveActivityCapsule } from '@/components/layout/LiveActivityCapsule'
 import { LiquidSurface } from '@/components/ui/LiquidSurface'
 import { SmartSymbol, type SmartSymbolName } from '@/components/ui/SmartSymbol'
@@ -230,10 +231,12 @@ export function AppShell({
   const displayName = user?.full_name || 'Guest Mode'
 
   return (
-    <div className="min-h-screen text-[rgb(var(--text-primary))] flex">
+    <div className="min-h-screen text-[rgb(var(--text-primary))] flex flex-col">
+      <AppleGlobalNav onMobileMenuClick={() => setMobileMoreOpen(true)} />
+      <div className="flex-1 flex min-w-0">
       {/* The document backdrop continues beneath the floating sidebar. */}
 
-      <LiquidSurface as="aside" size="large" className="hidden lg:flex lg:w-[256px] lg:flex-col lg:fixed lg:top-3 lg:bottom-3 lg:left-3 smart-spatial-sidebar rounded-[28px] px-3.5 py-4 justify-between z-30 overflow-hidden">
+      <LiquidSurface as="aside" size="large" className="hidden lg:flex lg:w-[256px] lg:flex-col lg:fixed lg:top-14 lg:bottom-3 lg:left-3 smart-spatial-sidebar rounded-[24px] px-3.5 py-3.5 justify-between z-30 overflow-hidden">
         <div className="space-y-3 flex-1 min-h-0 flex flex-col">
           <div className="flex items-center justify-between gap-2 px-2 shrink-0">
             <Link href="/dashboard" className="flex items-center gap-2.5 focus-ring rounded-xl py-0.5">
@@ -361,8 +364,8 @@ export function AppShell({
 
       {/* Main Content Canvas */}
       <div className="flex-1 flex flex-col min-w-0 pb-[calc(7rem+env(safe-area-inset-bottom))] lg:pb-10">
-        {/* Floating Translucent Header */}
-        <LiquidSurface as="header" adaptiveScroll tiltLight size="large" className="sticky top-1.5 mx-2 mt-1.5 z-20 min-h-[60px] border-b border-black/[0.06] dark:border-white/[0.08] liquid-header smart-spatial-header px-3 sm:px-8 lg:ml-[280px] lg:mr-3 lg:px-5 py-2.5 flex items-center justify-between gap-2 sm:gap-4 max-w-full">
+        {/* Clean Single-Layer Contextual Page Bar (zero second bar behind it) */}
+        <div className="sticky top-11 z-20 min-h-[54px] bg-white/80 dark:bg-[#0d1326]/80 backdrop-blur-xl border-b border-black/[0.07] dark:border-white/[0.08] px-3 sm:px-6 lg:ml-[268px] lg:px-6 py-2 flex items-center justify-between gap-2 sm:gap-4">
           <div className="min-w-0 flex-1 flex items-center gap-2.5">
             <LiquidSurface as="button" type="button" size="compact" fluid
               aria-label="Open navigation menu"
@@ -476,7 +479,7 @@ export function AppShell({
               </div>
             )}
           </div>
-        </LiquidSurface>
+        </div>
 
         <main className="shell-underlay relative isolate flex-1 w-full min-w-0 py-3 sm:py-4"
           onPointerMove={event => {
@@ -494,6 +497,7 @@ export function AppShell({
           </motion.div>
           </div>
         </main>
+      </div>
       </div>
 
       {/* Apple iOS 26 Liquid Glass Floating Mobile Dock + Detached Orb */}

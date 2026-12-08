@@ -3,6 +3,25 @@ export const CARD_CATALOG_PROVENANCE = 'curated_issuer_reference' as const
 
 export const cards = [
   {
+    id: 'smartcard-ai-titanium',
+    name: 'SmartCard AI Titanium (Universal Routing Pass)',
+    issuer: 'SmartCard AI',
+    market: 'Global & India',
+    network: 'Virtual + Titanium',
+    fee: '₹0 platform fee · Zero CVV / Zero PIN stored',
+    uses: 'Intelligent payment routing across every credit card, debit card, UPI rail, and digital wallet you already own.',
+    benefits: 'Automatic real-time rupee-exact savings optimisation, No-Cost EMI true-cost auditing, and live verified offer matching.',
+    features: 'Laser-etched matte pearl-white titanium finish inspired by Apple Card — zero printed card number, CVV, or expiration date.',
+    eligibility: 'Available to all SmartCard AI users with Passkey, Quick PIN, Recovery Code, or Guest access.',
+    limitations: 'SmartCard AI is a non-custodial intelligence layer that routes to your existing bank cards and UPI rails.',
+    drawbacks: 'Requires linking card metadata (issuer & last 4 digits only) for personalised fee-waiver and cap tracking.',
+    terms: 'https://frontend-production-aaf3eef2.up.railway.app/trust?tab=privacy',
+    artwork: '',
+    artworkNote: 'Laser-etched matte pearl-white titanium 3D finish (Apple Card inspired).',
+    finish: '#e5e8ef',
+    checked: '2026-12-08',
+  },
+  {
     id: 'amazon-pay-icici',
     name: 'Amazon Pay ICICI Bank Credit Card',
     issuer: 'ICICI Bank',
