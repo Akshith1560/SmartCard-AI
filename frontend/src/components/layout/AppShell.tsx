@@ -232,7 +232,7 @@ export function AppShell({
   const displayName = user?.full_name || 'Guest Mode'
 
   return (
-    <div className="min-h-screen text-[rgb(var(--text-primary))] flex flex-col">
+    <div className="min-h-screen shell-underlay relative isolate text-[rgb(var(--text-primary))] flex flex-col">
       <AppleGlobalNav mobileTitle={title} onMobileMenuClick={() => setMobileMoreOpen(true)} />
       <div className="flex-1 flex min-w-0">
       {/* Main Content Canvas */}
@@ -356,7 +356,7 @@ export function AppShell({
           </div>
         </div>
 
-        <main className="shell-underlay relative isolate flex-1 w-full min-w-0 py-4 sm:py-6"
+        <main className="relative flex-1 w-full min-w-0 py-4 sm:py-6"
           onPointerMove={event => {
             if (reduceMotion || event.pointerType !== 'mouse' || !ambientLight.current) return
             ambientLight.current.style.transform = `translate3d(${event.clientX - 192}px, ${event.clientY - 192}px, 0)`
