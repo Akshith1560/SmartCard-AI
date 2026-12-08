@@ -1,7 +1,9 @@
 'use client'
 
+import { useHydratedReducedMotion } from '@/lib/useHydratedReducedMotion'
+
 import React from 'react'
-import { motion, HTMLMotionProps, useReducedMotion } from 'framer-motion'
+import { motion, HTMLMotionProps } from 'framer-motion'
 import { Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { APPLE_SPRING_SNAPPY } from '@/lib/applePrinciples'
@@ -64,7 +66,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     },
     ref
   ) => {
-    const reduceMotion = useReducedMotion()
+    const reduceMotion = useHydratedReducedMotion()
     const useStudioLight = variant === 'primary' || variant === 'accent'
 
     return (
