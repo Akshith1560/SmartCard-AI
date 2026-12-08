@@ -42,6 +42,13 @@ class Settings(BaseSettings):
     RESEND_API_KEY: Optional[str] = None
     EMAIL_FROM: str = "SmartCard AI <noreply@smartcard.ai>"
 
+    # Social OAuth 2.0 / OIDC (auto-enabled when client ID & secret are set in Railway)
+    FRONTEND_URL: str = "https://frontend-production-aaf3eef2.up.railway.app"
+    GOOGLE_CLIENT_ID: Optional[str] = None
+    GOOGLE_CLIENT_SECRET: Optional[str] = None
+    GITHUB_CLIENT_ID: Optional[str] = None
+    GITHUB_CLIENT_SECRET: Optional[str] = None
+
     # Rate limiting
     RATE_LIMIT_PER_MINUTE: int = 120
 

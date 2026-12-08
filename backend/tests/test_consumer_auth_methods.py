@@ -1,0 +1,141 @@
+import pytest
+from httpx import AsyncClient
+
+from app.core.config import settings
+
+
+@pytest.mark.asyncio
+async def test_capabilities_and_guest_session(client: AsyncClient):
+    caps = await client.get("/api/v1/auth/capabilities")
+    assert caps.status_code == 200
+    body = caps.json()
+    assert body["passkeys_enabled"] is True
+    assert body["totp_enabled"] is True
+    assert body["recovery_codes_enabled"] is True
+    assert body["quick_pin_enabled"] is True
+    assert body["api_keys_enabled"] is True
+    assert body["guest_mode_enabled"] is True
+    assert "google_oauth_enabled" in body
+    assert "github_oauth_enabled" in body
+
+    guest = await client.post("/api/v1/auth/guest")
+    assert guest.status_code == 201
+    tok = guest.json()["access_token"]
+    me = await client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {tok}"})
+    assert me.status_code == 200
+    assert me.json()["email"].endswith("@guest.smartcard.ai")
+
+
+@pytest.mark.asyncio
+async def test_recovery_codes_quick_pin_and_api_keys(client: AsyncClient):
+    reg = await client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "consumer.auth@example.com",
+            "password": "StrongPassword123!",
+            "full_name": "Consumer Auth User",
+            "consent_data_processing": True,
+        },
+    )
+    assert reg.status_code == 201
+    token = reg.json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    # 1. Recovery codes: generate -> status -> login -> reuse blocked
+    gen = await client.post("/api/v1/auth/recovery-codes/generate", headers=headers)
+    assert gen.status_code == 200
+    codes = gen.json()["codes"]
+    assert len(codes) == 10
+
+    st = await client.get("/api/v1/auth/recovery-codes/status", headers=headers)
+    assert st.status_code == 200
+    assert st.json()["remaining"] == 10
+
+    rc_login = await client.post(
+        "/api/v1/auth/recovery-codes/login",
+        json={
+            "email": "consumer.auth@example.com",
+            "password": "StrongPassword123!",
+            "recovery_code": codes[0],
+        },
+    )
+    assert rc_login.status_code == 200
+    assert rc_login.json()["access_token"]
+
+    rc_reuse = await client.post(
+        "/api/v1/auth/recovery-codes/login",
+        json={
+            "email": "consumer.auth@example.com",
+            "password": "StrongPassword123!",
+            "recovery_code": codes[0],
+        },
+    )
+    assert rc_reuse.status_code == 401
+
+    st_after = await client.get("/api/v1/auth/recovery-codes/status", headers=headers)
+    assert st_after.json()["remaining"] == 9
+
+    # 2. Quick PIN: setup -> bad pin -> good pin -> disable
+    pin_setup = await client.post("/api/v1/auth/pin/setup", headers=headers, json={"pin": "258046"})
+    assert pin_setup.status_code == 200
+    assert pin_setup.json()["enabled"] is True
+
+    bad_pin = await client.post(
+        "/api/v1/auth/pin/login",
+        json={"email": "consumer.auth@example.com", "pin": "000000"},
+    )
+    assert bad_pin.status_code == 401
+
+    ok_pin = await client.post(
+        "/api/v1/auth/pin/login",
+        json={"email": "consumer.auth@example.com", "pin": "258046"},
+    )
+    assert ok_pin.status_code == 200
+    assert ok_pin.json()["access_token"]
+
+    pin_del = await client.delete("/api/v1/auth/pin", headers=headers)
+    assert pin_del.status_code == 200
+    assert pin_del.json()["enabled"] is False
+
+    # 3. Personal API Keys: create -> use X-API-Key -> list -> revoke -> blocked
+    key_create = await client.post("/api/v1/auth/api-keys", headers=headers, json={"name": "CI Script"})
+    assert key_create.status_code == 201
+    raw_key = key_create.json()["api_key"]
+    key_id = key_create.json()["id"]
+    assert raw_key.startswith("sc_live_")
+
+    me_via_key = await client.get("/api/v1/auth/me", headers={"X-API-Key": raw_key})
+    assert me_via_key.status_code == 200
+    assert me_via_key.json()["email"] == "consumer.auth@example.com"
+
+    listed = await client.get("/api/v1/auth/api-keys", headers=headers)
+    assert listed.status_code == 200
+    assert len(listed.json()["items"]) == 1
+
+    revoked = await client.delete(f"/api/v1/auth/api-keys/{key_id}", headers=headers)
+    assert revoked.status_code == 200
+    assert revoked.json()["revoked"] is True
+
+    me_after_revoke = await client.get("/api/v1/auth/me", headers={"X-API-Key": raw_key})
+    assert me_after_revoke.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_oauth_start_guards_and_url_generation(client: AsyncClient, monkeypatch):
+    # Unconfigured returns 503
+    monkeypatch.setattr(settings, "GOOGLE_CLIENT_ID", None)
+    monkeypatch.setattr(settings, "GOOGLE_CLIENT_SECRET", None)
+    unconf = await client.get("/api/v1/auth/oauth/google/start")
+    assert unconf.status_code == 503
+
+    # Configured returns valid authorize URL + state
+    monkeypatch.setattr(settings, "GOOGLE_CLIENT_ID", "test-google-client-id")
+    monkeypatch.setattr(settings, "GOOGLE_CLIENT_SECRET", "test-google-secret")
+    ok = await client.get("/api/v1/auth/oauth/google/start", headers={"Origin": "http://localhost:3000"})
+    assert ok.status_code == 200
+    assert "accounts.google.com/o/oauth2/v2/auth" in ok.json()["authorize_url"]
+    assert ok.json()["state"]
+
+    # Unsupported provider returns 400
+    bad = await client.get("/api/v1/auth/oauth/myspace/start")
+    assert bad.status_code == 400

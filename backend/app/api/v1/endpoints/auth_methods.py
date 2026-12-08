@@ -5,11 +5,13 @@ import secrets
 import struct
 import time
 import uuid
+from datetime import timedelta
 from typing import Optional
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from jose import JWTError, jwt
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -19,10 +21,17 @@ from app.core.security import (
     create_access_token,
     create_refresh_token,
     get_current_user,
+    get_password_hash,
     verify_password,
 )
 from app.db.base import get_db
-from app.models.auth_methods import AuthChallenge, UserTotp
+from app.models.auth_methods import (
+    AuthChallenge,
+    UserApiKey,
+    UserQuickPin,
+    UserRecoveryCode,
+    UserTotp,
+)
 from app.models.users import User
 from app.schemas.schemas import TokenResponse
 from app.services.auth_notifications import record_signin_event
@@ -31,10 +40,17 @@ router = APIRouter(prefix="/auth", tags=["Authentication Methods"])
 
 CHALLENGE_TTL_SECONDS = 600
 MAX_OTP_ATTEMPTS = 5
+MAX_PIN_ATTEMPTS = 5
+PIN_LOCKOUT_SECONDS = 900
+RECOVERY_CODE_COUNT = 10
 
 
 def _hash_token(raw: str) -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def _normalize_recovery_code(raw: str) -> str:
+    return raw.strip().upper().replace(" ", "").replace("-", "")
 
 
 def _generate_totp_code(secret_b32: str, counter: int) -> str:
@@ -74,13 +90,44 @@ async def _send_auth_email(to_email: str, subject: str, html_body: str) -> bool:
         return 200 <= resp.status_code < 300
 
 
-def _issue_tokens(user: User) -> TokenResponse:
+def _issue_tokens(user: User, expires_minutes: Optional[int] = None) -> TokenResponse:
     token_data = {"sub": str(user.id), "email": user.email}
+    ttl = expires_minutes or settings.ACCESS_TOKEN_EXPIRE_MINUTES
     return TokenResponse(
-        access_token=create_access_token(token_data),
+        access_token=create_access_token(token_data, expires_delta=timedelta(minutes=ttl)),
         refresh_token=create_refresh_token(token_data),
-        expires_in=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+        expires_in=ttl * 60,
     )
+
+
+def _sign_oauth_state(provider: str, redirect_uri: str) -> str:
+    return jwt.encode(
+        {
+            "type": "oauth_state",
+            "provider": provider,
+            "redirect_uri": redirect_uri,
+            "nonce": secrets.token_urlsafe(16),
+            "exp": int(time.time()) + CHALLENGE_TTL_SECONDS,
+        },
+        settings.SECRET_KEY,
+        algorithm=settings.ALGORITHM,
+    )
+
+
+def _verify_oauth_state(state: str, provider: str) -> str:
+    try:
+        payload = jwt.decode(state, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+    except JWTError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="OAuth state is invalid or expired.",
+        ) from exc
+    if payload.get("type") != "oauth_state" or payload.get("provider") != provider:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="OAuth state mismatch.",
+        )
+    return str(payload.get("redirect_uri") or "")
 
 
 class EmailChallengeRequest(BaseModel):
@@ -106,12 +153,42 @@ class TotpLoginRequest(BaseModel):
     code: str = Field(min_length=6, max_length=8)
 
 
+class RecoveryCodeLoginRequest(BaseModel):
+    email: EmailStr
+    password: str
+    recovery_code: str = Field(min_length=6, max_length=24)
+
+
+class QuickPinSetupRequest(BaseModel):
+    pin: str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")
+
+
+class QuickPinLoginRequest(BaseModel):
+    email: EmailStr
+    pin: str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")
+
+
+class ApiKeyCreateRequest(BaseModel):
+    name: str = Field(min_length=2, max_length=80)
+
+
+class OAuthCallbackRequest(BaseModel):
+    code: str = Field(min_length=4)
+    state: str = Field(min_length=16)
+
+
 @router.get("/capabilities")
 async def auth_capabilities():
     return {
         "passkeys_enabled": True,
         "totp_enabled": True,
         "email_auth_enabled": bool(settings.RESEND_API_KEY) or settings.ENVIRONMENT != "production",
+        "google_oauth_enabled": bool(settings.GOOGLE_CLIENT_ID and settings.GOOGLE_CLIENT_SECRET),
+        "github_oauth_enabled": bool(settings.GITHUB_CLIENT_ID and settings.GITHUB_CLIENT_SECRET),
+        "recovery_codes_enabled": True,
+        "quick_pin_enabled": True,
+        "api_keys_enabled": True,
+        "guest_mode_enabled": True,
     }
 
 
@@ -229,7 +306,7 @@ async def request_magic_link(
     )
     await db.flush()
 
-    origin = (request.headers.get("origin") or "https://smartcard.ai").rstrip("/")
+    origin = (request.headers.get("origin") or settings.FRONTEND_URL).rstrip("/")
     magic_url = f"{origin}/auth?magic_token={quote(raw_token)}"
     sent = await _send_auth_email(
         user.email,
@@ -352,3 +429,401 @@ async def login_with_totp(
     await record_signin_event(db, user, "totp", request.client.host if request.client else None)
     await db.flush()
     return _issue_tokens(user)
+
+
+# --- 2FA Backup & Recovery Codes ---
+
+
+@router.post("/recovery-codes/generate")
+async def generate_recovery_codes(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    now_ts = int(time.time())
+    await db.execute(delete(UserRecoveryCode).where(UserRecoveryCode.user_id == current_user.id))
+
+    plaintext_codes: list[str] = []
+    for _ in range(RECOVERY_CODE_COUNT):
+        raw_hex = secrets.token_hex(4).upper()
+        formatted = f"{raw_hex[:4]}-{raw_hex[4:]}"
+        plaintext_codes.append(formatted)
+        db.add(
+            UserRecoveryCode(
+                id=str(uuid.uuid4()),
+                user_id=current_user.id,
+                code_hash=_hash_token(_normalize_recovery_code(formatted)),
+                created_at=now_ts,
+            )
+        )
+    await db.flush()
+    return {"codes": plaintext_codes, "remaining": len(plaintext_codes)}
+
+
+@router.get("/recovery-codes/status")
+async def recovery_codes_status(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    res = await db.execute(
+        select(UserRecoveryCode).where(
+            UserRecoveryCode.user_id == current_user.id,
+            UserRecoveryCode.used_at.is_(None),
+        )
+    )
+    remaining = len(res.scalars().all())
+    return {"remaining": remaining}
+
+
+@router.post("/recovery-codes/login", response_model=TokenResponse)
+async def login_with_recovery_code(
+    payload: RecoveryCodeLoginRequest,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+):
+    res = await db.execute(select(User).where(User.email == payload.email.lower()))
+    user = res.scalar_one_or_none()
+    if not user or not verify_password(payload.password, user.hashed_password):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password.")
+    if not user.is_active:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Account is deactivated.")
+
+    normalized = _normalize_recovery_code(payload.recovery_code)
+    code_hash = _hash_token(normalized)
+    rc_res = await db.execute(
+        select(UserRecoveryCode).where(
+            UserRecoveryCode.user_id == user.id,
+            UserRecoveryCode.code_hash == code_hash,
+            UserRecoveryCode.used_at.is_(None),
+        )
+    )
+    rc_row = rc_res.scalar_one_or_none()
+    if not rc_row:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or already used recovery code.")
+
+    rc_row.used_at = int(time.time())
+    await record_signin_event(db, user, "recovery_code", request.client.host if request.client else None)
+    await db.flush()
+    return _issue_tokens(user)
+
+
+# --- Quick PIN / Passcode Unlock ---
+
+
+@router.post("/pin/setup")
+async def setup_quick_pin(
+    payload: QuickPinSetupRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    now_ts = int(time.time())
+    pin_hash = get_password_hash(payload.pin)
+    res = await db.execute(select(UserQuickPin).where(UserQuickPin.user_id == current_user.id))
+    existing = res.scalar_one_or_none()
+    if existing:
+        existing.pin_hash = pin_hash
+        existing.failed_attempts = 0
+        existing.locked_until = None
+        existing.updated_at = now_ts
+    else:
+        db.add(
+            UserQuickPin(
+                user_id=current_user.id,
+                pin_hash=pin_hash,
+                failed_attempts=0,
+                locked_until=None,
+                updated_at=now_ts,
+            )
+        )
+    await db.flush()
+    return {"enabled": True}
+
+
+@router.delete("/pin")
+async def disable_quick_pin(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    await db.execute(delete(UserQuickPin).where(UserQuickPin.user_id == current_user.id))
+    await db.flush()
+    return {"enabled": False}
+
+
+@router.post("/pin/login", response_model=TokenResponse)
+async def login_with_quick_pin(
+    payload: QuickPinLoginRequest,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+):
+    now_ts = int(time.time())
+    res = await db.execute(select(User).where(User.email == payload.email.lower()))
+    user = res.scalar_one_or_none()
+    if not user or not user.is_active:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or PIN.")
+
+    pin_res = await db.execute(select(UserQuickPin).where(UserQuickPin.user_id == user.id))
+    pin_row = pin_res.scalar_one_or_none()
+    if not pin_row:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Quick PIN is not enabled for this account.")
+
+    if pin_row.locked_until and pin_row.locked_until > now_ts:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Quick PIN temporarily locked due to too many failed attempts. Try again later or use your password.",
+        )
+
+    if not verify_password(payload.pin, pin_row.pin_hash):
+        pin_row.failed_attempts += 1
+        if pin_row.failed_attempts >= MAX_PIN_ATTEMPTS:
+            pin_row.locked_until = now_ts + PIN_LOCKOUT_SECONDS
+        await db.flush()
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or PIN.")
+
+    pin_row.failed_attempts = 0
+    pin_row.locked_until = None
+    await record_signin_event(db, user, "quick_pin", request.client.host if request.client else None)
+    await db.flush()
+    return _issue_tokens(user)
+
+
+# --- Personal API Keys / PATs (X-API-Key) ---
+
+
+@router.post("/api-keys", status_code=status.HTTP_201_CREATED)
+async def create_api_key(
+    payload: ApiKeyCreateRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    raw_key = f"sc_live_{secrets.token_urlsafe(32)}"
+    key_id = str(uuid.uuid4())
+    now_ts = int(time.time())
+    db.add(
+        UserApiKey(
+            id=key_id,
+            user_id=current_user.id,
+            name=payload.name.strip(),
+            key_prefix=raw_key[:16],
+            key_hash=_hash_token(raw_key),
+            created_at=now_ts,
+        )
+    )
+    await db.flush()
+    return {
+        "id": key_id,
+        "name": payload.name.strip(),
+        "key_prefix": raw_key[:16],
+        "api_key": raw_key,
+        "created_at": now_ts,
+    }
+
+
+@router.get("/api-keys")
+async def list_api_keys(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    res = await db.execute(
+        select(UserApiKey).where(
+            UserApiKey.user_id == current_user.id,
+            UserApiKey.revoked_at.is_(None),
+        )
+    )
+    rows = res.scalars().all()
+    return {
+        "items": [
+            {
+                "id": r.id,
+                "name": r.name,
+                "key_prefix": r.key_prefix,
+                "created_at": r.created_at,
+                "last_used_at": r.last_used_at,
+            }
+            for r in rows
+        ]
+    }
+
+
+@router.delete("/api-keys/{key_id}")
+async def revoke_api_key(
+    key_id: str,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    res = await db.execute(
+        select(UserApiKey).where(
+            UserApiKey.id == key_id,
+            UserApiKey.user_id == current_user.id,
+            UserApiKey.revoked_at.is_(None),
+        )
+    )
+    row = res.scalar_one_or_none()
+    if not row:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="API key not found.")
+    row.revoked_at = int(time.time())
+    await db.flush()
+    return {"revoked": True, "id": key_id}
+
+
+# --- Social Login (OAuth 2.0 / OIDC: Google & GitHub) ---
+
+
+@router.get("/oauth/{provider}/start")
+async def oauth_start(provider: str, request: Request):
+    provider_clean = provider.strip().lower()
+    origin = (request.headers.get("origin") or settings.FRONTEND_URL).rstrip("/")
+    redirect_uri = f"{origin}/auth?oauth_provider={provider_clean}"
+
+    if provider_clean == "google":
+        if not settings.GOOGLE_CLIENT_ID or not settings.GOOGLE_CLIENT_SECRET:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Google OAuth is not configured yet. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Railway.",
+            )
+        state = _sign_oauth_state("google", redirect_uri)
+        params = urlencode(
+            {
+                "client_id": settings.GOOGLE_CLIENT_ID,
+                "redirect_uri": redirect_uri,
+                "response_type": "code",
+                "scope": "openid email profile",
+                "state": state,
+                "prompt": "select_account",
+            }
+        )
+        return {"authorize_url": f"https://accounts.google.com/o/oauth2/v2/auth?{params}", "state": state}
+
+    if provider_clean == "github":
+        if not settings.GITHUB_CLIENT_ID or not settings.GITHUB_CLIENT_SECRET:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="GitHub OAuth is not configured yet. Set GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET in Railway.",
+            )
+        state = _sign_oauth_state("github", redirect_uri)
+        params = urlencode(
+            {
+                "client_id": settings.GITHUB_CLIENT_ID,
+                "redirect_uri": redirect_uri,
+                "scope": "read:user user:email",
+                "state": state,
+            }
+        )
+        return {"authorize_url": f"https://github.com/login/oauth/authorize?{params}", "state": state}
+
+    raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Unsupported OAuth provider.")
+
+
+@router.post("/oauth/{provider}/callback", response_model=TokenResponse)
+async def oauth_callback(
+    provider: str,
+    payload: OAuthCallbackRequest,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+):
+    provider_clean = provider.strip().lower()
+    redirect_uri = _verify_oauth_state(payload.state, provider_clean)
+    email: Optional[str] = None
+    full_name: str = "SmartCard User"
+
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        if provider_clean == "google":
+            if not settings.GOOGLE_CLIENT_ID or not settings.GOOGLE_CLIENT_SECRET:
+                raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Google OAuth not configured.")
+            token_resp = await client.post(
+                "https://oauth2.googleapis.com/token",
+                data={
+                    "code": payload.code,
+                    "client_id": settings.GOOGLE_CLIENT_ID,
+                    "client_secret": settings.GOOGLE_CLIENT_SECRET,
+                    "redirect_uri": redirect_uri,
+                    "grant_type": "authorization_code",
+                },
+            )
+            if token_resp.status_code != 200:
+                raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Google OAuth token exchange failed.")
+            access_tok = token_resp.json().get("access_token")
+            info_resp = await client.get(
+                "https://www.googleapis.com/oauth2/v3/userinfo",
+                headers={"Authorization": f"Bearer {access_tok}"},
+            )
+            if info_resp.status_code != 200:
+                raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Failed to fetch Google profile.")
+            info = info_resp.json()
+            if not info.get("email") or not info.get("email_verified", False):
+                raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Verified Google email required.")
+            email = str(info["email"]).lower()
+            full_name = str(info.get("name") or email.split("@")[0])
+
+        elif provider_clean == "github":
+            if not settings.GITHUB_CLIENT_ID or not settings.GITHUB_CLIENT_SECRET:
+                raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="GitHub OAuth not configured.")
+            token_resp = await client.post(
+                "https://github.com/login/oauth/access_token",
+                headers={"Accept": "application/json"},
+                data={
+                    "code": payload.code,
+                    "client_id": settings.GITHUB_CLIENT_ID,
+                    "client_secret": settings.GITHUB_CLIENT_SECRET,
+                    "redirect_uri": redirect_uri,
+                },
+            )
+            if token_resp.status_code != 200 or not token_resp.json().get("access_token"):
+                raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="GitHub OAuth token exchange failed.")
+            access_tok = token_resp.json()["access_token"]
+            gh_headers = {"Authorization": f"Bearer {access_tok}", "Accept": "application/vnd.github+json"}
+            user_resp = await client.get("https://api.github.com/user", headers=gh_headers)
+            emails_resp = await client.get("https://api.github.com/user/emails", headers=gh_headers)
+            if user_resp.status_code != 200 or emails_resp.status_code != 200:
+                raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Failed to fetch GitHub profile.")
+            gh_user = user_resp.json()
+            verified_emails = [e["email"] for e in emails_resp.json() if e.get("verified") and e.get("primary")]
+            if not verified_emails:
+                verified_emails = [e["email"] for e in emails_resp.json() if e.get("verified")]
+            if not verified_emails:
+                raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Verified GitHub email required.")
+            email = str(verified_emails[0]).lower()
+            full_name = str(gh_user.get("name") or gh_user.get("login") or email.split("@")[0])
+        else:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Unsupported OAuth provider.")
+
+    res = await db.execute(select(User).where(User.email == email))
+    user = res.scalar_one_or_none()
+    if user is None:
+        user = User(
+            email=email,
+            hashed_password=get_password_hash(secrets.token_urlsafe(32)),
+            full_name=full_name,
+            is_active=True,
+            consent_data_processing=True,
+        )
+        db.add(user)
+        await db.flush()
+    elif not user.is_active:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Account is deactivated.")
+
+    await record_signin_event(db, user, f"oauth_{provider_clean}", request.client.host if request.client else None)
+    await db.flush()
+    return _issue_tokens(user)
+
+
+# --- Guest / Anonymous Exploration Session ---
+
+
+@router.post("/guest", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
+async def create_guest_session(
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+):
+    guest_suffix = secrets.token_hex(6)
+    guest_email = f"guest_{guest_suffix}@guest.smartcard.ai"
+    guest_user = User(
+        email=guest_email,
+        hashed_password=get_password_hash(secrets.token_urlsafe(32)),
+        full_name="Guest Explorer",
+        is_active=True,
+        consent_data_processing=True,
+    )
+    db.add(guest_user)
+    await db.flush()
+    await record_signin_event(db, guest_user, "guest", request.client.host if request.client else None)
+    await db.flush()
+    return _issue_tokens(guest_user, expires_minutes=240)

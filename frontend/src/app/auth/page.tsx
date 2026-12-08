@@ -3,7 +3,19 @@
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { KeyRound, Lock, Mail, ShieldCheck, Sparkles, User as UserIcon } from 'lucide-react'
+import { motion, AnimatePresence } from 'framer-motion'
+import {
+  Compass,
+  Fingerprint,
+  Hash,
+  KeyRound,
+  Lock,
+  Mail,
+  ShieldAlert,
+  ShieldCheck,
+  Sparkles,
+  User as UserIcon,
+} from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { Input } from '@/components/ui/Input'
@@ -11,39 +23,60 @@ import { SegmentedControl } from '@/components/ui/SegmentedControl'
 import { isDemoModeEnabled, useAuthStore } from '@/lib/stores/authStore'
 import { addPasskey, signInWithPasskey } from '@/lib/api/passkeys'
 import {
+  type AuthCapabilities,
+  completeOAuthCallback,
+  createGuestSession,
   getAuthCapabilities,
+  loginWithQuickPin,
+  loginWithRecoveryCode,
   loginWithTotp,
   requestEmailOtp,
   requestMagicLink,
+  startOAuth,
   verifyEmailOtp,
   verifyMagicLink,
 } from '@/lib/api/authMethods'
 import { setStoredTokens } from '@/lib/api/client'
 
+type LoginMethod = 'password' | 'pin' | 'totp' | 'recovery' | 'otp' | 'magic'
+
 export default function AuthPage() {
   const router = useRouter()
   const { login, register, enterDemoMode, isLoading, error } = useAuthStore()
   const [tab, setTab] = useState<'login' | 'register'>('login')
-  const [loginMethod, setLoginMethod] = useState<'password' | 'otp' | 'magic' | 'totp'>('password')
+  const [loginMethod, setLoginMethod] = useState<LoginMethod>('password')
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [pinCode, setPinCode] = useState('')
   const [otpCode, setOtpCode] = useState('')
   const [otpChallengeId, setOtpChallengeId] = useState<string | null>(null)
   const [totpCode, setTotpCode] = useState('')
+  const [recoveryCode, setRecoveryCode] = useState('')
   const [fullName, setFullName] = useState('')
   const [dob, setDob] = useState('')
   const [consentData, setConsentData] = useState(true)
   const [passkeyBusy, setPasskeyBusy] = useState(false)
   const [methodBusy, setMethodBusy] = useState(false)
-  const [emailAuthEnabled, setEmailAuthEnabled] = useState(false)
+  const [caps, setCaps] = useState<AuthCapabilities>({
+    passkeys_enabled: true,
+    totp_enabled: true,
+    email_auth_enabled: false,
+    google_oauth_enabled: false,
+    github_oauth_enabled: false,
+    recovery_codes_enabled: true,
+    quick_pin_enabled: true,
+    api_keys_enabled: true,
+    guest_mode_enabled: true,
+  })
   const [infoMessage, setInfoMessage] = useState<string | null>(null)
   const [localError, setLocalError] = useState<string | null>(null)
 
   const passwordStrength =
     password.length >= 12 ? 'Strong' : password.length >= 8 ? 'Moderate' : 'Weak'
 
-  const finishSignIn = () => router.push(new URLSearchParams(window.location.search).get('next') === 'wallet' ? '/wallet/add' : '/dashboard')
+  const finishSignIn = () =>
+    router.push(new URLSearchParams(window.location.search).get('next') === 'wallet' ? '/wallet/add' : '/dashboard')
 
   const completeTokenSignIn = async (tokens: { access_token: string; refresh_token: string }) => {
     setStoredTokens(tokens.access_token, tokens.refresh_token)
@@ -55,11 +88,11 @@ export default function AuthPage() {
   useEffect(() => {
     let active = true
     getAuthCapabilities()
-      .then((caps) => {
-        if (active) setEmailAuthEnabled(Boolean(caps.email_auth_enabled))
+      .then((res) => {
+        if (active) setCaps(res)
       })
       .catch(() => {
-        if (active) setEmailAuthEnabled(false)
+        // Keep safe defaults
       })
     return () => {
       active = false
@@ -67,24 +100,40 @@ export default function AuthPage() {
   }, [])
 
   useEffect(() => {
-    const magicToken = new URLSearchParams(window.location.search).get('magic_token')
-    if (!magicToken) return
+    const params = new URLSearchParams(window.location.search)
+    const magicToken = params.get('magic_token')
+    const oauthProvider = params.get('oauth_provider')
+    const oauthCode = params.get('code')
+    const oauthState = params.get('state')
+
     let active = true
-    setMethodBusy(true)
-    verifyMagicLink(magicToken)
-      .then(async (tokens) => {
-        if (!active) return
-        setStoredTokens(tokens.access_token, tokens.refresh_token)
-        await useAuthStore.getState().initialize()
-        if (!useAuthStore.getState().isAuthenticated) throw new Error('Unable to verify your session.')
-        router.push(new URLSearchParams(window.location.search).get('next') === 'wallet' ? '/wallet/add' : '/dashboard')
-      })
-      .catch((err) => {
-        if (active) setLocalError(err instanceof Error ? err.message : 'Magic link is invalid or expired.')
-      })
-      .finally(() => {
-        if (active) setMethodBusy(false)
-      })
+    if (magicToken) {
+      setMethodBusy(true)
+      verifyMagicLink(magicToken)
+        .then(async (tokens) => {
+          if (!active) return
+          await completeTokenSignIn(tokens)
+        })
+        .catch((err) => {
+          if (active) setLocalError(err instanceof Error ? err.message : 'Magic link is invalid or expired.')
+        })
+        .finally(() => {
+          if (active) setMethodBusy(false)
+        })
+    } else if ((oauthProvider === 'google' || oauthProvider === 'github') && oauthCode && oauthState) {
+      setMethodBusy(true)
+      completeOAuthCallback(oauthProvider, oauthCode, oauthState)
+        .then(async (tokens) => {
+          if (!active) return
+          await completeTokenSignIn(tokens)
+        })
+        .catch((err) => {
+          if (active) setLocalError(err instanceof Error ? err.message : 'Social sign-in could not be verified.')
+        })
+        .finally(() => {
+          if (active) setMethodBusy(false)
+        })
+    }
     return () => {
       active = false
     }
@@ -103,20 +152,48 @@ export default function AuthPage() {
           setLocalError('Enter your personal account email and password to add a passkey.')
           return
         }
-        if (!await login(email, password)) return
+        if (!(await login(email, password))) return
         await addPasskey(password)
       } else {
         const tokens = await signInWithPasskey()
-        setStoredTokens(tokens.access_token, tokens.refresh_token)
-        await useAuthStore.getState().initialize()
-        if (!useAuthStore.getState().isAuthenticated) throw new Error('Unable to verify your session.')
+        await completeTokenSignIn(tokens)
       }
-      finishSignIn()
-    } catch (error) {
-      setLocalError(error instanceof Error && error.name !== 'NotAllowedError'
-        ? error.message : 'No passkey was selected. Use one created for this website, or sign in with your password and choose Add a passkey.')
+      if (enroll) finishSignIn()
+    } catch (err) {
+      setLocalError(
+        err instanceof Error && err.name !== 'NotAllowedError'
+          ? err.message
+          : 'No passkey was selected. Use one created for this website, or sign in with your password and choose Add a passkey.',
+      )
     } finally {
       setPasskeyBusy(false)
+    }
+  }
+
+  const handleOAuth = async (provider: 'google' | 'github') => {
+    setLocalError(null)
+    setInfoMessage(null)
+    setMethodBusy(true)
+    try {
+      const { authorize_url } = await startOAuth(provider)
+      window.location.href = authorize_url
+    } catch (err) {
+      setLocalError(err instanceof Error ? err.message : `${provider} sign-in is not configured yet.`)
+      setMethodBusy(false)
+    }
+  }
+
+  const handleGuestExplore = async () => {
+    setLocalError(null)
+    setInfoMessage(null)
+    setMethodBusy(true)
+    try {
+      const tokens = await createGuestSession()
+      await completeTokenSignIn(tokens)
+    } catch (err) {
+      setLocalError(err instanceof Error ? err.message : 'Unable to start a guest session.')
+    } finally {
+      setMethodBusy(false)
     }
   }
 
@@ -136,16 +213,30 @@ export default function AuthPage() {
           if (!otpChallengeId) {
             const res = await requestEmailOtp(email)
             setOtpChallengeId(res.challenge_id)
-            setInfoMessage(res.dev_code ? `One-time code sent (dev preview: ${res.dev_code}).` : 'Check your email for the 6-digit sign-in code.')
+            setInfoMessage(
+              res.dev_code
+                ? `One-time code sent (dev preview: ${res.dev_code}).`
+                : 'Check your email for the 6-digit sign-in code.',
+            )
           } else {
             const tokens = await verifyEmailOtp(otpChallengeId, otpCode)
             await completeTokenSignIn(tokens)
           }
         } else if (loginMethod === 'magic') {
           const res = await requestMagicLink(email)
-          setInfoMessage(res.dev_token ? `Magic link generated (dev token: ${res.dev_token}).` : 'Magic sign-in link sent to your email.')
+          setInfoMessage(
+            res.dev_token
+              ? `Magic link generated (dev token: ${res.dev_token}).`
+              : 'Magic sign-in link sent to your email.',
+          )
         } else if (loginMethod === 'totp') {
           const tokens = await loginWithTotp(email, password, totpCode)
+          await completeTokenSignIn(tokens)
+        } else if (loginMethod === 'recovery') {
+          const tokens = await loginWithRecoveryCode(email, password, recoveryCode)
+          await completeTokenSignIn(tokens)
+        } else if (loginMethod === 'pin') {
+          const tokens = await loginWithQuickPin(email, pinCode)
           await completeTokenSignIn(tokens)
         }
       } catch (err) {
@@ -165,13 +256,37 @@ export default function AuthPage() {
         date_of_birth: dob || undefined,
         consent_data_processing: consentData,
       })
-      if (ok) router.push(new URLSearchParams(window.location.search).get('next') === 'wallet' ? '/wallet/add' : '/onboarding')
+      if (ok) {
+        router.push(new URLSearchParams(window.location.search).get('next') === 'wallet' ? '/wallet/add' : '/onboarding')
+      }
     }
   }
 
+  const methodOptions: Array<{ value: LoginMethod; label: string }> = [
+    { value: 'password', label: 'Password' },
+    { value: 'pin', label: 'Quick PIN' },
+    { value: 'totp', label: 'TOTP' },
+    { value: 'recovery', label: 'Recovery' },
+    ...(caps.email_auth_enabled
+      ? ([
+          { value: 'otp', label: 'Email OTP' },
+          { value: 'magic', label: 'Magic Link' },
+        ] as const)
+      : []),
+  ]
+
   return (
-    <div className="min-h-screen overflow-x-hidden smart-color-canvas flex flex-col items-center justify-center p-4">
-      <div className="w-full max-w-md min-w-0 space-y-6">
+    <div className="relative min-h-screen overflow-x-hidden smart-color-canvas flex flex-col items-center justify-center p-4">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 -z-10 bg-[radial-gradient(ellipse_at_top_left,rgba(56,189,248,0.16),transparent_50%),radial-gradient(ellipse_at_bottom_right,rgba(99,102,241,0.18),transparent_50%)]"
+      />
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.35 }}
+        className="w-full max-w-md min-w-0 space-y-5"
+      >
         <div className="text-center space-y-2">
           <Link href="/" className="inline-flex items-center gap-2.5 focus-ring rounded-xl py-1">
             <div className="w-10 h-10 rounded-[12px] gradient-primary flex items-center justify-center text-white shadow-primary">
@@ -180,11 +295,11 @@ export default function AuthPage() {
             <h1 className="text-xl font-bold tracking-tight">SmartCard AI</h1>
           </Link>
           <p className="text-footnote text-[rgb(var(--text-secondary))]">
-            Transparent payment optimisation — zero CVV or bank passwords
+            Cryptographically protected sign-in — Passkeys, 2FA, PIN &amp; zero CVV storage
           </p>
         </div>
 
-        <Card variant="elevated" className="space-y-5">
+        <Card variant="elevated" className="space-y-5 backdrop-blur-xl">
           <SegmentedControl
             layoutId="auth-mode"
             className="w-full grid grid-cols-2"
@@ -197,25 +312,33 @@ export default function AuthPage() {
             ]}
           />
 
-          {(error || localError) && (
-            <div role="alert" className="rounded-[12px] border border-danger-500/30 bg-danger-500/10 p-3 text-xs text-danger-700 dark:text-red-300">
-              {localError || error}
-            </div>
-          )}
+          <AnimatePresence mode="wait">
+            {(error || localError) && (
+              <motion.div
+                key="auth-error"
+                initial={{ opacity: 0, y: -4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                role="alert"
+                className="rounded-[12px] border border-danger-500/30 bg-danger-500/10 p-3 text-xs text-danger-700 dark:text-red-300"
+              >
+                {localError || error}
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           {infoMessage && (
-            <div role="status" className="rounded-[12px] border border-primary-500/30 bg-primary-500/10 p-3 text-xs text-primary-700 dark:text-primary-200">
+            <div
+              role="status"
+              className="rounded-[12px] border border-primary-500/30 bg-primary-500/10 p-3 text-xs text-primary-700 dark:text-primary-200"
+            >
               {infoMessage}
             </div>
           )}
 
           {tab === 'login' && (
-            <div className={`grid gap-1.5 ${emailAuthEnabled ? 'grid-cols-4' : 'grid-cols-2'}`} role="group" aria-label="Sign-in method">
-              {([
-                ['password', 'Password'],
-                ...(emailAuthEnabled ? ([['otp', 'Email OTP'], ['magic', 'Magic Link']] as const) : []),
-                ['totp', 'TOTP'],
-              ] as const).map(([value, label]) => (
+            <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Sign-in method">
+              {methodOptions.map(({ value, label }) => (
                 <button
                   key={value}
                   type="button"
@@ -224,10 +347,10 @@ export default function AuthPage() {
                     setLocalError(null)
                     setInfoMessage(null)
                   }}
-                  className={`rounded-lg px-2 py-1.5 text-[11px] font-medium transition ${
+                  className={`rounded-lg px-2 py-2 text-[11px] font-semibold transition-all ${
                     loginMethod === value
-                      ? 'bg-primary-600 text-white shadow-sm'
-                      : 'bg-black/[0.04] dark:bg-white/[0.06] text-[rgb(var(--text-secondary))] hover:text-[rgb(var(--text-primary))]'
+                      ? 'bg-primary-600 text-white shadow-sm scale-[1.01]'
+                      : 'bg-black/[0.04] dark:bg-white/[0.06] text-[rgb(var(--text-secondary))] hover:text-[rgb(var(--text-primary))] hover:bg-black/[0.07] dark:hover:bg-white/[0.1]'
                   }`}
                 >
                   {label}
@@ -266,7 +389,10 @@ export default function AuthPage() {
               leftIcon={<Mail className="w-4 h-4" aria-hidden="true" />}
             />
 
-            {(tab === 'register' || loginMethod === 'password' || loginMethod === 'totp') && (
+            {(tab === 'register' ||
+              loginMethod === 'password' ||
+              loginMethod === 'totp' ||
+              loginMethod === 'recovery') && (
               <Input
                 label="Password"
                 type="password"
@@ -278,10 +404,23 @@ export default function AuthPage() {
                 hint={
                   tab === 'register'
                     ? `Password strength: ${passwordStrength} (minimum 8 characters)`
-                    : isDemoModeEnabled
-                      ? 'Use the separate demo button to try the app without a personal account.'
-                      : undefined
+                    : undefined
                 }
+              />
+            )}
+
+            {tab === 'login' && loginMethod === 'pin' && (
+              <Input
+                label="6-Digit Quick PIN"
+                type="password"
+                inputMode="numeric"
+                required
+                minLength={6}
+                maxLength={6}
+                value={pinCode}
+                onChange={(e) => setPinCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                leftIcon={<Hash className="w-4 h-4" aria-hidden="true" />}
+                hint="Protected with bcrypt hashing and automatic lockout after 5 failed attempts."
               />
             )}
 
@@ -313,6 +452,21 @@ export default function AuthPage() {
               />
             )}
 
+            {tab === 'login' && loginMethod === 'recovery' && (
+              <Input
+                label="2FA Backup Recovery Code"
+                type="text"
+                placeholder="ABCD-1234"
+                required
+                minLength={6}
+                maxLength={24}
+                value={recoveryCode}
+                onChange={(e) => setRecoveryCode(e.target.value)}
+                leftIcon={<ShieldAlert className="w-4 h-4" aria-hidden="true" />}
+                hint="Each backup recovery code can only be used once."
+              />
+            )}
+
             {tab === 'register' && (
               <label className="flex items-start gap-2.5 text-xs text-[rgb(var(--text-secondary))] cursor-pointer">
                 <input
@@ -332,16 +486,82 @@ export default function AuthPage() {
               {tab === 'register'
                 ? 'Create Free Account'
                 : loginMethod === 'otp'
-                  ? (otpChallengeId ? 'Verify Code & Sign In' : 'Send One-Time Code')
+                  ? otpChallengeId
+                    ? 'Verify Code & Sign In'
+                    : 'Send One-Time Code'
                   : loginMethod === 'magic'
                     ? 'Send Magic Sign-In Link'
                     : loginMethod === 'totp'
                       ? 'Verify Authenticator & Sign In'
-                      : 'Sign In'}
+                      : loginMethod === 'recovery'
+                        ? 'Verify Recovery Code & Sign In'
+                        : loginMethod === 'pin'
+                          ? 'Unlock with Quick PIN'
+                          : 'Sign In'}
             </Button>
           </form>
 
           <div className="space-y-2.5 pt-3 border-t border-black/[0.06] dark:border-white/[0.08]">
+            {(caps.google_oauth_enabled || caps.github_oauth_enabled) && (
+              <div className="grid grid-cols-2 gap-2">
+                {caps.google_oauth_enabled && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={methodBusy || isLoading}
+                    onClick={() => void handleOAuth('google')}
+                  >
+                    Continue with Google
+                  </Button>
+                )}
+                {caps.github_oauth_enabled && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={methodBusy || isLoading}
+                    onClick={() => void handleOAuth('github')}
+                  >
+                    Continue with GitHub
+                  </Button>
+                )}
+              </div>
+            )}
+
+            {tab === 'login' && (
+              <div className="grid grid-cols-2 gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={passkeyBusy || isLoading}
+                  leftIcon={<Fingerprint className="w-4 h-4" aria-hidden="true" />}
+                  onClick={() => void handlePasskey()}
+                >
+                  Passkey sign-in
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={passkeyBusy || isLoading}
+                  onClick={() => void handlePasskey(true)}
+                >
+                  Add a passkey
+                </Button>
+              </div>
+            )}
+
+            {caps.guest_mode_enabled && (
+              <Button
+                type="button"
+                variant="secondary"
+                className="w-full"
+                disabled={methodBusy || isLoading}
+                leftIcon={<Compass className="w-4 h-4" aria-hidden="true" />}
+                onClick={() => void handleGuestExplore()}
+              >
+                Explore Instantly as Guest
+              </Button>
+            )}
+
             {isDemoModeEnabled && (
               <Button
                 type="button"
@@ -355,25 +575,14 @@ export default function AuthPage() {
                 Continue Instantly in Demo Mode
               </Button>
             )}
-
-            {tab === 'login' && (
-              <div className="grid grid-cols-2 gap-2">
-                <Button variant="outline" disabled={passkeyBusy || isLoading} onClick={() => void handlePasskey()}>
-                  Sign in with passkey
-                </Button>
-                <Button variant="outline" disabled={passkeyBusy || isLoading} onClick={() => void handlePasskey(true)}>
-                  Add a passkey
-                </Button>
-              </div>
-            )}
           </div>
         </Card>
 
         <p className="text-center text-xs text-[rgb(var(--text-secondary))] flex items-center justify-center gap-1.5">
           <ShieldCheck className="w-4 h-4 text-accent-600 dark:text-accent-400 shrink-0" aria-hidden="true" />
-          Never enter CVV, PIN, OTP, or net-banking passwords anywhere on SmartCard.
+          Never enter CVV, bank PIN, OTP, or net-banking passwords anywhere on SmartCard.
         </p>
-      </div>
+      </motion.div>
     </div>
   )
 }

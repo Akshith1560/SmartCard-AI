@@ -1,10 +1,12 @@
+import hashlib
+import time
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Optional
 from uuid import UUID
 
 import bcrypt
 from fastapi import Depends, HTTPException, status
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi.security import APIKeyHeader, HTTPAuthorizationCredentials, HTTPBearer
 from jose import JWTError, jwt
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,7 +14,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.db.base import get_db
 
-bearer_scheme = HTTPBearer()
+bearer_scheme = HTTPBearer(auto_error=False)
+api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
@@ -64,11 +67,38 @@ def is_user_minor(date_of_birth: Optional[datetime | date]) -> bool:
     return age < 18
 
 
+async def _resolve_user_from_api_key(raw_key: str, db: AsyncSession):
+    from app.models.auth_methods import UserApiKey
+    from app.models.users import User
+
+    cleaned = raw_key.strip()
+    if not cleaned.startswith("sc_live_"):
+        return None
+    key_hash = hashlib.sha256(cleaned.encode("utf-8")).hexdigest()
+    res = await db.execute(
+        select(UserApiKey).where(
+            UserApiKey.key_hash == key_hash,
+            UserApiKey.revoked_at.is_(None),
+        )
+    )
+    key_row = res.scalar_one_or_none()
+    if not key_row:
+        return None
+    user_res = await db.execute(select(User).where(User.id == key_row.user_id))
+    user = user_res.scalar_one_or_none()
+    if user is None or not user.is_active:
+        return None
+    key_row.last_used_at = int(time.time())
+    await db.flush()
+    return user
+
+
 async def get_current_user(
-    credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
+    x_api_key: Optional[str] = Depends(api_key_header),
     db: AsyncSession = Depends(get_db),
 ):
-    """FastAPI dependency: validates Bearer token and returns the current user."""
+    """FastAPI dependency: validates Bearer JWT or X-API-Key header and returns the current user."""
     from app.models.users import User
 
     credentials_exception = HTTPException(
@@ -76,21 +106,30 @@ async def get_current_user(
         detail="Could not validate credentials",
         headers={"WWW-Authenticate": "Bearer"},
     )
-    try:
-        payload = decode_token(credentials.credentials)
-        if payload.get("type") != "access":
-            raise credentials_exception
-        user_id: Optional[str] = payload.get("sub")
-        if user_id is None:
-            raise credentials_exception
-    except JWTError:
-        raise credentials_exception
 
-    result = await db.execute(select(User).where(User.id == UUID(user_id)))
-    user = result.scalar_one_or_none()
-    if user is None or not user.is_active:
-        raise credentials_exception
-    return user
+    if credentials is not None:
+        try:
+            payload = decode_token(credentials.credentials)
+            if payload.get("type") != "access":
+                raise credentials_exception
+            user_id: Optional[str] = payload.get("sub")
+            if user_id is None:
+                raise credentials_exception
+        except JWTError:
+            raise credentials_exception
+
+        result = await db.execute(select(User).where(User.id == UUID(user_id)))
+        user = result.scalar_one_or_none()
+        if user is None or not user.is_active:
+            raise credentials_exception
+        return user
+
+    if x_api_key:
+        user = await _resolve_user_from_api_key(x_api_key, db)
+        if user is not None:
+            return user
+
+    raise credentials_exception
 
 
 async def get_current_admin_user(current_user=Depends(get_current_user)):
@@ -107,22 +146,30 @@ async def get_optional_current_user(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(
         HTTPBearer(auto_error=False)
     ),
+    x_api_key: Optional[str] = Depends(api_key_header),
     db: AsyncSession = Depends(get_db),
 ):
-    """FastAPI dependency: returns user if authenticated, None otherwise."""
-    if credentials is None:
-        return None
-    try:
-        from app.models.users import User
+    """FastAPI dependency: returns user if authenticated via Bearer JWT or X-API-Key, None otherwise."""
+    if credentials is not None:
+        try:
+            from app.models.users import User
 
-        payload = decode_token(credentials.credentials)
-        if payload.get("type") != "access":
+            payload = decode_token(credentials.credentials)
+            if payload.get("type") != "access":
+                return None
+            user_id = payload.get("sub")
+            if user_id is None:
+                return None
+            result = await db.execute(select(User).where(User.id == UUID(user_id)))
+            user = result.scalar_one_or_none()
+            return user if (user and user.is_active) else None
+        except Exception:
             return None
-        user_id = payload.get("sub")
-        if user_id is None:
+
+    if x_api_key:
+        try:
+            return await _resolve_user_from_api_key(x_api_key, db)
+        except Exception:
             return None
-        result = await db.execute(select(User).where(User.id == UUID(user_id)))
-        user = result.scalar_one_or_none()
-        return user if (user and user.is_active) else None
-    except Exception:
-        return None
+
+    return None
