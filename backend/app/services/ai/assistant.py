@@ -129,10 +129,13 @@ def contextual_purchase(message: str, history: list[dict]) -> ParsedIntent | Non
         return parsed if parsed.amount > 0 else None
     explicit_bare = re.search(r"\b(?:for|spend|pay|costs?)\s+(\d[\d,]*(?:\.\d{1,2})?)\s*(k\b)?", message, re.I)
     short_amount = re.search(r"\b(\d+(?:\.\d+)?)\s*k\b", message, re.I)
-    if cue and context and (explicit_bare or short_amount):
+    if context and (short_amount or (cue and explicit_bare)):
         m = explicit_bare or short_amount
         multiplier = 1000 if m is short_amount or m.group(2) else 1
         parsed.amount = Decimal(m.group(1).replace(",", "")) * multiplier
+        # An unmarked calendar year is ambiguous, not a confirmed spend.
+        if multiplier == 1 and 1900 <= parsed.amount <= 2099:
+            return None
         return parsed if parsed.amount > 0 else None
     if _FOLLOWUP.search(message.strip()) and context:
         for turn in reversed(history):

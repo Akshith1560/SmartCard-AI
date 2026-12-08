@@ -125,13 +125,19 @@ async def public_lookup(text: str) -> tuple[str, list[dict]]:
                     headers={"User-Agent": "SmartCardAI-Knowledge/1.0 (https://github.com/Akshith1560/SmartCard-AI)"},
                     params={"action": "query", "generator": "search", "gsrsearch": query, "gsrnamespace": 0,
                             "gsrlimit": 2, "prop": "extracts|info", "inprop": "url", "exintro": 1,
-                            "explaintext": 1, "exchars": 350, "format": "json", "formatversion": 2, "maxlag": 5})
+                            "explaintext": 1, "exchars": 350, "exlimit": 2, "format": "json", "formatversion": 2, "maxlag": 5})
                 if response.status_code in (429, 503):
                     _next_request = time.monotonic() + 60
                     return "Public reference service is rate-limited. No external answer was retrieved.", []
                 if response.status_code != 200 or len(response.content) > 200_000:
                     return "Public reference service is unavailable. No external answer was retrieved.", []
-                pages = response.json().get("query", {}).get("pages", [])
+                data = response.json()
+                if data.get("error"):
+                    _next_request = time.monotonic() + 60
+                    return "Public reference service is temporarily unavailable. No external answer was retrieved.", []
+                pages = data.get("query", {}).get("pages", [])
+                if not isinstance(pages, list):
+                    return "Public reference response could not be read.", []
             records = []
             retrieved = timestamp()
             for page in sorted(pages, key=lambda p: p.get("index", 999)):
