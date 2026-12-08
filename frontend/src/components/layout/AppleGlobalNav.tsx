@@ -320,7 +320,7 @@ export function AppleGlobalNav({
         onMouseLeave={scheduleClose}
       >
         {/* Single-Layer Razor-Clean Apple Global Nav Bar (zero double bar behind it) */}
-        <header className="relative z-50 w-full h-11 bg-white/85 dark:bg-[#0b1020]/85 backdrop-blur-xl border-b border-black/[0.08] dark:border-white/[0.09] transition-colors">
+        <header className="relative z-50 w-full h-12 bg-white/82 dark:bg-[#090e1e]/85 backdrop-blur-2xl border-b border-black/[0.07] dark:border-white/[0.09] shadow-[0_1px_12px_-4px_rgba(0,0,0,0.06)] transition-colors">
           <div className="max-w-7xl mx-auto h-full px-3 sm:px-6 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2 shrink-0">
               {onMobileMenuClick && (
@@ -423,7 +423,7 @@ export function AppleGlobalNav({
               animate={{ opacity: 1, y: 0 }}
               exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
               transition={{ duration: reduceMotion ? 0 : 0.24, ease: APPLE_EASE }}
-              className="absolute left-0 right-0 top-11 z-40 bg-white/95 dark:bg-[#0d1326]/95 backdrop-blur-2xl border-b border-black/[0.08] dark:border-white/[0.10] shadow-xl"
+              className="absolute left-0 right-0 top-12 z-40 bg-white/94 dark:bg-[#0c1224]/95 backdrop-blur-3xl border-b border-black/[0.08] dark:border-white/[0.12] shadow-[0_24px_64px_-16px_rgba(15,23,42,0.22)] dark:shadow-[0_28px_72px_-16px_rgba(0,0,0,0.75)]"
             >
               <motion.div
                 key={currentMenu.id}
@@ -473,7 +473,7 @@ export function AppleGlobalNav({
               animate={{ opacity: 1, y: 0 }}
               exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
               transition={{ duration: reduceMotion ? 0 : 0.22, ease: APPLE_EASE }}
-              className="absolute left-0 right-0 top-11 z-40 bg-white/95 dark:bg-[#0d1326]/95 backdrop-blur-2xl border-b border-black/[0.08] dark:border-white/[0.10] shadow-xl"
+              className="absolute left-0 right-0 top-12 z-40 bg-white/94 dark:bg-[#0c1224]/95 backdrop-blur-3xl border-b border-black/[0.08] dark:border-white/[0.12] shadow-[0_24px_64px_-16px_rgba(15,23,42,0.22)] dark:shadow-[0_28px_72px_-16px_rgba(0,0,0,0.75)]"
             >
               <div className="max-w-4xl mx-auto px-6 sm:px-10 py-8 space-y-5">
                 <div className="relative">
@@ -526,7 +526,7 @@ export function AppleGlobalNav({
               setActiveMenu(null)
               setSearchOpen(false)
             }}
-            className="fixed inset-0 top-11 z-40 bg-black/15 dark:bg-black/45 backdrop-blur-md"
+            className="fixed inset-0 top-12 z-40 bg-black/15 dark:bg-black/45 backdrop-blur-md"
           />
         )}
       </AnimatePresence>

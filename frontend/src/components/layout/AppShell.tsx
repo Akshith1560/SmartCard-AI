@@ -234,138 +234,10 @@ export function AppShell({
     <div className="min-h-screen text-[rgb(var(--text-primary))] flex flex-col">
       <AppleGlobalNav onMobileMenuClick={() => setMobileMoreOpen(true)} />
       <div className="flex-1 flex min-w-0">
-      {/* The document backdrop continues beneath the floating sidebar. */}
-
-      <LiquidSurface as="aside" size="large" className="hidden lg:flex lg:w-[256px] lg:flex-col lg:fixed lg:top-14 lg:bottom-3 lg:left-3 smart-spatial-sidebar rounded-[24px] px-3.5 py-3.5 justify-between z-30 overflow-hidden">
-        <div className="space-y-3 flex-1 min-h-0 flex flex-col">
-          <div className="flex items-center justify-between gap-2 px-2 shrink-0">
-            <Link href="/dashboard" className="flex items-center gap-2.5 focus-ring rounded-xl py-0.5">
-              <div className="w-8 h-8 rounded-[10px] gradient-primary flex items-center justify-center text-white shadow-primary">
-                <Sparkles className="w-4 h-4" aria-hidden="true" />
-              </div>
-              <div>
-                <span className="font-semibold text-[15px] tracking-tight block leading-none">
-                  SmartCard AI
-                </span>
-                <span className="text-[11px] text-[rgb(var(--text-secondary))] mt-0.5 block">
-                  Payment Intelligence
-                </span>
-              </div>
-            </Link>
-          </div>
-
-          {/* Quick Jump Trigger */}
-          <button
-            type="button"
-            onClick={() => setQuickJumpOpen(true)}
-            className="mx-1 min-h-[36px] px-3 rounded-[11px] bg-black/[0.05] dark:bg-white/[0.07] hover:bg-black/[0.08] dark:hover:bg-white/[0.11] text-xs text-[rgb(var(--text-secondary))] flex items-center justify-between transition-colors focus-ring shrink-0"
-          >
-            <span className="inline-flex items-center gap-2">
-              <Search className="w-3.5 h-3.5" aria-hidden="true" />
-              Jump to screen…
-            </span>
-
-          </button>
-
-          <nav ref={sidebarRef} aria-label="Primary navigation" className="space-y-2.5 overflow-y-auto px-1 flex-1 min-h-0 no-scrollbar">
-            {SECTIONS.map((section) => {
-              const sectionItems = NAV_ITEMS.filter((i) => i.section === section)
-              return (
-                <div key={section} className="space-y-0.5">
-                  <p className="px-2.5 py-0.5 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[rgb(var(--text-tertiary))]">
-                    {section}
-                  </p>
-                  {sectionItems.map((item) => {
-                    const active = pathname === item.href || pathname.startsWith(`${item.href}/`)
-                    const Icon = item.icon
-                    return (
-                      <Link
-                        key={item.href}
-                        href={item.href}
-                        aria-current={active ? 'page' : undefined}
-                        className={cn(
-                          'smart-sidebar-item relative isolate flex items-center gap-2.5 px-2.5 min-h-[36px] rounded-[12px] text-[13px] font-medium transition-colors focus-ring',
-                          active
-                            ? 'text-[rgb(var(--text-primary))] font-semibold'
-                            : 'text-[rgb(var(--text-secondary))] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] hover:text-[rgb(var(--text-primary))]'
-                        )}
-                      >
-                        {active && <motion.span aria-hidden="true" style={{ y: sidebarY }} className="smart-sidebar-selection absolute inset-0 -z-10 liquid-segment-indicator rounded-[12px]" />}
-                        <Icon
-                          className={cn(
-                            'w-4 h-4 shrink-0',
-                            active ? 'text-primary-600 dark:text-primary-400' : ''
-                          )}
-                          aria-hidden="true"
-                        />
-                        <span className="truncate">{item.label}</span>
-                      </Link>
-                    )
-                  })}
-                </div>
-              )
-            })}
-
-            {user?.is_admin && (
-              <div className="space-y-0.5">
-                <p className="px-2.5 py-0.5 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[rgb(var(--text-tertiary))]">
-                  Administration
-                </p>
-                <Link
-                  href="/admin"
-                  className={cn(
-                    'flex items-center gap-2.5 px-2.5 min-h-[33px] rounded-[10px] text-[13px] font-medium transition-all focus-ring',
-                    pathname.startsWith('/admin')
-                      ? 'bg-[rgb(var(--bg-surface))] text-[rgb(var(--text-primary))] font-semibold shadow-card'
-                      : 'text-[rgb(var(--text-secondary))] hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
-                  )}
-                >
-                  <Shield className="w-4 h-4 shrink-0 text-warning-600 dark:text-amber-400" aria-hidden="true" />
-                  <span>Admin Operations</span>
-                </Link>
-              </div>
-            )}
-          </nav>
-        </div>
-
-        <div className="space-y-0.5 pt-2.5 border-t border-black/[0.07] dark:border-white/[0.08] shrink-0">
-          <Link
-            href="/notifications"
-            className="flex items-center gap-2.5 px-2.5 min-h-[32px] rounded-[10px] text-[13px] text-[rgb(var(--text-secondary))] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] hover:text-[rgb(var(--text-primary))] focus-ring"
-          >
-            <Bell className="w-4 h-4" aria-hidden="true" />
-            <span>Notifications</span>
-          </Link>
-          <Link
-            href="/settings"
-            className="flex items-center gap-2.5 px-2.5 min-h-[32px] rounded-[10px] text-[13px] text-[rgb(var(--text-secondary))] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] hover:text-[rgb(var(--text-primary))] focus-ring"
-          >
-            <Settings className="w-4 h-4" aria-hidden="true" />
-            <span>Settings</span>
-          </Link>
-          <Link
-            href="/profile"
-            className="flex items-center gap-2.5 px-2 py-1.5 rounded-[12px] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] focus-ring"
-          >
-            <div className="w-8 h-8 rounded-full bg-primary-600/15 text-primary-700 dark:text-primary-300 flex items-center justify-center text-xs font-semibold shrink-0">
-              {getInitials(displayName)}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-semibold truncate text-[rgb(var(--text-primary))]">
-                {displayName}
-              </p>
-              <p className="text-[11px] text-[rgb(var(--text-secondary))] truncate">
-                {user?.is_minor ? 'Under-18 Safe Mode' : isDemoMode ? 'Demo Workspace' : user?.email || 'Sign in'}
-              </p>
-            </div>
-          </Link>
-        </div>
-      </LiquidSurface>
-
       {/* Main Content Canvas */}
       <div className="flex-1 flex flex-col min-w-0 pb-[calc(7rem+env(safe-area-inset-bottom))] lg:pb-10">
         {/* Curved Floating Liquid Glass Contextual Header Pill (zero sharp rectangle or second bar) */}
-        <div className="sticky top-[52px] z-20 mx-3 lg:ml-[280px] lg:mr-5 mt-2.5 min-h-[58px] rounded-[22px] bg-white/85 dark:bg-[#0d1326]/85 backdrop-blur-2xl border border-black/[0.08] dark:border-white/[0.12] shadow-card px-4 sm:px-6 py-2 flex items-center justify-between gap-2 sm:gap-4 transition-all">
+        <div className="sticky top-[52px] z-20 mx-auto w-[calc(100%_-_1.5rem)] max-w-6xl mt-2.5 min-h-[58px] rounded-[22px] bg-white/85 dark:bg-[#0d1326]/85 backdrop-blur-2xl border border-black/[0.08] dark:border-white/[0.12] shadow-card px-4 sm:px-6 py-2 flex items-center justify-between gap-2 sm:gap-4 transition-all">
           <div className="min-w-0 flex-1 flex items-center gap-2.5">
             <LiquidSurface as="button" type="button" size="compact" fluid
               aria-label="Open navigation menu"
@@ -489,7 +361,7 @@ export function AppShell({
             ambientLight.current.style.transform = `translate3d(${event.clientX - 192}px, ${event.clientY - 192}px, 0)`
           }}>
           <div aria-hidden="true" ref={ambientLight} className="workspace-ambient-light" />
-          <div className="w-full min-w-0 lg:pl-[268px] px-3 sm:px-6">
+          <div className="w-full min-w-0 px-3 sm:px-6">
           {actions && <div className="sm:hidden flex flex-wrap items-center gap-2">{actions}</div>}
           {/* Page-to-page transition: the content rises in; header, sidebar and dock stay put. */}
           <motion.div data-page-transition="" className="mx-auto w-full max-w-6xl space-y-4 sm:space-y-5 min-w-0"
