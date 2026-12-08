@@ -480,12 +480,28 @@ class NotificationResponse(BaseModel):
 
 class ChatMessage(BaseModel):
     role: str = Field(pattern=r"^(user|assistant|system)$")
-    content: str
+    content: str = Field(max_length=2000)
 
 
 class AssistantChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=2000)
-    conversation_history: list[ChatMessage] = []
+    conversation_history: list[ChatMessage] = Field(default_factory=list, max_length=8)
+    allow_public_lookup: bool = False
+    use_connected_ai: bool = False
+
+
+class AssistantKnowledgeSource(BaseModel):
+    title: str
+    url: str
+    kind: str
+    verified_at: Optional[str] = None
+    retrieved_at: Optional[str] = None
+
+
+class AssistantKnowledge(BaseModel):
+    mode: str
+    retrieved_at: str
+    sources: list[AssistantKnowledgeSource] = Field(default_factory=list)
 
 
 class AssistantChatResponse(BaseModel):
@@ -493,6 +509,7 @@ class AssistantChatResponse(BaseModel):
     intent: Optional[str] = None
     recommendation_query_id: Optional[uuid.UUID] = None
     recommendations: Optional[list[RecommendationResultSchema]] = None
+    knowledge: Optional[AssistantKnowledge] = None
 
 
 # ---------------------------------------------------------------------------

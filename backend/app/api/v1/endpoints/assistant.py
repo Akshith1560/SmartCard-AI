@@ -40,10 +40,13 @@ async def chat_with_assistant(
 
     assistant = SmartPaymentAssistant(db)
     minor_mode = is_user_minor(current_user.date_of_birth) if current_user else False
-    reply, intent, recs = await assistant.respond(
+    reply, intent, recs, knowledge = await assistant.respond(
         message=payload.message,
         user_payment_methods=user_pms,
         is_minor=minor_mode,
+        conversation_history=[turn.model_dump() for turn in payload.conversation_history],
+        allow_public_lookup=payload.allow_public_lookup,
+        use_connected_ai=payload.use_connected_ai,
     )
 
     serialized_recs = None
@@ -118,4 +121,5 @@ async def chat_with_assistant(
         intent=intent,
         recommendation_query_id=query_id,
         recommendations=serialized_recs,
+        knowledge=knowledge,
     )

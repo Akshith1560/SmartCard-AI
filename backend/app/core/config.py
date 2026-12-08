@@ -38,6 +38,7 @@ class Settings(BaseSettings):
     AI_GEMINI_MODEL: str = "gemini-3.5-flash-lite"
     AI_PII_REDACTION: bool = True
     AI_DAILY_BUDGET_INR: float = 0.0
+    ASSISTANT_ENABLE_GENERATIVE: bool = False  # explicit administrator opt-in; no guarantee of free provider usage
 
     # Optional Cloud Telemetry / Integrations (never mocked as active unless env configured)
     GOOGLE_CLOUD_PROJECT: Optional[str] = None

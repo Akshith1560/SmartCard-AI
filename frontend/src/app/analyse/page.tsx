@@ -33,6 +33,7 @@ interface ChatMsg {
   role: 'user' | 'assistant'
   content: string
   recs?: RecommendationResult[]
+  knowledge?: { mode: string; retrieved_at: string; sources: { title: string; url: string; kind: string; verified_at?: string | null; retrieved_at?: string | null }[] }
 }
 
 export default function AnalysePage() {
@@ -49,11 +50,13 @@ export default function AnalysePage() {
 
   const [chatInput, setChatInput] = useState('')
   const [chatLoading, setChatLoading] = useState(false)
+  const [publicLookup, setPublicLookup] = useState(false)
+  const [connectedAI, setConnectedAI] = useState(false)
   const [messages, setMessages] = useState<ChatMsg[]>([
     {
       role: 'assistant',
       content:
-        'Hi! Ask me how to pay for any purchase—e.g. "Which card should I use for ₹25,000 on Amazon?" or "Is UPI better than my debit card for ₹1,500 groceries?". Every number comes straight from our deterministic engine.',
+        'Ask about a purchase, follow up with another merchant, or explore financial concepts. Enable public knowledge lookup for broader educational topics. Payment calculations stay deterministic.',
     },
   ])
 
@@ -73,7 +76,7 @@ export default function AnalysePage() {
 
   const handleChat = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!chatInput.trim()) return
+    if (!chatInput.trim() || chatLoading) return
     const text = chatInput.trim()
     setChatInput('')
     const updated: ChatMsg[] = [...messages, { role: 'user', content: text }]
@@ -83,11 +86,13 @@ export default function AnalysePage() {
     try {
       const resp = await assistantApi.chat(
         text,
-        updated.map((m) => ({ role: m.role, content: m.content }))
+        messages.slice(-8).map((m) => ({ role: m.role, content: m.content.slice(0, 2000) })),
+        publicLookup,
+        connectedAI
       )
       setMessages([
         ...updated,
-        { role: 'assistant', content: resp.reply, recs: resp.recommendations || undefined },
+        { role: 'assistant', content: resp.reply, recs: resp.recommendations || undefined, knowledge: resp.knowledge },
       ])
     } catch {
       setMessages([...updated, {
@@ -288,7 +293,7 @@ export default function AnalysePage() {
               <div>
                 <p className="text-sm font-semibold">Conversational Payment Assistant</p>
                 <p className="text-[11px] text-[rgb(var(--text-secondary))]">
-                  Deterministic numbers · Never fabricates financial figures
+                  Fresh catalog reads · Context-aware · Source-labelled
                 </p>
               </div>
             </div>
@@ -297,6 +302,7 @@ export default function AnalysePage() {
                 '₹25,000 on Amazon',
                 'Is UPI better than debit?',
                 '₹30,000 laptop EMI worth it?',
+                'Explain cloud computing',
               ].map((prompt) => (
                 <button
                   key={prompt}
@@ -310,6 +316,11 @@ export default function AnalysePage() {
             </div>
           </div>
 
+          <div className="px-4 py-2 text-xs border-b border-black/[0.06] dark:border-white/[0.08] flex flex-wrap gap-3 items-center">
+            <label className="inline-flex gap-2 items-center"><input type="checkbox" checked={publicLookup} onChange={e => setPublicLookup(e.target.checked)} /> Public knowledge lookup</label>
+            <label className="inline-flex gap-2 items-center"><input type="checkbox" checked={connectedAI} onChange={e => setConnectedAI(e.target.checked)} /> Connected AI (if enabled)</label>
+            <p className="w-full text-[rgb(var(--text-secondary))]">Optional external services receive only a public question, not wallet records or chat history. Never enter private account details. AI use may count toward provider limits.</p>
+          </div>
           <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
             {messages.map((msg, i) => (
               <div
@@ -325,6 +336,14 @@ export default function AnalysePage() {
                 >
                   {msg.content}
                 </div>
+                {msg.knowledge && (
+                  <div className="mt-2 max-w-[85%] space-y-1 text-xs text-[rgb(var(--text-secondary))]">
+                    <p>{msg.knowledge.mode.replace(/_/g, ' ')} · {new Date(msg.knowledge.retrieved_at).toLocaleTimeString()}</p>
+                    {msg.knowledge.sources.map((source, index) => (
+                      <p key={index} className="break-words"><a href={source.url} target="_blank" rel="noopener noreferrer" className="underline">{source.title}</a>{source.verified_at ? ' · catalog verification ' + source.verified_at.slice(0, 10) : source.retrieved_at ? ' · retrieved ' + new Date(source.retrieved_at).toLocaleTimeString() : ''}</p>
+                    ))}
+                  </div>
+                )}
                 {msg.recs && msg.recs[0] && (
                   <div className="mt-3 w-full">
                     <RecommendationCard
@@ -345,7 +364,8 @@ export default function AnalysePage() {
             <input
               value={chatInput}
               onChange={(e) => setChatInput(e.target.value)}
-              placeholder="Ask e.g. 'Which card for ₹12,000 flight on MakeMyTrip?'"
+              maxLength={2000}
+              placeholder="Ask a purchase, follow-up or public knowledge question…"
               className="flex-1 min-h-[44px] rounded-[12px] hairline-border bg-[rgb(var(--bg-surface))] px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/25 focus:border-primary-600"
             />
             <Button type="submit" isLoading={chatLoading} leftIcon={<Send className="w-4 h-4" aria-hidden="true" />}>
