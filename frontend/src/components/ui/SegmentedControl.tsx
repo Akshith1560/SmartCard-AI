@@ -86,8 +86,8 @@ export function SegmentedControl<T extends string>({
       data-layout-id={layoutId}
       data-moving={pressed || undefined}
       className={cn(
-        'segment-track smart-segment-track my-1 inline-flex max-w-full items-center gap-1 p-1.5 ring-1 ring-sky-400/35 dark:ring-sky-400/30 shadow-[0_0_20px_-4px_rgba(14,165,233,0.28)] dark:shadow-[0_0_22px_-4px_rgba(56,189,248,0.32)]',
-        wrap ? 'flex-wrap rounded-[22px]' : 'flex-nowrap overflow-x-auto no-scrollbar rounded-full',
+        'segment-track smart-segment-track my-1 inline-flex max-w-full flex-wrap items-center gap-0.5 p-1.5 ring-1 ring-sky-400/35 dark:ring-sky-400/30 shadow-[0_0_24px_-4px_rgba(14,165,233,0.28)] dark:shadow-[0_0_26px_-4px_rgba(56,189,248,0.32)]',
+        wrap ? 'rounded-[22px]' : 'sm:flex-nowrap sm:overflow-x-auto no-scrollbar rounded-[22px] sm:rounded-full',
         className
       )}
       onKeyDown={(e) => {
@@ -188,7 +188,7 @@ export function SegmentedControl<T extends string>({
               onChange(opt.value)
             }}
             className={cn(
-              'segment-tab relative z-10 inline-flex shrink-0 min-w-0 items-center justify-center gap-1.5 font-medium rounded-full select-none focus-ring text-center leading-tight whitespace-normal sm:whitespace-nowrap cursor-pointer',
+              'segment-tab relative z-10 inline-flex min-w-0 items-center justify-center gap-1.5 font-medium rounded-full select-none focus-ring text-center leading-tight whitespace-normal sm:whitespace-nowrap cursor-pointer',
               size === 'sm' ? 'min-h-[36px] px-2.5 sm:px-3.5 text-[11px] sm:text-xs' : 'min-h-[38px] px-2.5 sm:px-3.5 text-xs sm:text-sm',
               selected ? 'text-[rgb(var(--text-primary))] font-semibold' : 'text-[rgb(var(--text-secondary))] hover:text-[rgb(var(--text-primary))]'
             )}

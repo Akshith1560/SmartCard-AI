@@ -65,3 +65,11 @@ async def test_assistant_routes_retrieved_results(client, monkeypatch):
     assert response.status_code == 200
     assert response.json()["knowledge"]["mode"] == "shopping_search"
     assert response.json()["recommendations"] is None
+
+
+def test_provider_request_log_does_not_expose_key():
+    import logging
+    record = logging.LogRecord('httpx', logging.INFO, '', 0, 'GET %s', ('https://serpapi.com/search.json?api_key=synthetic-secret',), None)
+    assert not search._ProviderCredentialFilter().filter(record)
+    safe = logging.LogRecord('httpx', logging.INFO, '', 0, 'GET https://example.org/', (), None)
+    assert search._ProviderCredentialFilter().filter(safe)

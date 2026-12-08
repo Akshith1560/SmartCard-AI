@@ -5,6 +5,7 @@ No fixture fallback. Results are provider observations, not guaranteed stock.
 """
 from __future__ import annotations
 
+import logging
 import re
 import time
 from collections import OrderedDict
@@ -16,6 +17,16 @@ import httpx
 
 from app.core.config import settings
 from app.services.ai.knowledge import RESTRICTED, timestamp
+
+
+class _ProviderCredentialFilter(logging.Filter):
+    """httpx INFO records include request URLs. Drop credential-bearing provider records."""
+    def filter(self, record: logging.LogRecord) -> bool:
+        message = record.getMessage().lower()
+        return not ("serpapi.com" in message and "api_key=" in message)
+
+
+logging.getLogger("httpx").addFilter(_ProviderCredentialFilter())
 
 # Fixed query vocabulary: never proxy arbitrary user text or restricted goods.
 PRODUCTS = {
