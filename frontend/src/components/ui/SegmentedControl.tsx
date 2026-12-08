@@ -34,29 +34,29 @@ type Drag<T> = {
 
 /**
  * Slow, steady, viscous Apple iOS 26 Liquid Glass spring physics:
- * Deliberately unhurried glide with smooth elastic settle and zero blink/flicker.
+ * Smooth glide with strict menu-bar border containment and zero blink.
  */
 const LIQUID_GLIDE_SPRING = {
   type: 'spring' as const,
-  stiffness: 150,
-  damping: 25,
-  mass: 1.12,
+  stiffness: 155,
+  damping: 26,
+  mass: 1.08,
 }
 
 const LIQUID_BLOAT_SPRING = {
   type: 'spring' as const,
-  stiffness: 200,
-  damping: 24,
-  mass: 0.95,
+  stiffness: 220,
+  damping: 25,
+  mass: 0.9,
 }
 
 /**
- * Hyper-realistic Apple iOS 26 Liquid Glass Segmented Control:
- * - Zero blink on click/switch: `isBloated` transitions cleanly once (off -> on -> off).
- * - True centered convex magnification: magnification scales around the live center
- *   of the floating bubble itself so passing letters stay sub-pixel aligned with zero drift.
- * - Crystal-clear refractive Liquid Glass meniscus when moving, smoothly settling back
- *   to a crisp frosted resting pill at 1.0x.
+ * Apple HIG Liquid Glass Segmented Control:
+ * - Centered symmetrically across every webpage (`flex justify-center`).
+ * - Bubble stays strictly contained within the menu bar track border (never spills
+ *   past left/right/top/bottom edges during drag or glide), swelling concentrically
+ *   within the track's 4px inner inset (`bloat = 2px`).
+ * - Center-anchored optical magnification keeps passing letters sub-pixel aligned.
  */
 export function SegmentedControl<T extends string>({
   options,
@@ -98,7 +98,7 @@ export function SegmentedControl<T extends string>({
     settleTimer.current = setTimeout(() => {
       setGliding(false)
       settleTimer.current = null
-    }, 520)
+    }, 500)
   }, [reduceMotion])
 
   React.useLayoutEffect(() => {
@@ -125,7 +125,6 @@ export function SegmentedControl<T extends string>({
     return () => observer.disconnect()
   }, [value, signature, measure, reduceMotion, wrap])
 
-  // Trigger a single continuous bloat + glide on tab switches with zero double-flip blink
   React.useEffect(() => {
     if (prevValue.current !== value) {
       prevValue.current = value
@@ -149,21 +148,25 @@ export function SegmentedControl<T extends string>({
   const isBloated = !reduceMotion && (draggingSelected || gliding || Boolean(preview))
   const needsScroll = !wrap && trackSize.width > 0 && track.current ? track.current.scrollWidth > track.current.clientWidth + 2 : false
 
-  // Geometric bloat in pixels (keeps pill semicircles & specular meniscus rims razor-sharp)
-  const bloatX = isBloated ? 6 : 0
-  const bloatY = isBloated ? 6 : 0
-  const lensX = lens ? lens.x - bloatX : 0
-  const lensY = lens ? lens.y - bloatY : 0
-  const lensW = lens ? lens.width + bloatX * 2 : 0
+  // Concentric 2px bloat strictly inside the track's 4px (p-1) padding so the bubble
+  // NEVER spills outside the menu bar border on any edge.
+  const bloatX = isBloated ? 2 : 0
+  const bloatY = isBloated ? 2 : 0
+  const maxTrackW = trackSize.width || (lens ? lens.x + lens.width + 4 : 0)
+  const lensW = lens ? Math.min(lens.width + bloatX * 2, Math.max(lens.width, maxTrackW - 4)) : 0
   const lensH = lens ? lens.height + bloatY * 2 : 0
+  const lensX = lens
+    ? Math.max(2, Math.min(Math.max(2, maxTrackW - lensW - 2), lens.x - bloatX))
+    : 0
+  const lensY = lens ? Math.max(2, lens.y - bloatY) : 0
 
   const tabPadding = size === 'sm' ? 'min-h-[36px] px-3.5 text-xs' : 'min-h-[40px] px-4 text-sm'
 
   return (
     <div
       className={cn(
-        'inline-flex max-w-full py-3 px-2.5',
-        needsScroll ? 'overflow-x-auto no-scrollbar' : 'overflow-visible',
+        'flex max-w-full py-1.5 px-1',
+        needsScroll ? 'overflow-x-auto no-scrollbar justify-start sm:justify-center' : 'justify-center overflow-visible',
         className
       )}
     >
@@ -174,9 +177,8 @@ export function SegmentedControl<T extends string>({
         data-layout-id={layoutId}
         data-moving={isBloated || undefined}
         className={cn(
-          'segment-track smart-segment-track relative inline-flex max-w-full items-center gap-0.5 rounded-full p-1',
-          wrap ? 'flex-wrap rounded-[24px]' : 'flex-nowrap',
-          'overflow-visible'
+          'segment-track smart-segment-track relative inline-flex max-w-full items-center gap-0.5 rounded-full p-1 overflow-hidden',
+          wrap ? 'flex-wrap rounded-[24px]' : 'flex-nowrap'
         )}
         onKeyDown={(e) => {
           if (!options.length) return
@@ -193,7 +195,7 @@ export function SegmentedControl<T extends string>({
           }
         }}
       >
-        {/* Base Track Layer: interactive tab buttons (muted outside the glass lens) */}
+        {/* Base Track Layer: interactive tab buttons */}
         {options.map((opt) => {
           const selected = opt.value === value
           return (
@@ -211,8 +213,6 @@ export function SegmentedControl<T extends string>({
               onPointerDown={(e) => {
                 suppressClick.current = false
                 if (e.button !== 0) return
-                // Only engage drag-bloat on the currently selected tab; unselected tabs
-                // trigger a single smooth glide on click with zero pointerUp/click blink!
                 if (!selected || !track.current || !geometry) return
                 setDraggingSelected(true)
                 const root = track.current
@@ -256,8 +256,11 @@ export function SegmentedControl<T extends string>({
                   }
                 })
                 const target = measure(d.target) ?? geometry
-                const clampedX = Math.max(-4, Math.min(root.scrollWidth - target.width + 4, cx - target.width / 2))
-                const clampedY = Math.max(-4, Math.min(root.scrollHeight - target.height + 4, cy - target.height / 2))
+                // Strictly clamped inside the menu bar's 4px inner border on every side
+                const clampedX = Math.max(4, Math.min(root.scrollWidth - target.width - 4, cx - target.width / 2))
+                const clampedY = wrap
+                  ? Math.max(4, Math.min(root.scrollHeight - target.height - 4, cy - target.height / 2))
+                  : target.y
                 setPreview({ x: clampedX, y: clampedY, width: target.width, height: target.height })
               }}
               onPointerUp={(e) => {
@@ -298,7 +301,7 @@ export function SegmentedControl<T extends string>({
           )
         })}
 
-        {/* Floating Apple iOS 26 Liquid Glass Magnifying Lens Bubble */}
+        {/* Floating Apple iOS 26 Liquid Glass Magnifying Lens Bubble (strictly bounded inside track) */}
         {lens && (
           <motion.div
             aria-hidden="true"
@@ -328,11 +331,11 @@ export function SegmentedControl<T extends string>({
                     }
             }
           >
-            {/* Center-anchored optical magnifier: scales strictly around the live bubble center (zero drift!) */}
+            {/* Center-anchored optical magnifier: scales strictly around the live bubble center */}
             <motion.div
               className="w-full h-full"
               style={{ transformOrigin: 'center center' }}
-              animate={{ scale: isBloated ? 1.08 : 1 }}
+              animate={{ scale: isBloated ? 1.07 : 1 }}
               transition={reduceMotion ? { duration: 0 } : LIQUID_BLOAT_SPRING}
             >
               {/* Inverse-translated mirror layer clipped strictly inside the glass bubble */}
