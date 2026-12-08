@@ -397,7 +397,7 @@ html:is(.high-contrast,.reduced-transparency) :is(.liquid-surface,.studio-light,
 }
 .dark :is(.liquid-surface,.studio-light,.lg-range-thumb)::after { opacity: .65; }
 @media (prefers-reduced-motion: no-preference) {
-  .liquid-surface, .studio-light, .lg-range-thumb { transition-property: --lg-angle, background-color, box-shadow, transform, width, height; }
+  .liquid-surface, .studio-light { transition-property: --lg-angle, background-color, box-shadow, transform, width, height; }
   .liquid-surface, .studio-light { transition-duration: 260ms; transition-timing-function: var(--ease-out); }
 }
 @media (prefers-contrast: more), (prefers-reduced-transparency: reduce) { .liquid-surface::after, .studio-light::after, .lg-range-thumb::after { display: none; } }
