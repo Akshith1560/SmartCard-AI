@@ -350,15 +350,26 @@ html:is(.high-contrast,.reduced-transparency) :is(.liquid-surface,.studio-light,
     radial-gradient(ellipse at 11% 32%, rgb(21 185 222 / .26), transparent min(65vw, 900px)),
     radial-gradient(ellipse at 74% 71%, rgb(241 92 146 / .17), transparent min(57vw, 830px)),
     rgb(var(--bg-canvas));
-  background-attachment: fixed;
+  background-attachment: scroll;
 }
 .dark :is(.smart-color-canvas,.shell-underlay) {
   background:
-    radial-gradient(ellipse at var(--canvas-x, 86%) var(--canvas-y, 12%), rgb(132 60 224 / .32), transparent min(53vw, 760px)),
-    radial-gradient(ellipse at 10% 39%, rgb(1 135 185 / .32), transparent min(65vw, 900px)),
-    radial-gradient(ellipse at 75% 81%, rgb(217 49 133 / .23), transparent min(58vw, 830px)),
+    radial-gradient(ellipse at var(--canvas-x, 86%) var(--canvas-y, 12%), rgb(168 85 247 / .38), transparent min(56vw, 780px)),
+    radial-gradient(ellipse at 12% 30%, rgb(14 165 233 / .34), transparent min(64vw, 880px)),
+    radial-gradient(ellipse at 78% 82%, rgb(236 72 153 / .28), transparent min(56vw, 800px)),
+    radial-gradient(ellipse at 42% 96%, rgb(16 185 129 / .20), transparent min(50vw, 700px)),
     rgb(var(--bg-canvas));
-  background-attachment: fixed;
+  background-attachment: scroll;
+}
+.dark .hairline-border {
+  box-shadow: inset 0 1px 0 rgba(186, 214, 255, 0.08);
+}
+@media (hover: hover) {
+  .dark .data-card:hover,
+  .dark [data-interactive]:hover {
+    border-color: rgba(99, 179, 255, 0.34);
+    box-shadow: 0 10px 28px -10px rgba(56, 189, 248, 0.22), inset 0 1px 0 rgba(186, 214, 255, 0.14);
+  }
 }
 .workspace-ambient-light {
   background: radial-gradient(ellipse, rgb(94 125 255 / .25), rgb(189 93 249 / .12) 45%, transparent 70%);
@@ -373,7 +384,7 @@ html:is(.high-contrast,.reduced-transparency) :is(.liquid-surface,.studio-light,
 .smart-range .lg-range-thumb { width: 34px; height: 22px; }
 .smart-range[data-dragging] .lg-range-thumb { width: calc(46px + var(--lens-stretch, 0) * 10px); height: 30px; }
 .smart-range[data-dragging] .lg-range-thumb { box-shadow: inset 0 1px 2px var(--rim-light), 0 4px 10px -4px var(--lens-shadow); }
-.dark .workspace-ambient-light { visibility: hidden; }
+.dark .workspace-ambient-light { visibility: visible; background: radial-gradient(ellipse, rgb(56 189 248 / .24), rgb(168 85 247 / .16) 48%, transparent 72%); }
 .dark .liquid-surface::before, .dark .studio-light::before { opacity: .25; }
 
 /* A cool rim stays visible against the light canvas while the bevel catches white light. */

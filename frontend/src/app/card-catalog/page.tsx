@@ -54,7 +54,7 @@ export default function CardCatalogPage() {
                 ))}
               </dl>
               <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-                <a className="inline-flex items-center gap-1.5 underline" href={card.terms}>Issuer terms <ExternalLink size={13} aria-hidden /></a>
+                <a className="inline-flex items-center gap-1.5 font-medium text-primary-600 dark:text-primary-400 underline hover:opacity-80" href={card.terms} target="_blank" rel="noopener noreferrer">Issuer terms &amp; offer page <ExternalLink size={13} aria-hidden /></a>
                 <span>Checked <time dateTime={card.checked}>{card.checked}</time></span>
               </p>
             </Card>

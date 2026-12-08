@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.security import get_current_user, get_optional_current_user
 from app.db.base import get_db
 from app.models.offers import Offer
@@ -39,7 +40,10 @@ async def offer_authenticity_monitor(
     limit: int = Query(default=20, ge=1, le=60),
     db: AsyncSession = Depends(get_db),
 ):
-    res = await db.execute(select(Offer).order_by(Offer.created_at.desc()).limit(limit))
+    stmt = select(Offer).where(Offer.is_active == True)  # noqa: E712
+    if settings.ENVIRONMENT == "production":
+        stmt = stmt.where(~Offer.title.startswith("[Demo]"))
+    res = await db.execute(stmt.order_by(Offer.created_at.desc()).limit(limit))
     svc = TrustIntelligenceService(db)
     classified = [svc.verify_offer_authenticity(o) for o in res.scalars().all()]
     summary = {}

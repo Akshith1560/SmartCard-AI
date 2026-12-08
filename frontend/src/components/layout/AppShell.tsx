@@ -478,16 +478,16 @@ export function AppShell({
           </div>
         </LiquidSurface>
 
-        <main className="shell-underlay relative isolate flex-1 w-full min-w-0 py-4 sm:py-6"
+        <main className="shell-underlay relative isolate flex-1 w-full min-w-0 py-3 sm:py-4"
           onPointerMove={event => {
             if (reduceMotion || event.pointerType !== 'mouse' || !ambientLight.current) return
             ambientLight.current.style.transform = `translate3d(${event.clientX - 192}px, ${event.clientY - 192}px, 0)`
           }}>
           <div aria-hidden="true" ref={ambientLight} className="workspace-ambient-light" />
-          <div className="mx-auto w-full max-w-6xl px-3 sm:px-8 space-y-5 sm:space-y-6 min-w-0 lg:ml-[268px] lg:w-[calc(100%_-_268px)] lg:max-w-none lg:px-5">
+          <div className="mx-auto w-full max-w-6xl px-3 sm:px-6 space-y-4 sm:space-y-5 min-w-0 lg:ml-[268px] lg:w-[calc(100%_-_268px)] lg:max-w-none lg:px-5">
           {actions && <div className="sm:hidden flex flex-wrap items-center gap-2">{actions}</div>}
           {/* Page-to-page transition: the content rises in; header, sidebar and dock stay put. */}
-          <motion.div data-page-transition="" className="space-y-5 sm:space-y-6 min-w-0"
+          <motion.div data-page-transition="" className="space-y-4 sm:space-y-5 min-w-0"
             initial={reduceMotion ? false : { opacity: 0.95, y: 3 }} animate={{ opacity: 1, y: 0 }}
             transition={{ duration: reduceMotion ? 0 : 0.18, ease: [0.22, 1, 0.36, 1] }}>
             {children}

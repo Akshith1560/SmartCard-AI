@@ -44,31 +44,31 @@
 .dark {
   color-scheme: dark;
 
-  /* Apple Dark Mode Grouped Hierarchy */
-  --bg-canvas: 11 11 13;             /* near-black OLED canvas (reduces harsh contrast bleed) */
-  --bg-surface: 28 28 30;            /* #1C1C1E secondarySystemGroupedBackground */
-  --bg-surface-sub: 44 44 46;        /* #2C2C2E tertiarySystemGroupedBackground */
-  --bg-control: 44 44 46;            /* #2C2C2E dark segmented track */
+  /* Vibrant Midnight Aurora Dark Mode Hierarchy */
+  --bg-canvas: 8 11 22;              /* rich midnight obsidian-indigo */
+  --bg-surface: 17 22 38;            /* elevated deep slate-indigo card */
+  --bg-surface-sub: 26 33 56;        /* luminous grouped row highlight */
+  --bg-control: 28 36 60;            /* crisp dark segmented track */
 
-  /* Soft off-white labels preventing halation/glow on dark surfaces */
-  --text-primary: 245 245 247;       /* #F5F5F7 */
-  --text-secondary: 152 152 157;     /* #98989D (WCAG AA compliant on #1C1C1E) */
-  --text-tertiary: 118 118 124;
+  /* High-clarity off-white labels with zero halation */
+  --text-primary: 244 247 255;
+  --text-secondary: 162 176 208;
+  --text-tertiary: 120 135 168;
 
-  /* Adaptive Dark System Colors */
-  --accent-primary: 10 132 255;      /* #0A84FF systemBlue */
-  --accent-indigo: 94 92 230;        /* #5E5CE6 systemIndigo */
-  --accent-green: 48 209 88;         /* #30D158 systemGreen */
-  --accent-orange: 255 159 10;       /* #FF9F0A systemOrange */
-  --accent-red: 255 69 58;           /* #FF453A systemRed */
+  /* Vivid Adaptive Dark System Colors */
+  --accent-primary: 56 189 248;      /* electric sky-cyan */
+  --accent-indigo: 168 85 247;       /* luminous violet */
+  --accent-green: 52 211 153;        /* vibrant emerald */
+  --accent-orange: 251 191 36;       /* warm amber-gold */
+  --accent-red: 251 113 133;         /* vivid rose-coral */
 
-  --separator: 120 120 128;
-  --separator-alpha: 0.34;
-  --control-border-alpha: 0.52;
-  --material-bg: rgba(28, 28, 32, 0.86);
-  --material-elevated: rgba(34, 34, 38, 0.94);
-  --material-specular: rgba(255, 255, 255, 0.14);
-  --glass-shadow: rgba(0, 0, 0, 0.45);
+  --separator: 129 162 255;
+  --separator-alpha: 0.22;
+  --control-border-alpha: 0.34;
+  --material-bg: rgba(17, 22, 38, 0.84);
+  --material-elevated: rgba(22, 29, 52, 0.92);
+  --material-specular: rgba(165, 195, 255, 0.22);
+  --glass-shadow: rgba(2, 6, 23, 0.55);
 }
 
 /* High contrast mode support (Settings + OS prefers-contrast) */
@@ -210,8 +210,11 @@ body {
   --lg-fill-elevated: rgba(44, 44, 50, 0.70);
   --lg-fill-modal: rgba(28, 28, 32, 0.84);
   --lg-fill-nav: rgba(30, 30, 36, 0.56);
-  --lg-tint: rgba(10, 132, 255, 0.05);
-  --ambient-alpha: 0.20;
+  --lg-tint: rgba(56, 189, 248, 0.10);
+  --ambient-a: 56 189 248;
+  --ambient-b: 168 85 247;
+  --ambient-c: 236 72 153;
+  --ambient-alpha: 0.30;
 }
 
 /* Ambient layer: gives the glass something to sample. Without it a blur over a flat

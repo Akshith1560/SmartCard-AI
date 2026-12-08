@@ -115,7 +115,7 @@ export default function OfferDetailsPage() {
                 <a
                   href={offer.source_url}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 text-primary-600 dark:text-primary-400 hover:underline"
                 >
                   Official Source <ExternalLink className="w-3 h-3" />

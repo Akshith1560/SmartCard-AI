@@ -180,3 +180,15 @@ async def test_security_hardening_pkce_origin_guest_and_pin_boundaries(client: A
     pin_headers = {"Authorization": f"Bearer {pin_login.json()['access_token']}"}
     pin_key_attempt = await client.post("/api/v1/auth/api-keys", headers=pin_headers, json={"name": "BlockedFromPin"})
     assert pin_key_attempt.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_security_headers_and_auth_no_store(client: AsyncClient):
+    resp = await client.get("/api/v1/auth/capabilities")
+    assert resp.status_code == 200
+    assert resp.headers.get("x-frame-options") == "DENY"
+    assert resp.headers.get("x-content-type-options") == "nosniff"
+    assert resp.headers.get("cross-origin-opener-policy") == "same-origin"
+    assert resp.headers.get("x-permitted-cross-domain-policies") == "none"
+    assert "frame-ancestors 'none'" in (resp.headers.get("content-security-policy") or "")
+    assert "no-store" in (resp.headers.get("cache-control") or "")

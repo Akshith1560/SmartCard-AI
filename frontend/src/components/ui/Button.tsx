@@ -65,6 +65,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     ref
   ) => {
     const reduceMotion = useReducedMotion()
+    const useStudioLight = variant === 'primary' || variant === 'accent'
 
     return (
       <motion.button
@@ -73,23 +74,24 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         transition={APPLE_SPRING_SNAPPY}
         disabled={disabled || isLoading}
         onPointerMove={(event) => {
-          if (event.pointerType === 'mouse') trackStudioLight(event.currentTarget, event.clientX, event.clientY)
+          if (useStudioLight && event.pointerType === 'mouse') trackStudioLight(event.currentTarget, event.clientX, event.clientY)
           onPointerMove?.(event)
         }}
         onPointerDown={(event) => {
-          if (event.pointerType === 'touch') trackStudioLight(event.currentTarget, event.clientX, event.clientY)
+          if (useStudioLight && event.pointerType === 'touch') trackStudioLight(event.currentTarget, event.clientX, event.clientY)
           onPointerDown?.(event)
         }}
         onPointerUp={(event) => {
-          if (event.pointerType === 'touch') releaseStudioLight(event.currentTarget)
+          if (useStudioLight && event.pointerType === 'touch') releaseStudioLight(event.currentTarget)
           onPointerUp?.(event)
         }}
         onPointerLeave={(event) => {
-          releaseStudioLight(event.currentTarget)
+          if (useStudioLight) releaseStudioLight(event.currentTarget)
           onPointerLeave?.(event)
         }}
         className={cn(
-          'studio-light inline-flex items-center justify-center font-medium tracking-[-0.01em] transition-colors duration-150 focus-ring disabled:opacity-45 disabled:pointer-events-none select-none cursor-pointer',
+          useStudioLight && 'studio-light',
+          'inline-flex items-center justify-center font-medium tracking-[-0.01em] transition-colors duration-150 focus-ring disabled:opacity-45 disabled:pointer-events-none select-none cursor-pointer',
           variantStyles[variant],
           sizeStyles[size],
           className

@@ -115,7 +115,16 @@ class SecurityAndRateLimitMiddleware(BaseHTTPMiddleware):
         path = request.url.path
 
         limit = settings.RATE_LIMIT_PER_MINUTE
-        strict_auth_paths = ("/api/v1/auth/totp/login", "/api/v1/auth/otp/verify", "/api/v1/auth/magic-link/verify")
+        strict_auth_paths = (
+            "/api/v1/auth/login",
+            "/api/v1/auth/register",
+            "/api/v1/auth/totp/login",
+            "/api/v1/auth/otp/verify",
+            "/api/v1/auth/magic-link/verify",
+            "/api/v1/auth/pin/login",
+            "/api/v1/auth/recovery-codes/login",
+            "/api/v1/auth/guest",
+        )
         if path in strict_auth_paths:
             limit = 10
         elif path.startswith("/api/v1/auth/"):
@@ -135,5 +144,15 @@ class SecurityAndRateLimitMiddleware(BaseHTTPMiddleware):
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-        response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+        response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=()"
+        response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
+        response.headers["Cross-Origin-Resource-Policy"] = "same-site"
+        response.headers["X-Permitted-Cross-Domain-Policies"] = "none"
+        if path not in ("/docs", "/redoc", "/openapi.json"):
+            response.headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        if settings.ENVIRONMENT == "production":
+            response.headers["Strict-Transport-Security"] = "max-age=63072000; includeSubDomains; preload"
+        if path.startswith("/api/v1/auth/") or request.headers.get("authorization") or request.headers.get("x-api-key"):
+            response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, private"
+            response.headers["Pragma"] = "no-cache"
         return response

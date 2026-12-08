@@ -105,7 +105,7 @@ export function CardViewer({ card }: { card: CatalogCard }) {
         {fallback ? 'CSS 3D' : `WebGL2 High${fps && !reducedMotion ? ` · ${fps} fps` : ''}`}
       </p>
       <p id={helpId} className="text-xs">Drag or use the arrow keys to rotate in any direction. Home returns to the front.</p>
-      <figcaption className="text-xs text-[rgb(var(--text-secondary))]">{card.artworkNote} Back, edges, and finish are illustrative. <a className="underline" href={card.artwork}>Image source</a></figcaption>
+      <figcaption className="text-xs text-[rgb(var(--text-secondary))]">{card.artworkNote} Back, edges, and finish are illustrative.{card.artwork ? <> <a className="underline hover:text-primary-500" href={card.artwork} target="_blank" rel="noopener noreferrer">Image source</a></> : null}</figcaption>
     </figure>
   )
 }

@@ -185,7 +185,7 @@ export default function LandingPage() {
       </LiquidSurface>
 
       {/* Minimalist 3D Hero */}
-      <section className="max-w-6xl mx-auto px-4 sm:px-8 pt-10 sm:pt-16 pb-12">
+      <section className="max-w-6xl mx-auto px-4 sm:px-8 pt-6 sm:pt-10 pb-8">
         <div className="grid lg:grid-cols-12 gap-8 lg:gap-10 items-center">
           <div className="lg:col-span-6 space-y-6">
             <div className="inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold bg-white/70 dark:bg-white/[0.08] border border-black/[0.06] dark:border-white/[0.12] backdrop-blur-xl">

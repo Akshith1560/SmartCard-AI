@@ -84,7 +84,7 @@ export function SegmentedControl<T extends string>({
       data-layout-id={layoutId}
       data-moving={pressed || undefined}
       className={cn(
-        'segment-track smart-segment-track inline-flex max-w-full flex-wrap sm:flex-nowrap items-center gap-0.5 rounded-[22px] sm:rounded-full p-1',
+        'segment-track smart-segment-track inline-flex max-w-full flex-nowrap overflow-x-auto no-scrollbar items-center gap-1 rounded-full p-1',
         className
       )}
       onKeyDown={(e) => {
@@ -180,7 +180,7 @@ export function SegmentedControl<T extends string>({
               onChange(opt.value)
             }}
             className={cn(
-              'segment-tab relative z-10 inline-flex min-w-0 items-center justify-center gap-1.5 font-medium rounded-full select-none focus-ring text-center leading-tight whitespace-normal sm:whitespace-nowrap cursor-pointer',
+              'segment-tab relative z-10 inline-flex shrink-0 items-center justify-center gap-1.5 font-medium rounded-full select-none focus-ring text-center leading-tight whitespace-nowrap cursor-pointer',
               size === 'sm' ? 'min-h-[36px] px-2.5 sm:px-3.5 text-[11px] sm:text-xs' : 'min-h-[38px] px-2.5 sm:px-3.5 text-xs sm:text-sm',
               selected ? 'text-[rgb(var(--text-primary))] font-semibold' : 'text-[rgb(var(--text-secondary))] hover:text-[rgb(var(--text-primary))]'
             )}

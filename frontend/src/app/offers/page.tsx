@@ -50,7 +50,7 @@ export default function OffersPage() {
         timer = setTimeout(() => {
           if (document.visibilityState === 'visible') void refresh()
           else scheduleWhenVisible()
-        }, 1000)
+        }, 60000)
       })
     const scheduleWhenVisible = () => document.addEventListener('visibilitychange', resume)
     const resume = () => {
