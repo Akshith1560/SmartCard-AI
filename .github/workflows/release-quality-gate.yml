@@ -7,10 +7,16 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   release-quality-gate:
-    name: Full-Stack Release Quality Gate
-    runs-on: ubuntu-latest
+    name: Full-Stack Release Quality Gate (Static + 160-Case Chromium & WebKit Matrix)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      NEXT_PUBLIC_API_URL: https://backend-production-2a4c75aa.up.railway.app
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -36,12 +42,41 @@ jobs:
         working-directory: frontend
         run: npm run build
 
-      - name: Run Automated Release Quality Gate (Hydration, WebKit, Chromium, Engines)
+      - name: Static Release Quality Gate (Hydration, WebKit, Privacy Caching, Engines)
         working-directory: frontend
         run: node scripts/quality-gate.mjs
 
+      - name: Install Playwright Chromium & WebKit
+        working-directory: frontend
+        run: |
+          npm install --no-save --package-lock=false playwright@1.56.1
+          npx playwright install --with-deps chromium webkit
+
+      - name: Run 160-Case Cross-Device & Overlap Detection Gate (Chromium + WebKit)
+        working-directory: frontend
+        run: |
+          npm run start -- --hostname 127.0.0.1 --port 3000 > /tmp/smartcard-next.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:3000/dashboard > /dev/null; then break; fi
+            sleep 1
+          done
+          GATE_BROWSER=chromium node scripts/browser-release-gate.mjs
+          GATE_BROWSER=webkit node scripts/browser-release-gate.mjs
+
+      - name: Upload Cross-Device Release Gate Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-quality-gate-reports
+          path: frontend/release-reports/
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Verify Backend Python syntax & middleware
-        run: python3 -m py_compile backend/app/main.py
+        run: |
+          python3 -m py_compile backend/app/main.py backend/app/middleware/security_headers.py
 
       - name: Live Backend Latency Benchmark (informational)
         continue-on-error: true

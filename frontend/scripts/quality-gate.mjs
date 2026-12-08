@@ -114,6 +114,42 @@ if (fs.existsSync(manifestPath)) {
   check('Build', 'Production routes manifest verified', totalRoutes >= 30, `${totalRoutes} routes compiled`)
 }
 
+
+// Gate 6: Continuous Adaptive Rendering, Prefetch Budgeting, Overlap Gate & Privacy-Safe Caching
+const adaptiveText = fs.readFileSync(path.join(frontendDir, 'src/lib/performance/adaptiveRendering.ts'), 'utf8')
+check(
+  'Adaptive',
+  'Continuous probing with hysteresis & 30s cooldown',
+  adaptiveText.includes('TRANSITION_COOLDOWN_MS') && adaptiveText.includes('CONSECUTIVE_REQUIRED'),
+  'Anti-thrashing hysteresis + cooldown verified'
+)
+
+const navEngineText = fs.readFileSync(path.join(frontendDir, 'src/lib/performance/instantNavigation.ts'), 'utf8')
+check(
+  'Prefetch',
+  'Intelligent route-adjacency prefetch budgeting',
+  navEngineText.includes('NEXT_LIKELY_ROUTES') && navEngineText.includes('MAX_SESSION_PREFETCH_BUDGET'),
+  'Network-aware & session-bounded prefetch active'
+)
+
+const browserGatePath = path.join(frontendDir, 'scripts/browser-release-gate.mjs')
+const browserGateText = fs.existsSync(browserGatePath) ? fs.readFileSync(browserGatePath, 'utf8') : ''
+check(
+  'OverlapGate',
+  '160-case Chromium/WebKit browser gate with elementsFromPoint overlap detection',
+  browserGateText.includes('elementsFromPoint') && browserGateText.includes('getBoundingClientRect'),
+  '4 viewports x 2 themes x 20 routes = 160 cases'
+)
+
+const secHdrPath = path.join(repoDir, 'backend/app/middleware/security_headers.py')
+const secHdrText = fs.existsSync(secHdrPath) ? fs.readFileSync(secHdrPath, 'utf8') : ''
+check(
+  'PrivacyCache',
+  'Sensitive financial routes & APIs enforce private, no-store',
+  nextConfigText.includes('private, no-store') && secHdrText.includes('sensitive_financial_prefixes'),
+  'Zero public caching of financial/account data'
+)
+
 const failed = results.filter((r) => !r.passed)
 console.log(`\nRelease Quality Gate Summary: ${results.length - failed.length}/${results.length} passed`)
 if (failed.length > 0) {

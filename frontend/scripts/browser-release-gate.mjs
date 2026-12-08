@@ -1,0 +1,186 @@
+#!/usr/bin/env node
+/**
+ * SmartCard AI — Genuine 160-Case Cross-Device Browser Release Gate
+ * 4 Viewports (Desktop 1440x900, Tablet 768x1024, Mobile 390x844, Compact Mobile 375x667)
+ * x 2 Themes (light, dark) x 20 Core Routes = 160 cases.
+ *
+ * Includes Automatic Overlap Detection via getBoundingClientRect(), computed visibility,
+ * and document.elementsFromPoint() hit-testing to catch obscured interactive controls.
+ */
+import fs from 'node:fs'
+import path from 'node:path'
+
+const BASE_URL = process.env.GATE_BASE_URL || 'http://127.0.0.1:3000'
+const BROWSER_ENGINE = process.env.GATE_BROWSER || 'chromium' // 'chromium' | 'webkit'
+
+const VIEWPORTS = [
+  { name: 'desktop-1440', width: 1440, height: 900, hasTouch: false },
+  { name: 'tablet-768', width: 768, height: 1024, hasTouch: true },
+  { name: 'mobile-390', width: 390, height: 844, hasTouch: true },
+  { name: 'mobile-375', width: 375, height: 667, hasTouch: true },
+]
+
+const THEMES = ['light', 'dark']
+
+const ROUTES = [
+  '/',
+  '/dashboard',
+  '/analyse',
+  '/wallet',
+  '/wallet/add',
+  '/card-catalog',
+  '/offers',
+  '/rewards',
+  '/emi',
+  '/analytics',
+  '/analytics/missed',
+  '/checkout-lab',
+  '/financial-lab',
+  '/price-intel',
+  '/records-safety',
+  '/trust',
+  '/learn',
+  '/ai-agents',
+  '/settings',
+  '/auth',
+]
+
+async function main() {
+  const { chromium, webkit } = await import('playwright')
+  const launcher = BROWSER_ENGINE === 'webkit' ? webkit : chromium
+  const browser = await launcher.launch({ headless: true })
+
+  const report = {
+    engine: BROWSER_ENGINE,
+    baseUrl: BASE_URL,
+    totalCases: VIEWPORTS.length * THEMES.length * ROUTES.length,
+    passed: 0,
+    failed: 0,
+    failures: [],
+  }
+
+  try {
+    for (const vp of VIEWPORTS) {
+      for (const theme of THEMES) {
+        const context = await browser.newContext({
+          viewport: { width: vp.width, height: vp.height },
+          hasTouch: vp.hasTouch,
+          colorScheme: theme,
+        })
+        await context.addInitScript((t) => {
+          window.localStorage.setItem('theme', t)
+        }, theme)
+
+        const page = await context.newPage()
+        for (const route of ROUTES) {
+          const errors = []
+          const onPageError = (err) => errors.push(`pageerror: ${err.message}`)
+          const onConsole = (msg) => {
+            if (msg.type() === 'error') {
+              const txt = msg.text()
+              if (txt.includes('Hydration') || txt.includes('hydration') || txt.includes('did not match')) {
+                errors.push(`hydration: ${txt}`)
+              }
+            }
+          }
+          page.on('pageerror', onPageError)
+          page.on('console', onConsole)
+
+          try {
+            await page.goto(`${BASE_URL}${route}`, { waitUntil: 'domcontentloaded', timeout: 20_000 })
+            await page.waitForTimeout(350)
+
+            const audit = await page.evaluate(() => {
+              const docOverflow = document.documentElement.scrollWidth - window.innerWidth
+              const obscured = []
+              const controls = Array.from(
+                document.querySelectorAll('button, a[href], input:not([type="hidden"]), select, [role="tab"]')
+              )
+
+              for (const el of controls) {
+                const style = window.getComputedStyle(el)
+                if (
+                  style.display === 'none' ||
+                  style.visibility === 'hidden' ||
+                  parseFloat(style.opacity) < 0.1 ||
+                  style.pointerEvents === 'none'
+                ) {
+                  continue
+                }
+                const rect = el.getBoundingClientRect()
+                if (rect.width < 12 || rect.height < 12) continue
+                if (
+                  rect.bottom <= 4 ||
+                  rect.top >= window.innerHeight - 4 ||
+                  rect.right <= 4 ||
+                  rect.left >= window.innerWidth - 4
+                ) {
+                  continue
+                }
+                const cx = Math.min(window.innerWidth - 2, Math.max(2, rect.left + rect.width / 2))
+                const cy = Math.min(window.innerHeight - 2, Math.max(2, rect.top + rect.height / 2))
+                const stack = document.elementsFromPoint(cx, cy)
+                if (!stack.length) continue
+                const topEl = stack[0]
+                const isSelfOrChild = el === topEl || el.contains(topEl) || topEl.contains(el)
+                if (!isSelfOrChild) {
+                  // Allow sticky header/bottom dock intentionally floating over scrolled page content
+                  const topNav = topEl.closest('header, nav, [role="dialog"]')
+                  const selfInNav = Boolean(el.closest('header, nav, [role="dialog"]'))
+                  if (topNav && !selfInNav) continue
+                  obscured.push({
+                    label: (el.getAttribute('aria-label') || el.textContent || el.tagName).trim().slice(0, 40),
+                    blocker: `${topEl.tagName.toLowerCase()}.${String(topEl.className || '').slice(0, 40)}`,
+                  })
+                }
+              }
+
+              return {
+                docOverflow,
+                obscured: obscured.slice(0, 5),
+              }
+            })
+
+            const caseIssues = [...errors]
+            if (audit.docOverflow > 2) {
+              caseIssues.push(`horizontal-overflow: +${audit.docOverflow}px`)
+            }
+            if (audit.obscured.length > 0) {
+              caseIssues.push(`obscured-controls: ${JSON.stringify(audit.obscured)}`)
+            }
+
+            if (caseIssues.length === 0) {
+              report.passed += 1
+            } else {
+              report.failed += 1
+              report.failures.push({ viewport: vp.name, theme, route, issues: caseIssues })
+            }
+          } catch (err) {
+            report.failed += 1
+            report.failures.push({ viewport: vp.name, theme, route, issues: [String(err)] })
+          } finally {
+            page.off('pageerror', onPageError)
+            page.off('console', onConsole)
+          }
+        }
+        await context.close()
+      }
+    }
+  } finally {
+    await browser.close()
+  }
+
+  const outDir = path.join(process.cwd(), 'release-reports')
+  fs.mkdirSync(outDir, { recursive: true })
+  fs.writeFileSync(path.join(outDir, `browser-gate-${BROWSER_ENGINE}.json`), JSON.stringify(report, null, 2))
+  console.log(`[${BROWSER_ENGINE}] Cross-Device Release Gate: ${report.passed}/${report.totalCases} passed, ${report.failed} failed`)
+  if (report.failed > 0) {
+    console.error(JSON.stringify(report.failures.slice(0, 10), null, 2))
+    process.exit(1)
+  }
+}
+
+main().catch((err) => {
+  console.error(err)
+  process.exit(1)
+})
