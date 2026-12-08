@@ -341,18 +341,20 @@ export default function EcosystemInnovationsPage() {
           </div>
 
           <div className="grid lg:grid-cols-2 gap-6 min-w-0">
-            <Card className="min-w-0 max-w-full space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+            <Card className="min-w-0 max-w-full overflow-hidden space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 min-w-0 max-w-full">
                 <h2 className="text-headline flex items-center gap-2">
                   <Network className="w-4 h-4 text-primary-600 dark:text-primary-400" /> Graph Entities
                 </h2>
-                <div className="min-w-0 max-w-full overflow-x-auto no-scrollbar">
+                <div className="w-full sm:w-auto min-w-0 max-w-full">
                   <SegmentedControl
                     layoutId="eco-graph-filter"
                     ariaLabel="Filter graph entity types"
                     size="sm"
+                    wrap
                     value={nodeTypeFilter}
                     onChange={setNodeTypeFilter}
+                    className="max-w-full"
                     options={['ALL', 'BANK', 'CARD_PRODUCT', 'USER_METHOD', 'MERCHANT', 'OFFER'].map((t) => ({
                       value: t,
                       label: t.replace('_', ' '),
@@ -360,27 +362,27 @@ export default function EcosystemInnovationsPage() {
                   />
                 </div>
               </div>
-              <div className="flex flex-wrap gap-2 max-h-80 overflow-y-auto pt-1">
+              <div className="flex flex-wrap gap-2 max-h-80 overflow-y-auto pt-1 min-w-0 max-w-full">
                 {graphNodes.map((n) => (
                   <div
                     key={n.id}
-                    className="rounded-xl border border-slate-200 dark:border-zinc-800 px-3 py-1.5 text-xs flex items-center gap-2"
+                    className="rounded-xl border border-slate-200 dark:border-zinc-800 px-3 py-1.5 text-xs flex flex-wrap items-center gap-2 min-w-0 max-w-full"
                   >
-                    <Badge variant="info">{n.type}</Badge>
-                    <span className="font-medium">{n.label}</span>
+                    <Badge variant="info" className="shrink-0">{n.type}</Badge>
+                    <span className="font-medium break-words min-w-0">{n.label}</span>
                   </div>
                 ))}
               </div>
             </Card>
 
-            <Card className="space-y-3">
+            <Card className="min-w-0 max-w-full overflow-hidden space-y-3">
               <h2 className="text-base font-bold">Verified Ecosystem Edges ({graphEdges.length})</h2>
-              <div className="divide-y divide-slate-100 dark:divide-zinc-800 max-h-80 overflow-y-auto">
+              <div className="divide-y divide-slate-100 dark:divide-zinc-800 max-h-80 overflow-y-auto min-w-0">
                 {graphEdges.map((e, i) => (
-                  <div key={i} className="py-2 text-xs flex items-center justify-between gap-2">
-                    <span className="font-semibold truncate">{graphNodeMap.get(e.from)?.label || e.from}</span>
-                    <Badge variant="neutral">{e.relation}</Badge>
-                    <span className="font-semibold truncate text-right">{graphNodeMap.get(e.to)?.label || e.to}</span>
+                  <div key={i} className="py-2 text-xs flex items-center justify-between gap-2 min-w-0">
+                    <span className="font-semibold truncate min-w-0">{graphNodeMap.get(e.from)?.label || e.from}</span>
+                    <Badge variant="neutral" className="shrink-0">{e.relation}</Badge>
+                    <span className="font-semibold truncate text-right min-w-0">{graphNodeMap.get(e.to)?.label || e.to}</span>
                   </div>
                 ))}
               </div>

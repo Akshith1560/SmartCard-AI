@@ -585,6 +585,7 @@ export default function AIAgentsHubPage() {
               layoutId="ai-router-tier"
               ariaLabel="Task complexity tier"
               size="sm"
+              wrap
               value={complexityTier}
               onChange={(tier) => void runPreview(tier)}
               options={[

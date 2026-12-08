@@ -39,7 +39,10 @@ export const useWalletStore = create<WalletState>((set, get) => ({
       if (getStoredToken() !== token) return
       set({ methods, isDemoMode: false, isLoading: false })
     } catch {
-      if (getStoredToken() === token) {
+      const currentToken = getStoredToken()
+      if (!currentToken) {
+        set({ methods: [], isLoading: false, loadError: null })
+      } else if (currentToken === token) {
         set({ methods: [], isLoading: false, loadError: 'Your wallet could not be loaded. Try again.' })
       }
     }
