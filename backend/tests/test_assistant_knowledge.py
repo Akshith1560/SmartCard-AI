@@ -131,6 +131,7 @@ async def test_screenshot_product_question_returns_shopping_guidance(client, mon
     assert data["recommendations"] is None
     assert data["recommendation_query_id"] is None
     assert "₹25,000" in data["reply"]
-    assert "OnePlus Nord CE4" in data["reply"]
+    assert "Choosing a smartphone" in data["reply"]
+    assert "Reference price" not in data["reply"]
     assert "can't establish the best phone available today" in data["reply"]
     assert data["knowledge"]["sources"]

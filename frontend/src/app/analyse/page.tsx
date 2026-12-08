@@ -319,7 +319,7 @@ export default function AnalysePage() {
           </div>
 
           <div className="px-4 py-2 text-xs border-b border-black/[0.06] dark:border-white/[0.08] flex flex-wrap gap-3 items-center">
-            <label className="inline-flex gap-2 items-center"><input type="checkbox" checked={publicLookup} onChange={e => setPublicLookup(e.target.checked)} /> Public knowledge lookup</label>
+            <label className="inline-flex gap-2 items-center"><input type="checkbox" checked={publicLookup} onChange={e => setPublicLookup(e.target.checked)} /> Public knowledge &amp; shopping lookup</label>
             <label className="inline-flex gap-2 items-center"><input type="checkbox" checked={connectedAI} onChange={e => setConnectedAI(e.target.checked)} /> Connected AI (if enabled)</label>
             <p className="w-full text-[rgb(var(--text-secondary))]">Optional external services receive only a public question, not wallet records or chat history. Never enter private account details. AI use may count toward provider limits.</p>
           </div>

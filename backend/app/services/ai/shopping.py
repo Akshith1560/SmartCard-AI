@@ -1,7 +1,7 @@
 """Separate product selection from payment optimization.
 
-Shopping evidence is limited to manufacturer references; no live price/stock feed
-is configured. Never promote a seeded price to a current quote.
+Provide category-specific selection criteria when live search is unavailable.
+Never promote a seeded price to a current quote.
 """
 from __future__ import annotations
 
@@ -38,12 +38,6 @@ _PRIORITIES = {
     "computer": "compatibility, performance for your workload, reliability and warranty",
     "general product": "intended use, durability, specifications, warranty and total cost",
 }
-# Source pages checked on 2026-12-08. Prices below are not guaranteed current
-# and are deliberately not used as a payment-engine input.
-_PHONE_REFERENCES = (
-    ("OnePlus Nord CE4", "Manufacturer store listed a ₹22,999 minimum for the referenced variant; 5,500 mAh battery and 100W charging. Older model; confirm availability and remaining software support.", "https://www.oneplus.in/oneplus-nord-ce4-5g?sku=5011110020", Decimal("22999")),
-    ("Motorola moto g96 5G", "Manufacturer catalog snapshot showed ₹18,999 for the 8/128 GB version. The captured page may be dated; check today's listing and specifications.", "https://www.motorola.in/smartphones/", Decimal("18999")),
-)
 _PHONE_STORES = (
     ("OnePlus India phone catalog", "https://www.oneplus.in/phone"),
     ("Motorola India smartphone catalog", "https://www.motorola.in/smartphones/"),
@@ -94,12 +88,6 @@ def shopping_guidance(product: str, budget: Decimal | None) -> tuple[str, list[d
     lines = [heading + ".", "You're asking what to buy, not which payment method to use."]
     sources = []
     if product == "smartphone":
-        eligible = [r for r in _PHONE_REFERENCES if budget is not None and r[3] <= budget]
-        if eligible:
-            lines.append("**Starting shortlist — dated manufacturer reference prices, not verified current deals:**")
-            for title, detail, url, _ in eligible:
-                lines.append(f"• **{title}:** {detail}")
-                sources.append({"title": title + " — manufacturer reference", "url": url, "kind": "shopping_reference"})
         lines.append("I don't have a live all-brand price or stock feed, so I can't establish the best phone available today or guarantee any model is within budget now.")
         for title, url in _PHONE_STORES:
             if url not in {s["url"] for s in sources}:

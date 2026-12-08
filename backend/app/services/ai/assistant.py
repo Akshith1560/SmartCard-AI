@@ -20,6 +20,7 @@ from app.models.payment_methods import PaymentMethod
 from app.services.ai.router import MultiModelRouter
 from app.services.ai.knowledge import catalog_context, financial_topic, guide_for, public_lookup, public_topic, timestamp
 from app.services.ai.shopping import shopping_intent, shopping_guidance
+from app.services.ai.shopping_search import search_products
 from app.services.recommendation.engine import RecommendationEngine, RecommendationResult
 
 
@@ -176,6 +177,11 @@ class SmartPaymentAssistant:
         meta = {"mode": "local", "retrieved_at": timestamp(), "sources": []}
         shopping = shopping_intent(message, history)
         if shopping is not None:
+            found = await search_products(*shopping) if allow_public_lookup else None
+            if found:
+                reply, sources = found
+                meta.update(mode="shopping_search", sources=sources)
+                return reply, "product_selection", [], meta
             reply, sources = shopping_guidance(*shopping)
             meta.update(mode="shopping_guidance", sources=sources)
             return reply, "product_selection", [], meta
