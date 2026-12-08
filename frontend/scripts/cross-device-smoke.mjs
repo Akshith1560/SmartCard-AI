@@ -1,0 +1,147 @@
+import assert from 'node:assert/strict'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { chromium, firefox, webkit, devices } from 'playwright'
+const engine = process.env.TEST_ENGINE || 'chromium'
+const browserType = { chromium, firefox, webkit }[engine]
+assert(browserType, 'Unknown engine')
+const profiles = {
+  chromium: [
+    ['compact-phone', { viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }],
+    ['android-phone', { ...devices['Pixel 7'] }],
+    ['android-landscape', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }],
+    ['desktop', { viewport: { width: 1440, height: 900 } }],
+  ],
+  firefox: [
+    ['small-desktop', { viewport: { width: 1024, height: 768 } }],
+    ['wide-desktop', { viewport: { width: 1920, height: 1080 } }],
+  ],
+  webkit: [
+    ['ios-phone', { ...devices['iPhone 13'] }],
+    ['tablet-portrait', { ...devices['iPad Mini'] }],
+    ['tablet-landscape', { viewport: { width: 1024, height: 768 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }],
+    ['safari-desktop', { viewport: { width: 1440, height: 900 } }],
+  ],
+}[engine]
+const routes = ['/', '/auth', '/auth/recover', '/dashboard', '/wallet', '/card-catalog',
+  '/analyse', '/offers', '/analytics', '/ai-agents', '/ecosystem', '/price-intel',
+  '/financial-lab', '/records-safety', '/rewards', '/settings']
+const results = []
+const dir = 'cross-device-evidence'
+await mkdir(dir, { recursive: true })
+const browser = await browserType.launch({ headless: true })
+const headers = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS',
+  'access-control-allow-headers': '*' }
+try {
+  for (const [name, options] of profiles) {
+    const { defaultBrowserType, ...contextOptions } = options
+    const theme = name.includes('desktop') ? 'light' : 'dark'
+    const context = await browser.newContext({ ...contextOptions, reducedMotion: 'reduce',
+      colorScheme: theme, serviceWorkers: 'block' })
+    await context.addInitScript(() => {
+      try { localStorage.setItem('theme', matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') } catch {}
+      window.__audit = { lcp: null, cls: null }
+      try {
+        new PerformanceObserver(list => {
+          for (const e of list.getEntries()) window.__audit.lcp = Math.round(e.startTime)
+        }).observe({ type: 'largest-contentful-paint', buffered: true })
+      } catch {}
+      try {
+        if (PerformanceObserver.supportedEntryTypes.includes('layout-shift')) {
+          window.__audit.cls = 0
+          new PerformanceObserver(list => {
+            for (const e of list.getEntries()) if (!e.hadRecentInput) window.__audit.cls += e.value
+          }).observe({ type: 'layout-shift', buffered: true })
+        }
+      } catch {}
+    })
+    await context.route('**/*', async route => {
+      const req = route.request(), u = new URL(req.url())
+      if (u.hostname === '127.0.0.1' && u.port === '8000') {
+        if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
+        if (u.pathname.endsWith('/assistant/chat')) return route.fulfill({ status: 200, headers,
+          json: { reply: '**Fixture response**\n' + 'Synthetic layout test sentence. '.repeat(90),
+            intent: 'test', recommendations: null, knowledge: { mode: 'test_fixture', retrieved_at: '2026-12-08T00:00:00Z', sources: [] } } })
+        if (u.pathname.endsWith('/auth/me')) return route.fulfill({ status: 401, headers, json: { detail: 'Fixture guest' } })
+        return route.fulfill({ status: 503, headers, json: { detail: 'Intentional isolated test outage' } })
+      }
+      if (u.hostname === '127.0.0.1' && u.port === '3000') return route.continue()
+      if (u.protocol === 'data:' || u.protocol === 'blob:') return route.continue()
+      return route.abort()
+    })
+    const page = await context.newPage()
+    page.setDefaultTimeout(8000)
+    let errors = []
+    page.on('pageerror', error => errors.push(error.message.slice(0, 160)))
+    for (const path of routes) {
+      errors = []
+      const result = { engine, profile: name, path, theme }
+      try {
+        const response = await page.goto('http://127.0.0.1:3000' + path, { waitUntil: 'load', timeout: 25000 })
+        result.status = response?.status()
+        await page.locator('body').waitFor({ state: 'visible' })
+        await page.waitForTimeout(350)
+        result.metrics = await page.evaluate(() => {
+          const nav = performance.getEntriesByType('navigation')[0]
+          return { width: innerWidth, documentWidth: document.documentElement.scrollWidth,
+            overflowPx: Math.max(0, document.documentElement.scrollWidth - innerWidth),
+            loadMs: Math.round(nav?.loadEventEnd || 0),
+            domContentLoadedMs: Math.round(nav?.domContentLoadedEventEnd || 0),
+            lcpMs: window.__audit?.lcp ?? null, clsApprox: window.__audit?.cls ?? null,
+            transferredBytes: performance.getEntriesByType('resource').reduce((a, r) => a + (r.transferSize || 0), 0) }
+        })
+        assert(result.status && result.status < 400, 'Document HTTP failure')
+        assert.equal(errors.length, 0, 'Uncaught page error: ' + errors.join('; '))
+        assert(result.metrics.overflowPx <= 2, 'Document horizontal overflow: ' + result.metrics.overflowPx + 'px')
+        if (path === '/analyse') {
+          const tab = page.getByRole('tab', { name: 'Assistant', exact: true })
+          await tab.click()
+          const log = page.getByRole('log', { name: 'Assistant conversation' })
+          await log.waitFor()
+          const input = page.getByRole('textbox', { name: 'Ask the payment assistant' })
+          await input.fill('Synthetic responsive layout test')
+          await input.press('Enter')
+          await log.getByText('Fixture response', { exact: true }).waitFor()
+          await page.waitForFunction(() => {
+            const el = document.querySelector('[role="log"]')
+            return el && el.scrollHeight - el.scrollTop - el.clientHeight < 10
+          }, null, { timeout: 8000 })
+          await tab.focus()
+          await tab.press('ArrowLeft')
+          assert.equal(await page.getByRole('tab', { name: 'Form', exact: true }).getAttribute('aria-selected'), 'true')
+        }
+        if (path === '/ecosystem') {
+          const tabs = page.getByRole('tablist', { name: 'Ecosystem innovations' })
+          await tabs.waitFor()
+          const selected = tabs.getByRole('tab', { selected: true })
+          await selected.focus()
+          await selected.press('End')
+          const last = tabs.getByRole('tab').last()
+          assert.equal(await last.getAttribute('aria-selected'), 'true')
+          await page.waitForTimeout(300)
+          const visible = await last.evaluate(el => {
+            const outer = el.closest('[data-segment-viewport]')
+            const a = el.getBoundingClientRect(), b = outer?.getBoundingClientRect()
+            return !!b && a.left >= b.left - 3 && a.right <= b.right + 3
+          })
+          assert(visible, 'Selected tab not visible in scroll viewport')
+        }
+        assert.equal(errors.length, 0, 'Uncaught interaction error: ' + errors.join('; '))
+        result.pass = true
+        if (['/analyse', '/ecosystem', '/wallet'].includes(path)) await page.screenshot({ path: dir + '/' + name + path.replaceAll('/', '-') + '.png' })
+      } catch (error) {
+        result.pass = false
+        result.error = String(error.message || error).slice(0, 300)
+        await page.screenshot({ path: dir + '/' + name + (path === '/' ? '-home' : path.replaceAll('/', '-')) + '-failure.png' }).catch(() => {})
+      }
+      results.push(result)
+      console.log('DEVICE_RESULT ' + JSON.stringify(result))
+    }
+    await context.close()
+  }
+} finally {
+  await browser.close()
+  await writeFile(dir + '/results.json', JSON.stringify(results, null, 2))
+}
+const passed = results.filter(r => r.pass).length
+console.log('DEVICE_SUMMARY ' + JSON.stringify({ engine, cases: results.length, passed, failed: results.length - passed }))
+assert.equal(passed, results.length, 'Cross-device release checks failed')

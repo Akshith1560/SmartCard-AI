@@ -1,0 +1,57 @@
+name: Cross-device browser release audit
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'frontend/**'
+      - '.github/workflows/cross-device.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cross-device-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      NEXT_PUBLIC_API_URL: http://127.0.0.1:8000
+      TEST_ENGINE: ${{ matrix.engine }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm ci
+      - run: npm run build
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - run: npx playwright install --with-deps "$TEST_ENGINE"
+      - name: Browser device matrix
+        run: |
+          npm run start -- --hostname 127.0.0.1 > /tmp/smartcard-next.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:3000/ > /dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:3000/ > /dev/null
+          node scripts/cross-device-smoke.mjs
+      - if: failure()
+        run: tail -n 60 /tmp/smartcard-next.log || true
+      - name: Save measured results and selected screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cross-device-${{ matrix.engine }}
+          path: frontend/cross-device-evidence/
+          if-no-files-found: warn
+          retention-days: 7
