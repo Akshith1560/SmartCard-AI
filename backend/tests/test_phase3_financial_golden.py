@@ -536,7 +536,8 @@ async def test_transaction_atomicity_and_alembic_single_head(db_session: AsyncSe
     alembic_cfg.set_main_option("script_location", str(backend_root / "alembic"))
     script = ScriptDirectory.from_config(alembic_cfg)
     heads = script.get_heads()
-    assert heads == ["e4b9a1c7d204"]
+    assert heads == ["51a7c0de2026"]
+    assert script.get_revision(heads[0]).down_revision == "e4b9a1c7d204"
 
     # 2. Transaction atomicity via savepoint rollback
     sentinel_name = f"AtomicRollbackBank-{uuid.uuid4().hex[:8]}"
@@ -570,3 +571,33 @@ def test_alembic_fresh_upgrade_head_and_passkey_step(tmp_path, monkeypatch):
     cfg_step.set_main_option("script_location", str(backend_root / "alembic"))
     command.upgrade(cfg_step, "b9c4e1a27d03")
     command.upgrade(cfg_step, "f6a202d954c1")
+
+def test_password_recovery_migration_preserves_existing_user(tmp_path, monkeypatch):
+    import sqlite3
+    from app.core.config import settings
+
+    backend_root = Path(__file__).resolve().parents[1]
+    database = tmp_path / "existing_user.db"
+    monkeypatch.setattr(settings, "DATABASE_URL", f"sqlite+aiosqlite:///{database}")
+    cfg = Config(str(backend_root / "alembic.ini"))
+    cfg.set_main_option("script_location", str(backend_root / "alembic"))
+    command.upgrade(cfg, "e4b9a1c7d204")
+
+    user_id = uuid.uuid4().hex
+    with sqlite3.connect(database) as conn:
+        conn.execute(
+            """INSERT INTO users
+               (id, email, hashed_password, full_name, is_active, is_verified, is_admin,
+                consent_data_processing, consent_marketing, created_at, updated_at)
+               VALUES (?, ?, ?, ?, 1, 1, 0, 1, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)""",
+            (user_id, "migration.fixture@example.com", "synthetic-fixture-hash", "Existing Fixture"),
+        )
+
+    command.upgrade(cfg, "head")
+    with sqlite3.connect(database) as conn:
+        row = conn.execute(
+            "SELECT email, hashed_password, full_name, is_active, session_version FROM users WHERE id = ?",
+            (user_id,),
+        ).fetchone()
+        assert row == ("migration.fixture@example.com", "synthetic-fixture-hash", "Existing Fixture", 1, 0)
+        assert conn.execute("SELECT version_num FROM alembic_version").fetchall() == [("51a7c0de2026",)]

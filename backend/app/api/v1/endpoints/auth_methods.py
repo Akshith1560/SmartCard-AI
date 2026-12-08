@@ -92,7 +92,7 @@ async def _send_auth_email(to_email: str, subject: str, html_body: str) -> bool:
 
 
 def _issue_tokens(user: User, expires_minutes: Optional[int] = None, extra_claims: Optional[dict] = None) -> TokenResponse:
-    token_data: dict[str, object] = {"sub": str(user.id), "email": user.email}
+    token_data: dict[str, object] = {"sub": str(user.id), "email": user.email, "session_version": user.session_version}
     if extra_claims:
         token_data.update(extra_claims)
     ttl = expires_minutes or settings.ACCESS_TOKEN_EXPIRE_MINUTES
@@ -204,6 +204,7 @@ async def auth_capabilities():
         "passkeys_enabled": True,
         "totp_enabled": True,
         "email_auth_enabled": bool(settings.RESEND_API_KEY) or settings.ENVIRONMENT != "production",
+        "password_reset_enabled": bool(settings.RESEND_API_KEY and settings.EMAIL_FROM.strip()),
         "google_oauth_enabled": bool(settings.GOOGLE_CLIENT_ID and settings.GOOGLE_CLIENT_SECRET),
         "github_oauth_enabled": bool(settings.GITHUB_CLIENT_ID and settings.GITHUB_CLIENT_SECRET),
         "recovery_codes_enabled": True,
@@ -219,7 +220,7 @@ async def request_email_otp(
     db: AsyncSession = Depends(get_db),
 ):
     now_ts = int(time.time())
-    await db.execute(delete(AuthChallenge).where(AuthChallenge.expires_at < now_ts))
+    await db.execute(delete(AuthChallenge).where(AuthChallenge.expires_at < now_ts, AuthChallenge.method != "password_reset"))
 
     res = await db.execute(select(User).where(User.email == payload.email.lower()))
     user = res.scalar_one_or_none()
@@ -302,7 +303,7 @@ async def request_magic_link(
     db: AsyncSession = Depends(get_db),
 ):
     now_ts = int(time.time())
-    await db.execute(delete(AuthChallenge).where(AuthChallenge.expires_at < now_ts))
+    await db.execute(delete(AuthChallenge).where(AuthChallenge.expires_at < now_ts, AuthChallenge.method != "password_reset"))
 
     if not settings.RESEND_API_KEY and settings.ENVIRONMENT == "production":
         raise HTTPException(

@@ -500,6 +500,11 @@ export default function AuthPage() {
                           : 'Sign In'}
             </Button>
           </form>
+          {tab === 'login' && (
+            <Link href="/auth/recover" className="block text-center text-sm font-semibold text-primary-600 dark:text-primary-300 focus-ring rounded-lg py-2">
+              Forgot password?
+            </Link>
+          )}
 
           <div className="space-y-2.5 pt-3 border-t border-black/[0.06] dark:border-white/[0.08]">
             {(caps.google_oauth_enabled || caps.github_oauth_enabled) && (
