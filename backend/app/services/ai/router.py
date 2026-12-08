@@ -435,101 +435,6 @@ async def probe_single_provider(provider: str, live_probe: bool = False) -> dict
             }
 
     # ollama
-    base = (settings.OLLAMA_BASE_URL or "").strip()
-    if not _valid_http_url(base):
-        return {
-            "provider": "ollama",
-            "display_name": "Ollama (Self-Hosted)",
-            "is_generative_ai": True,
-            "is_fallback_adapter": False,
-            "configured": False,
-            "connected": False,
-            "available": False,
-            "operational": False,
-            "authorized": False,
-            "status": "MISCONFIGURED",
-            "billing_mode": "ZERO_COST_SELF_HOSTED",
-            "available_models": [],
-            "notes": f"Invalid OLLAMA_BASE_URL '{base}'. Expected valid http(s):// URL.",
-            "checked_live": False,
-        }
-    if not live_probe:
-        return {
-            "provider": "ollama",
-            "display_name": "Ollama (Self-Hosted)",
-            "is_generative_ai": True,
-            "is_fallback_adapter": False,
-            "configured": True,
-            "connected": False,
-            "available": False,
-            "operational": False,
-            "authorized": False,
-            "status": "CONFIGURED",
-            "billing_mode": "ZERO_COST_SELF_HOSTED",
-            "available_models": [],
-            "notes": f"Configured endpoint {base}. Run Verify Connectivity to check if Ollama runtime is running.",
-            "checked_live": False,
-        }
-    try:
-        async with httpx.AsyncClient(timeout=2.5) as client:
-            r = await client.get(f"{base.rstrip('/')}/api/tags")
-        if r.status_code == 200:
-            models = [str(m.get("name")) for m in (r.json().get("models") or []) if m.get("name")]
-            return {
-                "provider": "ollama",
-                "display_name": "Ollama (Self-Hosted)",
-                "is_generative_ai": True,
-                "is_fallback_adapter": False,
-                "configured": True,
-                "connected": True,
-                "available": bool(models),
-                "operational": bool(models),
-                "authorized": bool(models),
-                "status": "OPERATIONAL" if models else "CONNECTED",
-                "billing_mode": "ZERO_COST_SELF_HOSTED",
-                "available_models": models,
-                "notes": (
-                    f"Connected to {base} with {len(models)} local model(s)."
-                    if models
-                    else f"Ollama connected at {base}, but no models pulled yet (`ollama pull llama3.2`)."
-                ),
-                "checked_live": True,
-            }
-        return {
-            "provider": "ollama",
-            "display_name": "Ollama (Self-Hosted)",
-            "is_generative_ai": True,
-            "is_fallback_adapter": False,
-            "configured": True,
-            "connected": False,
-            "available": False,
-            "operational": False,
-            "authorized": False,
-            "status": "UNAVAILABLE",
-            "billing_mode": "ZERO_COST_SELF_HOSTED",
-            "available_models": [],
-            "notes": f"Ollama endpoint returned HTTP {r.status_code}.",
-            "checked_live": True,
-        }
-    except Exception:
-        return {
-            "provider": "ollama",
-            "display_name": "Ollama (Self-Hosted)",
-            "is_generative_ai": True,
-            "is_fallback_adapter": False,
-            "configured": True,
-            "connected": False,
-            "available": False,
-            "operational": False,
-            "authorized": False,
-            "status": "UNAVAILABLE",
-            "billing_mode": "ZERO_COST_SELF_HOSTED",
-            "available_models": [],
-            "notes": f"Ollama runtime not reachable at {base}.",
-            "checked_live": True,
-        }
-
-
     if prov == "anthropic":
         key = _anthropic_key()
         if not key:
@@ -755,6 +660,101 @@ async def probe_single_provider(provider: str, live_probe: bool = False) -> dict
             "notes": "Perplexity Sonar API key configured and ready for grounded web-assisted queries.",
             "checked_live": live_probe,
         })
+
+    base = (settings.OLLAMA_BASE_URL or "").strip()
+    if not _valid_http_url(base):
+        return {
+            "provider": "ollama",
+            "display_name": "Ollama (Self-Hosted)",
+            "is_generative_ai": True,
+            "is_fallback_adapter": False,
+            "configured": False,
+            "connected": False,
+            "available": False,
+            "operational": False,
+            "authorized": False,
+            "status": "MISCONFIGURED",
+            "billing_mode": "ZERO_COST_SELF_HOSTED",
+            "available_models": [],
+            "notes": f"Invalid OLLAMA_BASE_URL '{base}'. Expected valid http(s):// URL.",
+            "checked_live": False,
+        }
+    if not live_probe:
+        return {
+            "provider": "ollama",
+            "display_name": "Ollama (Self-Hosted)",
+            "is_generative_ai": True,
+            "is_fallback_adapter": False,
+            "configured": True,
+            "connected": False,
+            "available": False,
+            "operational": False,
+            "authorized": False,
+            "status": "CONFIGURED",
+            "billing_mode": "ZERO_COST_SELF_HOSTED",
+            "available_models": [],
+            "notes": f"Configured endpoint {base}. Run Verify Connectivity to check if Ollama runtime is running.",
+            "checked_live": False,
+        }
+    try:
+        async with httpx.AsyncClient(timeout=2.5) as client:
+            r = await client.get(f"{base.rstrip('/')}/api/tags")
+        if r.status_code == 200:
+            models = [str(m.get("name")) for m in (r.json().get("models") or []) if m.get("name")]
+            return {
+                "provider": "ollama",
+                "display_name": "Ollama (Self-Hosted)",
+                "is_generative_ai": True,
+                "is_fallback_adapter": False,
+                "configured": True,
+                "connected": True,
+                "available": bool(models),
+                "operational": bool(models),
+                "authorized": bool(models),
+                "status": "OPERATIONAL" if models else "CONNECTED",
+                "billing_mode": "ZERO_COST_SELF_HOSTED",
+                "available_models": models,
+                "notes": (
+                    f"Connected to {base} with {len(models)} local model(s)."
+                    if models
+                    else f"Ollama connected at {base}, but no models pulled yet (`ollama pull llama3.2`)."
+                ),
+                "checked_live": True,
+            }
+        return {
+            "provider": "ollama",
+            "display_name": "Ollama (Self-Hosted)",
+            "is_generative_ai": True,
+            "is_fallback_adapter": False,
+            "configured": True,
+            "connected": False,
+            "available": False,
+            "operational": False,
+            "authorized": False,
+            "status": "UNAVAILABLE",
+            "billing_mode": "ZERO_COST_SELF_HOSTED",
+            "available_models": [],
+            "notes": f"Ollama endpoint returned HTTP {r.status_code}.",
+            "checked_live": True,
+        }
+    except Exception:
+        return {
+            "provider": "ollama",
+            "display_name": "Ollama (Self-Hosted)",
+            "is_generative_ai": True,
+            "is_fallback_adapter": False,
+            "configured": True,
+            "connected": False,
+            "available": False,
+            "operational": False,
+            "authorized": False,
+            "status": "UNAVAILABLE",
+            "billing_mode": "ZERO_COST_SELF_HOSTED",
+            "available_models": [],
+            "notes": f"Ollama runtime not reachable at {base}.",
+            "checked_live": True,
+        }
+
 
 def provider_authorization_matrix() -> list[dict[str, Any]]:
     """Synchronous non-blocking summary inspecting env config cleanly (never marks unverified providers OPERATIONAL)."""
