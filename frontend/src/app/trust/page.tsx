@@ -1,6 +1,7 @@
 'use client'
 
-import React, { useEffect, useState } from 'react'
+import React, { Suspense, useEffect, useState } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import {
   AlertCircle,
@@ -45,8 +46,26 @@ function classificationBadgeVariant(
   }
 }
 
-export default function TrustTransparencyPage() {
-  const [tab, setTab] = useState<TrustTab>('authenticity')
+const VALID_TRUST_TABS: TrustTab[] = ['authenticity', 'translator', 'proof', 'dispute', 'privacy', 'bias']
+
+function TrustTransparencyContent() {
+  const router = useRouter()
+  const searchParams = useSearchParams()
+  const rawTab = searchParams.get('tab') as TrustTab | null
+  const initialTab: TrustTab = rawTab && VALID_TRUST_TABS.includes(rawTab) ? rawTab : 'authenticity'
+  const [tab, setTabState] = useState<TrustTab>(initialTab)
+
+  const setTab = (next: TrustTab) => {
+    setTabState(next)
+    router.replace(`/trust?tab=${next}`, { scroll: false })
+  }
+
+  useEffect(() => {
+    const param = searchParams.get('tab') as TrustTab | null
+    if (param && VALID_TRUST_TABS.includes(param) && param !== tab) {
+      setTabState(param)
+    }
+  }, [searchParams, tab])
 
   // Features 92 & 98: Offer Authenticity & Claim Confidence
   const [authData, setAuthData] = useState<Record<string, unknown> | null>(null)
@@ -919,5 +938,13 @@ export default function TrustTransparencyPage() {
         </div>
       )}
     </AppShell>
+  )
+}
+
+export default function TrustTransparencyPage() {
+  return (
+    <Suspense fallback={<AppShell title="Trust, Transparency & Consumer Protection" subtitle="Loading verification workspace…"><div className="py-12 text-center text-sm text-[rgb(var(--text-secondary))]">Loading…</div></AppShell>}>
+      <TrustTransparencyContent />
+    </Suspense>
   )
 }

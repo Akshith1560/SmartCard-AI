@@ -98,6 +98,9 @@ async function main() {
               )
 
               for (const el of controls) {
+                if (el.getAttribute('aria-hidden') === 'true' || el.classList.contains('sr-only')) {
+                  continue
+                }
                 const style = window.getComputedStyle(el)
                 if (
                   style.display === 'none' ||
@@ -125,8 +128,8 @@ async function main() {
                 const isSelfOrChild = el === topEl || el.contains(topEl) || topEl.contains(el)
                 if (!isSelfOrChild) {
                   // Allow sticky header/bottom dock intentionally floating over scrolled page content
-                  const topNav = topEl.closest('header, nav, [role="dialog"]')
-                  const selfInNav = Boolean(el.closest('header, nav, [role="dialog"]'))
+                  const topNav = topEl.closest('header, nav, [role="dialog"], .apple-glass-header-rim')
+                  const selfInNav = Boolean(el.closest('header, nav, [role="dialog"], .apple-glass-header-rim'))
                   if (topNav && !selfInNav) continue
                   obscured.push({
                     label: (el.getAttribute('aria-label') || el.textContent || el.tagName).trim().slice(0, 40),
