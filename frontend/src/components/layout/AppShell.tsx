@@ -238,7 +238,7 @@ export function AppShell({
       {/* Main Content Canvas */}
       <div className="flex-1 flex flex-col min-w-0 pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:pb-10">
         {/* Curved Floating Liquid Glass Contextual Header Pill (zero sharp rectangle or second bar) */}
-        <div className="hidden md:flex mx-auto w-[calc(100%_-_2.5rem)] max-w-6xl mt-3.5 mb-2 min-h-[62px] rounded-[22px] apple-glass-header-rim bg-white/82 dark:bg-[#0d1326]/84 backdrop-blur-2xl px-6 py-3 items-center justify-between gap-4">
+        <div className="hidden md:flex relative z-30 mx-auto w-[calc(100%_-_2.5rem)] max-w-6xl mt-3.5 mb-2 min-h-[62px] rounded-[22px] apple-glass-header-rim bg-white/82 dark:bg-[#0d1326]/84 backdrop-blur-2xl px-6 py-3 items-center justify-between gap-4">
           <div className="min-w-0 flex-1 flex items-center gap-2.5">
             <LiquidSurface as="button" type="button" size="compact" fluid
               aria-label="Open navigation menu"
@@ -343,7 +343,7 @@ export function AppShell({
           </div>
         </div>
 
-        <main className="relative flex-1 w-full min-w-0 py-4 sm:py-6"
+        <main className="relative z-10 flex-1 w-full min-w-0 py-4 sm:py-6"
           onPointerMove={event => {
             if (reduceMotion || event.pointerType !== 'mouse' || !ambientLight.current) return
             ambientLight.current.style.transform = `translate3d(${event.clientX - 192}px, ${event.clientY - 192}px, 0)`
