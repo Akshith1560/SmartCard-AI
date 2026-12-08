@@ -34,30 +34,23 @@ type Drag<T> = {
 
 /**
  * Slow, steady, viscous Apple iOS 26 Liquid Glass spring physics:
- * Smooth glide with strict menu-bar border containment and zero blink.
+ * Matches Apple's segmented-control video side-by-side: lush full-size glass
+ * bloom over the track, centered optical magnification, and crisp flush settle.
  */
 const LIQUID_GLIDE_SPRING = {
   type: 'spring' as const,
-  stiffness: 155,
-  damping: 26,
-  mass: 1.08,
+  stiffness: 150,
+  damping: 25,
+  mass: 1.12,
 }
 
 const LIQUID_BLOAT_SPRING = {
   type: 'spring' as const,
-  stiffness: 220,
-  damping: 25,
-  mass: 0.9,
+  stiffness: 195,
+  damping: 23,
+  mass: 0.96,
 }
 
-/**
- * Apple HIG Liquid Glass Segmented Control:
- * - Centered symmetrically across every webpage (`flex justify-center`).
- * - Bubble stays strictly contained within the menu bar track border (never spills
- *   past left/right/top/bottom edges during drag or glide), swelling concentrically
- *   within the track's 4px inner inset (`bloat = 2px`).
- * - Center-anchored optical magnification keeps passing letters sub-pixel aligned.
- */
 export function SegmentedControl<T extends string>({
   options,
   value,
@@ -98,7 +91,7 @@ export function SegmentedControl<T extends string>({
     settleTimer.current = setTimeout(() => {
       setGliding(false)
       settleTimer.current = null
-    }, 500)
+    }, 520)
   }, [reduceMotion])
 
   React.useLayoutEffect(() => {
@@ -148,24 +141,21 @@ export function SegmentedControl<T extends string>({
   const isBloated = !reduceMotion && (draggingSelected || gliding || Boolean(preview))
   const needsScroll = !wrap && trackSize.width > 0 && track.current ? track.current.scrollWidth > track.current.clientWidth + 2 : false
 
-  // Concentric 2px bloat strictly inside the track's 4px (p-1) padding so the bubble
-  // NEVER spills outside the menu bar border on any edge.
-  const bloatX = isBloated ? 2 : 0
-  const bloatY = isBloated ? 2 : 0
-  const maxTrackW = trackSize.width || (lens ? lens.x + lens.width + 4 : 0)
-  const lensW = lens ? Math.min(lens.width + bloatX * 2, Math.max(lens.width, maxTrackW - 4)) : 0
+  // Full Apple iOS 26 Liquid Glass bloom: swells +8px vertically & horizontally above/below
+  // the track while moving or dragging, then settles flush to the track edges at rest.
+  const bloatX = isBloated ? 8 : 0
+  const bloatY = isBloated ? 8 : 0
+  const lensX = lens ? lens.x - bloatX : 0
+  const lensY = lens ? lens.y - bloatY : 0
+  const lensW = lens ? lens.width + bloatX * 2 : 0
   const lensH = lens ? lens.height + bloatY * 2 : 0
-  const lensX = lens
-    ? Math.max(2, Math.min(Math.max(2, maxTrackW - lensW - 2), lens.x - bloatX))
-    : 0
-  const lensY = lens ? Math.max(2, lens.y - bloatY) : 0
 
-  const tabPadding = size === 'sm' ? 'min-h-[36px] px-3.5 text-xs' : 'min-h-[40px] px-4 text-sm'
+  const tabPadding = size === 'sm' ? 'min-h-[38px] px-4 text-xs' : 'min-h-[42px] px-4 text-sm'
 
   return (
     <div
       className={cn(
-        'flex max-w-full py-1.5 px-1',
+        'flex max-w-full py-3.5 px-3',
         needsScroll ? 'overflow-x-auto no-scrollbar justify-start sm:justify-center' : 'justify-center overflow-visible',
         className
       )}
@@ -177,7 +167,7 @@ export function SegmentedControl<T extends string>({
         data-layout-id={layoutId}
         data-moving={isBloated || undefined}
         className={cn(
-          'segment-track smart-segment-track relative inline-flex max-w-full items-center gap-0.5 rounded-full p-1 overflow-hidden',
+          'segment-track smart-segment-track relative inline-flex max-w-full items-center gap-0.5 rounded-full p-[3px] overflow-visible',
           wrap ? 'flex-wrap rounded-[24px]' : 'flex-nowrap'
         )}
         onKeyDown={(e) => {
@@ -256,10 +246,10 @@ export function SegmentedControl<T extends string>({
                   }
                 })
                 const target = measure(d.target) ?? geometry
-                // Strictly clamped inside the menu bar's 4px inner border on every side
-                const clampedX = Math.max(4, Math.min(root.scrollWidth - target.width - 4, cx - target.width / 2))
+                // Clamp drag travel strictly to the track's first/last tab bounds (no dragging off-track)
+                const clampedX = Math.max(3, Math.min(root.scrollWidth - target.width - 3, cx - target.width / 2))
                 const clampedY = wrap
-                  ? Math.max(4, Math.min(root.scrollHeight - target.height - 4, cy - target.height / 2))
+                  ? Math.max(3, Math.min(root.scrollHeight - target.height - 3, cy - target.height / 2))
                   : target.y
                 setPreview({ x: clampedX, y: clampedY, width: target.width, height: target.height })
               }}
@@ -301,7 +291,7 @@ export function SegmentedControl<T extends string>({
           )
         })}
 
-        {/* Floating Apple iOS 26 Liquid Glass Magnifying Lens Bubble (strictly bounded inside track) */}
+        {/* Floating Apple iOS 26 Liquid Glass Magnifying Lens Bubble (full-size Apple bloom) */}
         {lens && (
           <motion.div
             aria-hidden="true"
@@ -335,13 +325,13 @@ export function SegmentedControl<T extends string>({
             <motion.div
               className="w-full h-full"
               style={{ transformOrigin: 'center center' }}
-              animate={{ scale: isBloated ? 1.07 : 1 }}
+              animate={{ scale: isBloated ? 1.11 : 1 }}
               transition={reduceMotion ? { duration: 0 } : LIQUID_BLOAT_SPRING}
             >
               {/* Inverse-translated mirror layer clipped strictly inside the glass bubble */}
               <motion.div
                 className={cn(
-                  'pointer-events-none inline-flex items-center gap-0.5 p-1',
+                  'pointer-events-none inline-flex items-center gap-0.5 p-[3px]',
                   wrap ? 'flex-wrap' : 'flex-nowrap'
                 )}
                 style={{
