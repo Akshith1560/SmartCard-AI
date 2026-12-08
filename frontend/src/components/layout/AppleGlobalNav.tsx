@@ -318,7 +318,7 @@ export function AppleGlobalNav({
   return (
     <>
       <div
-        className="sticky top-0 inset-x-0 z-50 px-2.5 sm:px-5 pt-2 pointer-events-none"
+        className="hidden md:block sticky top-0 inset-x-0 z-50 px-2.5 sm:px-5 pt-2 pointer-events-none"
         onMouseEnter={clearCloseTimer}
         onMouseLeave={scheduleClose}
       >
