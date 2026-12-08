@@ -529,20 +529,21 @@ html.high-contrast :is(.liquid-surface,.liquid-segment-indicator,.lg-range-thumb
 
 /* The transparent native input supplies keyboard and touch interaction. Its
    40px thumb bounds match the visual thumb and the inset rail at both ends. */
-.lg-range-control { position: relative; height: 44px; }
+.lg-range-control { position: relative; height: 46px; }
 .lg-range-rail {
-  position: absolute; inset: 50% 20px auto; height: 5px; margin-top: -2.5px;
-  border-radius: 99px; background: rgb(var(--separator) / .23); pointer-events: none;
+  position: absolute; inset: 50% 24px auto; height: 7px; margin-top: -3.5px;
+  border-radius: 999px; background: rgb(var(--separator) / .20); pointer-events: none;
+  overflow: visible;
 }
 .lg-range-fill {
-  position: absolute; inset: 0 auto 0 0; width: var(--p); border-radius: inherit;
+  position: absolute; inset: 0 auto 0 0; width: var(--p); border-radius: 999px;
   background: rgb(var(--accent-primary));
 }
 .lg-range-thumb {
-  position: absolute; top: 50%; left: var(--p); width: 40px; height: 26px;
-  transform: translate(-50%, -50%); border-radius: 99px; --lens-fill: rgb(242 251 255 / .16);
-  border-color: rgb(var(--accent-primary) / .48);
-  transition: width 160ms var(--ease-spring), height 160ms var(--ease-spring);
+  position: absolute; top: 50%; left: var(--p); width: 38px; height: 24px;
+  transform: translate(-50%, -50%); border-radius: 999px;
+  border: 1px solid rgb(255 255 255 / .92);
+  pointer-events: none;
 }
 .dark .lg-range-thumb { --lens-fill: rgb(151 205 255 / .14); }
 .lg-range {
