@@ -114,15 +114,16 @@ export const notificationsApi = {
 }
 
 export const assistantApi = {
-  chat: (message: string, conversation_history: { role: string; content: string }[] = []) =>
+  chat: (message: string, conversation_history: { role: string; content: string }[] = [], allow_public_lookup = false, use_connected_ai = false) =>
     apiRequest<{
       reply: string
       intent?: string
       recommendation_query_id?: string
       recommendations?: RecommendationQueryResponse['recommendations']
+      knowledge?: { mode: string; retrieved_at: string; sources: { title: string; url: string; kind: string; verified_at?: string | null; retrieved_at?: string | null }[] }
     }>('/assistant/chat', {
       method: 'POST',
-      body: JSON.stringify({ message, conversation_history }),
+      body: JSON.stringify({ message, conversation_history, allow_public_lookup, use_connected_ai }),
     }),
 }
 
