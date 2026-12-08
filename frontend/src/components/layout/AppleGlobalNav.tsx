@@ -245,6 +245,8 @@ export function AppleGlobalNav({
 }) {
   const pathname = usePathname()
   const { resolvedTheme, setTheme } = useTheme()
+  const [themeMounted, setThemeMounted] = useState(false)
+  useEffect(() => setThemeMounted(true), [])
   const reduceMotion = useHydratedReducedMotion()
   const [activeMenu, setActiveMenu] = useState<string | null>(null)
   const [searchOpen, setSearchOpen] = useState(false)
@@ -403,7 +405,7 @@ export function AppleGlobalNav({
                 onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
                 className="w-8 h-8 rounded-full hover:bg-black/[0.06] dark:hover:bg-white/[0.10] inline-flex items-center justify-center text-[rgb(var(--text-secondary))] hover:text-[rgb(var(--text-primary))] transition-colors focus-ring cursor-pointer"
               >
-                <SFSymbol icon={Moon} replaceIcon={Sun} replaced={resolvedTheme === 'dark'} scale="small" effect="rotate" />
+                <SFSymbol icon={Moon} replaceIcon={Sun} replaced={themeMounted && resolvedTheme === 'dark'} scale="small" effect="rotate" />
               </button>
               {showOpenAppCta ? (
                 <Link
