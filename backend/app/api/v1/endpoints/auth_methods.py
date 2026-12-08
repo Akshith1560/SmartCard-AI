@@ -220,7 +220,7 @@ async def request_email_otp(
     db: AsyncSession = Depends(get_db),
 ):
     now_ts = int(time.time())
-    await db.execute(delete(AuthChallenge).where(AuthChallenge.expires_at < now_ts))
+    await db.execute(delete(AuthChallenge).where(AuthChallenge.expires_at < now_ts, AuthChallenge.method != "password_reset"))
 
     res = await db.execute(select(User).where(User.email == payload.email.lower()))
     user = res.scalar_one_or_none()
@@ -303,7 +303,7 @@ async def request_magic_link(
     db: AsyncSession = Depends(get_db),
 ):
     now_ts = int(time.time())
-    await db.execute(delete(AuthChallenge).where(AuthChallenge.expires_at < now_ts))
+    await db.execute(delete(AuthChallenge).where(AuthChallenge.expires_at < now_ts, AuthChallenge.method != "password_reset"))
 
     if not settings.RESEND_API_KEY and settings.ENVIRONMENT == "production":
         raise HTTPException(

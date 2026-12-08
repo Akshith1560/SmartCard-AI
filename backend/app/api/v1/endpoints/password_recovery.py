@@ -10,7 +10,7 @@ from urllib.parse import quote, urlsplit
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel, EmailStr, Field
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.v1.endpoints.auth_methods import _send_auth_email
@@ -87,6 +87,11 @@ async def request_reset(payload: ResetRequest, background: BackgroundTasks, db: 
     if not user or not user.is_active or user.email.endswith("@guest.smartcard.ai"):
         return generic
     cutoff = now - REQUEST_WINDOW + RESET_TTL
+    # Preserve the full throttle window; unrelated OTP/magic-link cleanup excludes reset challenges.
+    await db.execute(delete(AuthChallenge).where(
+        AuthChallenge.user_id == user.id, AuthChallenge.method == RESET_METHOD,
+        AuthChallenge.expires_at <= cutoff,
+    ))
     count, newest = (await db.execute(
         select(func.count(AuthChallenge.id), func.max(AuthChallenge.expires_at)).where(
             AuthChallenge.user_id == user.id,

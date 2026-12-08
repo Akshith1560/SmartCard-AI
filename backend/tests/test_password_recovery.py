@@ -113,3 +113,20 @@ async def test_mail_not_configured_and_untrusted_redirect(client, monkeypatch, m
     r = await client.post("/api/v1/auth/password-reset/request", json={"email": EMAIL})
     assert r.status_code == 503
     assert not mail_sink
+
+
+@pytest.mark.asyncio
+async def test_expired_challenges_still_count_toward_hourly_limit(client, db_session, mail_sink, monkeypatch):
+    await register(client)
+    start = int(time.time())
+    for offset in (0, 61, 122):
+        monkeypatch.setattr(password_recovery.time, "time", lambda offset=offset: start + offset)
+        r = await client.post("/api/v1/auth/password-reset/request", json={"email": EMAIL})
+        assert r.status_code == 202
+    assert len(mail_sink) == 3
+    monkeypatch.setattr(password_recovery.time, "time", lambda: start + 1000)
+    # An unrelated sign-in challenge must not remove the expired reset throttle history.
+    await client.post("/api/v1/auth/otp/request", json={"email": "unknown@example.com"})
+    r = await client.post("/api/v1/auth/password-reset/request", json={"email": EMAIL})
+    assert r.status_code == 202
+    assert len(mail_sink) == 3
