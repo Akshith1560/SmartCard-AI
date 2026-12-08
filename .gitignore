@@ -38,3 +38,6 @@ infra/terraform/*.tfvars
 research/experiments/*.png
 .DS_Store
 Thumbs.db
+
+# Generated TypeScript incremental compilation cache
+*.tsbuildinfo

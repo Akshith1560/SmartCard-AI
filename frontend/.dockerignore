@@ -5,3 +5,6 @@ out/
 .env.*.local
 npm-debug.log*
 .git/
+
+# Generated TypeScript incremental compilation cache
+*.tsbuildinfo
