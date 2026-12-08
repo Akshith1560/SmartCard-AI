@@ -36,6 +36,10 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" suppressHydrationWarning>
+      <head>
+        <link rel="preconnect" href={process.env.NEXT_PUBLIC_API_URL || 'https://backend-production-2a4c75aa.up.railway.app'} crossOrigin="anonymous" />
+        <link rel="dns-prefetch" href={process.env.NEXT_PUBLIC_API_URL || 'https://backend-production-2a4c75aa.up.railway.app'} />
+      </head>
       <body className="min-h-screen antialiased selection:bg-primary-500/20 selection:text-primary-700 dark:selection:text-primary-300">
         <Providers>{children}</Providers>
       </body>

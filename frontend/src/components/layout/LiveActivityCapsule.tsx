@@ -118,7 +118,7 @@ export function LiveActivityCapsule() {
         className={cn(
           'liquid-glass-island overflow-hidden',
           shellOpen
-            ? 'liquid-glass-popover island-open z-50 shadow-[0_24px_60px_-14px_rgba(15,23,42,0.28)] dark:shadow-[0_28px_68px_-14px_rgba(0,0,0,0.72)] max-sm:fixed max-sm:right-3 max-sm:top-16 max-sm:w-[calc(100vw-1.5rem)] sm:absolute sm:right-0 sm:top-0 sm:w-[320px]'
+            ? 'liquid-glass-popover island-open z-50 shadow-[0_24px_60px_-14px_rgba(15,23,42,0.28)] dark:shadow-[0_28px_68px_-14px_rgba(0,0,0,0.72)] max-sm:absolute max-sm:right-0 max-sm:top-0 max-sm:w-[min(320px,calc(100vw-2.5rem))] sm:absolute sm:right-0 sm:top-0 sm:w-[320px]'
             : 'relative inline-flex'
         )}
       >

@@ -5,6 +5,7 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -58,6 +59,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.add_middleware(SecurityAndRateLimitMiddleware)
+app.add_middleware(GZipMiddleware, minimum_size=512, compresslevel=5)
 
 
 @app.exception_handler(RequestValidationError)
