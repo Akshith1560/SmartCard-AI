@@ -192,3 +192,25 @@ async def test_security_headers_and_auth_no_store(client: AsyncClient):
     assert resp.headers.get("x-permitted-cross-domain-policies") == "none"
     assert "frame-ancestors 'none'" in (resp.headers.get("content-security-policy") or "")
     assert "no-store" in (resp.headers.get("cache-control") or "")
+
+
+@pytest.mark.asyncio
+async def test_cors_allows_railway_frontend_and_blocks_unknown_origin(client: AsyncClient):
+    ok = await client.options(
+        "/api/v1/offers",
+        headers={
+            "Origin": "https://smartcard-ai.up.railway.app",
+            "Access-Control-Request-Method": "GET",
+        },
+    )
+    assert ok.status_code == 200
+    assert ok.headers.get("access-control-allow-origin") == "https://smartcard-ai.up.railway.app"
+
+    blocked = await client.options(
+        "/api/v1/offers",
+        headers={
+            "Origin": "https://evil-attacker.example.com",
+            "Access-Control-Request-Method": "GET",
+        },
+    )
+    assert blocked.headers.get("access-control-allow-origin") is None

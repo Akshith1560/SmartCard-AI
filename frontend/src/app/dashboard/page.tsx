@@ -159,7 +159,7 @@ export default function DashboardPage() {
           <div className="flex items-center gap-2 flex-wrap shrink-0">
             {isDemoModeEnabled && (
               <Button size="sm" variant="secondary" onClick={() => void enterDemoMode()}>
-                Try Demo Account
+                Sign In
               </Button>
             )}
             <Link href="/auth">

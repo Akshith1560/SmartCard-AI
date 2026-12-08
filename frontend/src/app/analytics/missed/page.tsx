@@ -96,7 +96,7 @@ export default function MissedSavingsPage() {
         <Info className="w-5 h-5 text-warning-600 dark:text-amber-400 shrink-0 mt-0.5" />
         <div className="space-y-1 text-xs text-amber-900 dark:text-amber-200">
           <p className="font-semibold">
-            {isFallback ? 'Illustrative Offline Sample · Honesty & Classification Notice' : 'Honesty & Classification Notice'}
+            Honesty & Classification Notice
           </p>
           <p>{data.disclaimer}</p>
         </div>

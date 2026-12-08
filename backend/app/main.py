@@ -48,9 +48,11 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+_cors_origins = list(dict.fromkeys([*settings.ALLOWED_ORIGINS, settings.FRONTEND_URL.rstrip("/")]))
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.ALLOWED_ORIGINS,
+    allow_origins=_cors_origins,
+    allow_origin_regex=r"^https://(?:frontend|smartcard|smart-card)[a-z0-9-]*\.up\.railway\.app$",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
