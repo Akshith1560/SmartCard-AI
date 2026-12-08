@@ -45,6 +45,7 @@ import { Sheet } from '@/components/ui/Sheet'
 import { AppleGlobalNav } from '@/components/layout/AppleGlobalNav'
 import { LiveActivityCapsule } from '@/components/layout/LiveActivityCapsule'
 import { LiquidSurface } from '@/components/ui/LiquidSurface'
+import { SFSymbol } from '@/components/ui/SFSymbol'
 import { SmartSymbol, type SmartSymbolName } from '@/components/ui/SmartSymbol'
 
 interface NavItem {
@@ -304,7 +305,7 @@ export function AppShell({
                   : 'border border-black/10 dark:border-white/[0.12] bg-black/[0.06] dark:bg-white/[0.08] text-black/80 dark:text-[rgb(var(--text-primary))] hover:bg-black/[0.1] dark:hover:bg-white/[0.14]'
               )}
             >
-              {voiceActive ? <VolumeX className="w-4 h-4" aria-hidden="true" /> : <Volume2 className="w-4 h-4" aria-hidden="true" />}
+              <SFSymbol icon={Volume2} replaceIcon={VolumeX} replaced={voiceActive} scale="small" effect="bounce" />
             </button>
             <button
               type="button"
@@ -325,7 +326,7 @@ export function AppShell({
               aria-label="Notifications"
               className="hidden min-[420px]:inline-flex min-w-[36px] min-h-[36px] sm:min-w-[40px] sm:min-h-[40px] rounded-[11px] border border-black/10 dark:border-white/[0.12] bg-black/[0.06] dark:bg-white/[0.08] text-black/80 dark:text-[rgb(var(--text-primary))] hover:bg-black/[0.1] dark:hover:bg-white/[0.14] items-center justify-center transition-colors focus-ring"
             >
-              <Bell className="w-4 h-4" aria-hidden="true" />
+              <SFSymbol icon={Bell} scale="small" effect="wiggle" />
             </Link>
             {user ? (
               <button

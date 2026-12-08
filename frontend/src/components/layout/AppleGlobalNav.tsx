@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react'
 import { cards as CATALOG_CARDS } from '@/app/card-catalog/cards'
+import { SFSymbol } from '@/components/ui/SFSymbol'
 
 export interface AppleNavColumn {
   heading: string
@@ -342,7 +343,7 @@ export function AppleGlobalNav({
                 onMouseEnter={() => scheduleClose()}
               >
                 <span className="w-6 h-6 rounded-[7px] gradient-primary flex items-center justify-center text-white shadow-sm">
-                  <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                  <SFSymbol icon={Sparkles} scale="small" effect="bounce" />
                 </span>
                 <span className="font-semibold text-[13px] tracking-tight text-[rgb(var(--text-primary))]">
                   SmartCard AI
@@ -383,7 +384,7 @@ export function AppleGlobalNav({
                 }}
                 className="w-8 h-8 rounded-full hover:bg-black/[0.06] dark:hover:bg-white/[0.10] inline-flex items-center justify-center text-[rgb(var(--text-secondary))] hover:text-[rgb(var(--text-primary))] transition-colors focus-ring cursor-pointer"
               >
-                {searchOpen ? <X className="w-3.5 h-3.5" /> : <Search className="w-3.5 h-3.5" />}
+                <SFSymbol icon={Search} replaceIcon={X} replaced={searchOpen} scale="small" effect="scale" />
               </button>
               <button
                 type="button"
@@ -391,8 +392,7 @@ export function AppleGlobalNav({
                 onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
                 className="w-8 h-8 rounded-full hover:bg-black/[0.06] dark:hover:bg-white/[0.10] inline-flex items-center justify-center text-[rgb(var(--text-secondary))] hover:text-[rgb(var(--text-primary))] transition-colors focus-ring cursor-pointer"
               >
-                <Sun className="w-3.5 h-3.5 hidden dark:block" aria-hidden="true" />
-                <Moon className="w-3.5 h-3.5 block dark:hidden" aria-hidden="true" />
+                <SFSymbol icon={Moon} replaceIcon={Sun} replaced={resolvedTheme === 'dark'} scale="small" effect="rotate" />
               </button>
               {showOpenAppCta ? (
                 <Link
@@ -407,7 +407,7 @@ export function AppleGlobalNav({
                   aria-label="Account"
                   className="w-8 h-8 rounded-full hover:bg-black/[0.06] dark:hover:bg-white/[0.10] inline-flex items-center justify-center text-[rgb(var(--text-secondary))] hover:text-[rgb(var(--text-primary))] transition-colors focus-ring"
                 >
-                  <User className="w-3.5 h-3.5" aria-hidden="true" />
+                  <SFSymbol icon={User} scale="small" effect="bounce" />
                 </Link>
               )}
             </div>

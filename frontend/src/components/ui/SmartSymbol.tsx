@@ -1,7 +1,9 @@
 'use client'
 
 import React, { useId } from 'react'
+import { motion, useReducedMotion } from 'framer-motion'
 import { cn } from '@/lib/utils'
+import { APPLE_SPRING_BOUNCE } from '@/lib/applePrinciples'
 
 export type SmartSymbolName = 'home' | 'intelligence' | 'wallet' | 'offers' | 'search' | 'workspaces'
 export type SmartSymbolMode = 'monochrome' | 'hierarchical' | 'palette' | 'gradient'
@@ -14,22 +16,48 @@ interface Props {
   className?: string
 }
 
-/** Original layered glyphs; no Apple assets or font dependency. */
+/**
+ * Multi-layer SF Symbols 7-inspired vector glyphs with:
+ * - Hierarchical, Palette, and multi-stop Gradient rendering
+ * - Progressive Variable Rendering (value: 0..1)
+ * - Tactile Spring Bounce + Draw-On stroke animation when active
+ */
 export function SmartSymbol({ name, mode = 'hierarchical', active = false, value = 1, className }: Props) {
   const id = 'smart-symbol-' + useId().replace(/:/g, '')
-  const primary = mode === 'gradient' ? 'url(#' + id + ')' : 'currentColor'
+  const reduceMotion = useReducedMotion()
+  const primary = mode === 'gradient' ? `url(#${id})` : 'currentColor'
   const secondary = mode === 'palette' ? 'rgb(var(--accent-indigo))' : primary
   const opacity = mode === 'hierarchical' ? 0.46 : 1
   const progress = Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0))
-  const strokeWidth = active ? 2 : 1.65
+  const strokeWidth = active ? 2.1 : 1.65
+
   return (
-    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"
-      className={cn('smart-symbol', className)} data-active={active || undefined}
-      strokeLinecap="round" strokeLinejoin="round" strokeWidth={strokeWidth}>
+    <motion.svg
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+      focusable="false"
+      animate={
+        reduceMotion
+          ? undefined
+          : active
+            ? { scale: [1, 1.14, 1], y: [0, -1.5, 0] }
+            : { scale: 1, y: 0 }
+      }
+      whileHover={reduceMotion ? undefined : { scale: 1.12 }}
+      whileTap={reduceMotion ? undefined : { scale: 0.92 }}
+      transition={APPLE_SPRING_BOUNCE}
+      className={cn('smart-symbol', active && !reduceMotion && 'sf-draw-on', className)}
+      data-active={active || undefined}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={strokeWidth}
+    >
       <defs>
         <linearGradient id={id} x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" stopColor="rgb(var(--accent-primary))" />
-          <stop offset="100%" stopColor="rgb(var(--accent-indigo))" />
+          <stop offset="55%" stopColor="rgb(var(--accent-indigo))" />
+          <stop offset="100%" stopColor="rgb(236 72 153)" />
         </linearGradient>
       </defs>
       <g stroke={secondary} opacity={opacity * progress} className="smart-symbol-secondary">
@@ -48,6 +76,6 @@ export function SmartSymbol({ name, mode = 'hierarchical', active = false, value
         {name === 'search' && <circle cx="10.5" cy="10.5" r="6.8"/>}
         {name === 'workspaces' && <><rect x="3.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.8"/></>}
       </g>
-    </svg>
+    </motion.svg>
   )
 }

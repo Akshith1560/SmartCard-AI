@@ -583,3 +583,21 @@ body {
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
 }
+
+/* Apple SF Symbols 7 Draw-On stroke-dashoffset animation */
+@keyframes sf-stroke-draw {
+  0% { stroke-dasharray: 64; stroke-dashoffset: 64; opacity: 0.35; }
+  100% { stroke-dasharray: 64; stroke-dashoffset: 0; opacity: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sf-draw-on svg path,
+  .sf-draw-on svg circle,
+  .sf-draw-on svg rect,
+  .sf-draw-on svg line,
+  .sf-draw-on svg polyline,
+  svg.sf-draw-on path,
+  svg.sf-draw-on circle,
+  svg.sf-draw-on rect {
+    animation: sf-stroke-draw 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}

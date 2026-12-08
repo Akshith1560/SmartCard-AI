@@ -29,6 +29,7 @@ import {
   X,
 } from 'lucide-react'
 import { AppleGlobalNav } from '@/components/layout/AppleGlobalNav'
+import { SFSymbol, type SFSymbolEffect } from '@/components/ui/SFSymbol'
 import { cards as CATALOG_CARDS } from '@/app/card-catalog/cards'
 
 interface MegaMenuColumn {
@@ -463,7 +464,7 @@ export default function HomePage() {
 
         {/* Horizontal Category Icon Strip (Apple Store Product Row) */}
         <div className="mt-8 flex items-center gap-4 sm:gap-6 overflow-x-auto no-scrollbar pb-2">
-          {CATEGORY_STRIP.map((cat) => {
+          {CATEGORY_STRIP.map((cat, idx) => {
             const Icon = cat.icon
             return (
               <Link
@@ -474,7 +475,7 @@ export default function HomePage() {
                 <div
                   className={`w-14 h-14 rounded-[18px] bg-gradient-to-br ${cat.tint} text-white flex items-center justify-center shadow-md group-hover:scale-105 transition-transform duration-200`}
                 >
-                  <Icon className="w-6 h-6" aria-hidden="true" />
+                  <SFSymbol icon={Icon} scale="large" weight="medium" effect={idx % 3 === 0 ? "bounce" : idx % 3 === 1 ? "wiggle" : "draw"} />
                 </div>
                 <span className="text-xs font-medium text-[rgb(var(--text-primary))] group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors whitespace-nowrap">
                   {cat.label}
@@ -512,7 +513,7 @@ export default function HomePage() {
               </div>
               <div className="flex items-end justify-between pt-6">
                 <div className={`w-14 h-14 rounded-2xl bg-white/75 dark:bg-white/10 backdrop-blur-md flex items-center justify-center ${item.accent}`}>
-                  <Icon className="w-7 h-7" aria-hidden="true" />
+                  <SFSymbol icon={Icon} scale="large" weight="semibold" effect="bounce" renderingMode="gradient" />
                 </div>
                 <span className="w-9 h-9 rounded-full bg-white/90 dark:bg-white/15 text-[rgb(var(--text-primary))] inline-flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform">
                   <ChevronRight className="w-4 h-4" aria-hidden="true" />
