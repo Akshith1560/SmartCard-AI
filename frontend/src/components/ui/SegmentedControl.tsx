@@ -3,13 +3,13 @@
 import React from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { cn } from '@/lib/utils'
-import { SPRING_SNAPPY } from '@/lib/motion'
 
 export interface SegmentOption<T extends string> {
   value: T
   label: string
   icon?: React.ReactNode
 }
+
 interface SegmentedControlProps<T extends string> {
   options: SegmentOption<T>[]
   value: T
@@ -20,11 +20,45 @@ interface SegmentedControlProps<T extends string> {
   ariaLabel?: string
   wrap?: boolean
 }
+
 type Geometry = { x: number; y: number; width: number; height: number }
-type Drag<T> = { pointer: number; startX: number; startY: number; offsetX: number; offsetY: number; target: T; moved: boolean }
+type Drag<T> = {
+  pointer: number
+  startX: number
+  startY: number
+  offsetX: number
+  offsetY: number
+  target: T
+  moved: boolean
+}
 
 /**
- * Apple HIG Segmented Control with continuous draggable spring lens and tight-width wrapping support.
+ * Slow, steady, viscous Apple iOS 26 Liquid Glass spring physics:
+ * Deliberately unhurried glide with smooth elastic settle so the floating
+ * crystal lens visibly travels over the labels and magnifies them.
+ */
+const LIQUID_GLIDE_SPRING = {
+  type: 'spring' as const,
+  stiffness: 145,
+  damping: 24,
+  mass: 1.15,
+}
+
+const LIQUID_BLOAT_SPRING = {
+  type: 'spring' as const,
+  stiffness: 175,
+  damping: 22,
+  mass: 1.0,
+}
+
+/**
+ * Hyper-realistic Apple iOS 26 Liquid Glass Segmented Control:
+ * - At rest: crisp frosted pill flush inside the track, active text at 1.0x.
+ * - On tap/switch or drag: crystal-clear refractive glass bubble bloats cleanly
+ *   above and below the track edges without distorting the pill geometry,
+ *   glides slowly and steadily over the text, uniformly magnifies ONLY the
+ *   letters passing inside the glass meniscus (clipped to the pill boundary),
+ *   and smoothly settles back to its resting position.
  */
 export function SegmentedControl<T extends string>({
   options,
@@ -41,25 +75,37 @@ export function SegmentedControl<T extends string>({
   const buttons = React.useRef(new Map<T, HTMLButtonElement>())
   const drag = React.useRef<Drag<T> | null>(null)
   const suppressClick = React.useRef(false)
+  const prevValue = React.useRef<T>(value)
+  const settleTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null)
+
   const [geometry, setGeometry] = React.useState<Geometry | null>(null)
   const [preview, setPreview] = React.useState<Geometry | null>(null)
   const [pressed, setPressed] = React.useState(false)
+  const [gliding, setGliding] = React.useState(false)
+  const [trackSize, setTrackSize] = React.useState<{ width: number; height: number }>({ width: 0, height: 0 })
+
   const signature = options.map((o) => o.value + ':' + o.label).join('|')
+
   const measure = React.useCallback((key: T): Geometry | null => {
     const node = buttons.current.get(key)
-    return node ? { x: node.offsetLeft, y: node.offsetTop, width: node.offsetWidth, height: node.offsetHeight } : null
+    return node
+      ? { x: node.offsetLeft, y: node.offsetTop, width: node.offsetWidth, height: node.offsetHeight }
+      : null
   }, [])
 
   React.useLayoutEffect(() => {
     const root = track.current
     if (!root) return
-    const update = () => setGeometry(measure(value))
+    const update = () => {
+      setGeometry(measure(value))
+      setTrackSize({ width: root.scrollWidth, height: root.scrollHeight })
+    }
     update()
     const observer = new ResizeObserver(update)
     observer.observe(root)
     buttons.current.forEach((node) => observer.observe(node))
     const node = buttons.current.get(value)
-    if (node) {
+    if (node && !wrap && root.scrollWidth > root.clientWidth + 2) {
       const left = node.offsetLeft
       if (left < root.scrollLeft || left + node.offsetWidth > root.scrollLeft + root.clientWidth) {
         root.scrollTo({
@@ -69,145 +115,255 @@ export function SegmentedControl<T extends string>({
       }
     }
     return () => observer.disconnect()
-  }, [value, signature, measure, reduceMotion])
+  }, [value, signature, measure, reduceMotion, wrap])
+
+  // Trigger slow, steady bloat + optical magnification during tab switches, then settle cleanly back to rest
+  React.useEffect(() => {
+    if (prevValue.current !== value) {
+      prevValue.current = value
+      if (!reduceMotion) {
+        setGliding(true)
+        if (settleTimer.current) clearTimeout(settleTimer.current)
+        settleTimer.current = setTimeout(() => {
+          setGliding(false)
+        }, 520)
+      }
+    }
+  }, [value, reduceMotion])
+
+  React.useEffect(() => {
+    return () => {
+      if (settleTimer.current) clearTimeout(settleTimer.current)
+    }
+  }, [])
 
   const reset = () => {
     drag.current = null
     setPressed(false)
     setPreview(null)
   }
+
   const lens = preview ?? geometry
+  const isBloated = !reduceMotion && (pressed || gliding || Boolean(preview))
+  const needsScroll = !wrap && trackSize.width > 0 && track.current ? track.current.scrollWidth > track.current.clientWidth + 2 : false
+
+  // True geometric bloat in pixels (keeps pill semicircles & specular rims razor-sharp without aspect distortion)
+  const bloatX = isBloated ? 6 : 0
+  const bloatY = isBloated ? 6 : 0
+  const lensX = lens ? lens.x - bloatX : 0
+  const lensY = lens ? lens.y - bloatY : 0
+  const lensW = lens ? lens.width + bloatX * 2 : 0
+  const lensH = lens ? lens.height + bloatY * 2 : 0
+
+  // Center of the current lens in track coordinates for true convex optical magnification
+  const lensCenterX = lens ? lens.x + lens.width / 2 : 0
+  const lensCenterY = lens ? lens.y + lens.height / 2 : 0
+
+  const tabPadding = size === 'sm' ? 'min-h-[36px] px-3.5 text-xs' : 'min-h-[40px] px-4 text-sm'
 
   return (
     <div
-      ref={track}
-      role="tablist"
-      aria-label={ariaLabel}
-      data-layout-id={layoutId}
-      data-moving={pressed || undefined}
       className={cn(
-        'segment-track smart-segment-track my-1 inline-flex max-w-full flex-wrap items-center gap-0.5 p-1.5 ring-1 ring-sky-400/35 dark:ring-sky-400/30 shadow-[0_0_24px_-4px_rgba(14,165,233,0.28)] dark:shadow-[0_0_26px_-4px_rgba(56,189,248,0.32)]',
-        wrap ? 'rounded-[22px]' : 'sm:flex-nowrap sm:overflow-x-auto no-scrollbar rounded-[22px] sm:rounded-full',
+        'inline-flex max-w-full py-2.5 px-2',
+        needsScroll ? 'overflow-x-auto no-scrollbar' : 'overflow-visible',
         className
       )}
-      onKeyDown={(e) => {
-        if (!options.length) return
-        const i = options.findIndex((o) => o.value === value)
-        let n = -1
-        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') n = (i + 1) % options.length
-        else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') n = (i - 1 + options.length) % options.length
-        else if (e.key === 'Home') n = 0
-        else if (e.key === 'End') n = options.length - 1
-        if (n >= 0) {
-          e.preventDefault()
-          onChange(options[n].value)
-          buttons.current.get(options[n].value)?.focus()
-        }
-      }}
     >
-      {lens && (
-        <motion.span
-          aria-hidden="true"
-          initial={false}
-          className="smart-continuous-lens"
-          animate={{ x: lens.x, y: lens.y, width: lens.width, height: lens.height, scaleY: reduceMotion ? 1 : pressed ? 1.15 : 1.03 }}
-          transition={reduceMotion || preview ? { duration: 0 } : SPRING_SNAPPY}
-        />
-      )}
-      {options.map((opt) => {
-        const selected = opt.value === value
-        return (
-          <button
-            key={opt.value}
-            role="tab"
-            type="button"
-            aria-selected={selected}
-            ref={(node) => {
-              if (node) buttons.current.set(opt.value, node)
-              else buttons.current.delete(opt.value)
-            }}
-            tabIndex={selected ? 0 : -1}
-            data-segment-value={opt.value}
-            onPointerDown={(e) => {
-              suppressClick.current = false
-              if (e.button !== 0) return
-              setPressed(true)
-              if (!selected || !track.current || !geometry) return
-              const root = track.current
-              const rect = root.getBoundingClientRect()
-              const x = e.clientX - rect.left + root.scrollLeft
-              const y = e.clientY - rect.top + root.scrollTop
-              drag.current = { pointer: e.pointerId, startX: e.clientX, startY: e.clientY, offsetX: x - geometry.x, offsetY: y - geometry.y, target: opt.value, moved: false }
-              e.currentTarget.setPointerCapture(e.pointerId)
-            }}
-            onPointerMove={(e) => {
-              const d = drag.current,
-                root = track.current
-              if (!d || !root || d.pointer !== e.pointerId || !geometry) return
-              if (!d.moved && Math.hypot(e.clientX - d.startX, e.clientY - d.startY) < 4) return
-              d.moved = true
-              const rect = root.getBoundingClientRect()
-              const x = e.clientX - rect.left + root.scrollLeft
-              const y = e.clientY - rect.top + root.scrollTop
-              const centerX = x - d.offsetX + geometry.width / 2
-              const centerY = y - d.offsetY + geometry.height / 2
-              let nearest = Infinity
-              options.forEach((o) => {
-                const g = measure(o.value)
-                if (!g) return
-                const distance = Math.hypot(centerX - (g.x + g.width / 2), centerY - (g.y + g.height / 2))
-                if (distance < nearest) {
-                  nearest = distance
-                  d.target = o.value
-                }
-              })
-              const target = measure(d.target) ?? geometry
-              const width = Math.min(root.scrollWidth - 8, target.width + 10)
-              setPreview({ x: Math.max(4, Math.min(root.scrollWidth - width - 4, centerX - width / 2)), y: target.y, width, height: target.height })
-            }}
-            onPointerUp={(e) => {
-              const d = drag.current
-              if (d?.pointer === e.pointerId && d.moved) {
-                suppressClick.current = true
-                const target = measure(d.target)
-                if (target) setGeometry(target)
-                if (d.target !== value) onChange(d.target)
-              }
-              reset()
-            }}
-            onPointerCancel={reset}
-            onLostPointerCapture={reset}
-            onPointerLeave={() => {
-              if (!drag.current) setPressed(false)
-            }}
-            onClick={(e) => {
-              if (suppressClick.current && e.detail !== 0) {
+      <div
+        ref={track}
+        role="tablist"
+        aria-label={ariaLabel}
+        data-layout-id={layoutId}
+        data-moving={isBloated || undefined}
+        className={cn(
+          'segment-track smart-segment-track relative inline-flex max-w-full items-center gap-0.5 rounded-full p-1',
+          wrap ? 'flex-wrap rounded-[24px]' : 'flex-nowrap',
+          'overflow-visible'
+        )}
+        onKeyDown={(e) => {
+          if (!options.length) return
+          const i = options.findIndex((o) => o.value === value)
+          let n = -1
+          if (e.key === 'ArrowRight' || e.key === 'ArrowDown') n = (i + 1) % options.length
+          else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') n = (i - 1 + options.length) % options.length
+          else if (e.key === 'Home') n = 0
+          else if (e.key === 'End') n = options.length - 1
+          if (n >= 0) {
+            e.preventDefault()
+            onChange(options[n].value)
+            buttons.current.get(options[n].value)?.focus()
+          }
+        }}
+      >
+        {/* Base Track Layer: interactive tab buttons (muted outside the glass lens) */}
+        {options.map((opt) => {
+          const selected = opt.value === value
+          return (
+            <button
+              key={opt.value}
+              role="tab"
+              type="button"
+              aria-selected={selected}
+              ref={(node) => {
+                if (node) buttons.current.set(opt.value, node)
+                else buttons.current.delete(opt.value)
+              }}
+              tabIndex={selected ? 0 : -1}
+              data-segment-value={opt.value}
+              onPointerDown={(e) => {
                 suppressClick.current = false
-                return
-              }
-              onChange(opt.value)
-            }}
-            className={cn(
-              'segment-tab relative z-10 inline-flex min-w-0 items-center justify-center gap-1.5 font-medium rounded-full select-none focus-ring text-center leading-tight whitespace-normal sm:whitespace-nowrap cursor-pointer',
-              size === 'sm' ? 'min-h-[36px] px-2.5 sm:px-3.5 text-[11px] sm:text-xs' : 'min-h-[38px] px-2.5 sm:px-3.5 text-xs sm:text-sm',
-              selected ? 'text-[rgb(var(--text-primary))] font-semibold' : 'text-[rgb(var(--text-secondary))] hover:text-[rgb(var(--text-primary))]'
-            )}
-          >
-            {opt.icon && (
-              <span className="shrink-0" aria-hidden="true">
-                {opt.icon}
-              </span>
-            )}
-            <motion.span
-              animate={{ scale: selected && !reduceMotion ? 1.07 : 1 }}
-              transition={reduceMotion ? { duration: 0 } : SPRING_SNAPPY}
-              className="inline-block origin-center"
+                if (e.button !== 0) return
+                setPressed(true)
+                if (!selected || !track.current || !geometry) return
+                const root = track.current
+                const rect = root.getBoundingClientRect()
+                const x = e.clientX - rect.left + root.scrollLeft
+                const y = e.clientY - rect.top + root.scrollTop
+                drag.current = {
+                  pointer: e.pointerId,
+                  startX: e.clientX,
+                  startY: e.clientY,
+                  offsetX: x - geometry.x,
+                  offsetY: y - geometry.y,
+                  target: opt.value,
+                  moved: false,
+                }
+                e.currentTarget.setPointerCapture(e.pointerId)
+              }}
+              onPointerMove={(e) => {
+                const d = drag.current
+                const root = track.current
+                if (!d || !root || d.pointer !== e.pointerId || !geometry) return
+                if (!d.moved && Math.hypot(e.clientX - d.startX, e.clientY - d.startY) < 4) return
+                d.moved = true
+                const rect = root.getBoundingClientRect()
+                const x = e.clientX - rect.left + root.scrollLeft
+                const y = e.clientY - rect.top + root.scrollTop
+                const cx = x - d.offsetX + geometry.width / 2
+                const cy = y - d.offsetY + geometry.height / 2
+                let nearest = Infinity
+                options.forEach((o) => {
+                  const g = measure(o.value)
+                  if (!g) return
+                  const dist = Math.hypot(cx - (g.x + g.width / 2), cy - (g.y + g.height / 2))
+                  if (dist < nearest) {
+                    nearest = dist
+                    d.target = o.value
+                  }
+                })
+                const target = measure(d.target) ?? geometry
+                const clampedX = Math.max(-4, Math.min(root.scrollWidth - target.width + 4, cx - target.width / 2))
+                const clampedY = Math.max(-4, Math.min(root.scrollHeight - target.height + 4, cy - target.height / 2))
+                setPreview({ x: clampedX, y: clampedY, width: target.width, height: target.height })
+              }}
+              onPointerUp={(e) => {
+                const d = drag.current
+                if (d?.pointer === e.pointerId && d.moved) {
+                  suppressClick.current = true
+                  const target = measure(d.target)
+                  if (target) setGeometry(target)
+                  if (d.target !== value) onChange(d.target)
+                }
+                reset()
+              }}
+              onPointerCancel={reset}
+              onLostPointerCapture={reset}
+              onPointerLeave={() => {
+                if (!drag.current) setPressed(false)
+              }}
+              onClick={(e) => {
+                if (suppressClick.current && e.detail !== 0) {
+                  suppressClick.current = false
+                  return
+                }
+                onChange(opt.value)
+              }}
+              className={cn(
+                'segment-tab relative z-10 inline-flex shrink-0 items-center justify-center gap-1.5 font-medium rounded-full select-none focus-ring text-center leading-tight whitespace-nowrap cursor-pointer transition-colors duration-200',
+                tabPadding,
+                'text-[rgb(var(--text-secondary))] hover:text-[rgb(var(--text-primary))]'
+              )}
             >
-              {opt.label}
-            </motion.span>
-          </button>
-        )
-      })}
+              {opt.icon && (
+                <span className="shrink-0" aria-hidden="true">
+                  {opt.icon}
+                </span>
+              )}
+              <span>{opt.label}</span>
+            </button>
+          )
+        })}
+
+        {/* Floating Apple iOS 26 Liquid Glass Magnifying Lens Bubble */}
+        {lens && (
+          <motion.div
+            aria-hidden="true"
+            initial={false}
+            className="smart-continuous-lens pointer-events-none overflow-hidden"
+            animate={{
+              x: lensX,
+              y: lensY,
+              width: lensW,
+              height: lensH,
+            }}
+            transition={
+              reduceMotion
+                ? { duration: 0 }
+                : preview
+                  ? {
+                      x: { duration: 0 },
+                      y: { duration: 0 },
+                      width: LIQUID_BLOAT_SPRING,
+                      height: LIQUID_BLOAT_SPRING,
+                    }
+                  : {
+                      x: LIQUID_GLIDE_SPRING,
+                      y: LIQUID_GLIDE_SPRING,
+                      width: LIQUID_GLIDE_SPRING,
+                      height: LIQUID_BLOAT_SPRING,
+                    }
+            }
+          >
+            {/* Synchronized optical-magnification mirror layer clipped strictly to the glass bubble */}
+            <motion.div
+              className={cn(
+                'pointer-events-none inline-flex items-center gap-0.5 p-1',
+                wrap ? 'flex-wrap' : 'flex-nowrap'
+              )}
+              style={{
+                width: trackSize.width || 'max-content',
+                height: trackSize.height || '100%',
+                transformOrigin: `${lensCenterX}px ${lensCenterY}px`,
+              }}
+              animate={{
+                x: -lensX,
+                y: -lensY,
+                scale: isBloated ? 1.11 : 1,
+              }}
+              transition={
+                reduceMotion
+                  ? { duration: 0 }
+                  : preview
+                    ? { x: { duration: 0 }, y: { duration: 0 }, scale: LIQUID_BLOAT_SPRING }
+                    : { x: LIQUID_GLIDE_SPRING, y: LIQUID_GLIDE_SPRING, scale: LIQUID_BLOAT_SPRING }
+              }
+            >
+              {options.map((opt) => (
+                <span
+                  key={opt.value}
+                  className={cn(
+                    'inline-flex shrink-0 items-center justify-center gap-1.5 font-medium rounded-full text-center leading-tight whitespace-nowrap text-[rgb(var(--text-primary))]',
+                    tabPadding
+                  )}
+                >
+                  {opt.icon && <span className="shrink-0">{opt.icon}</span>}
+                  <span>{opt.label}</span>
+                </span>
+              ))}
+            </motion.div>
+          </motion.div>
+        )}
+      </div>
     </div>
   )
 }
