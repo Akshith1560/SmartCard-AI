@@ -19,6 +19,7 @@ from app.core.config import settings
 from app.models.payment_methods import PaymentMethod
 from app.services.ai.router import MultiModelRouter
 from app.services.ai.knowledge import catalog_context, financial_topic, guide_for, public_lookup, public_topic, timestamp
+from app.services.ai.shopping import shopping_intent, shopping_guidance
 from app.services.recommendation.engine import RecommendationEngine, RecommendationResult
 
 
@@ -118,6 +119,8 @@ _DEFINITION = re.compile(r"^(?:what is|what are|define|explain|how does|how do|w
 
 
 def contextual_purchase(message: str, history: list[dict]) -> ParsedIntent | None:
+    if shopping_intent(message, history) is not None:
+        return None
     parsed = parse_purchase_intent(message)
     context = bool(parsed.merchant_name or parsed.category_code)
     amount = _AMOUNT.search(message)
@@ -171,6 +174,11 @@ class SmartPaymentAssistant:
     ) -> tuple[str, str, list[RecommendationResult], dict]:
         history = (conversation_history or [])[-8:]
         meta = {"mode": "local", "retrieved_at": timestamp(), "sources": []}
+        shopping = shopping_intent(message, history)
+        if shopping is not None:
+            reply, sources = shopping_guidance(*shopping)
+            meta.update(mode="shopping_guidance", sources=sources)
+            return reply, "product_selection", [], meta
         parsed = contextual_purchase(message, history)
         if parsed is not None and parsed.amount is not None:
             if parsed.amount > Decimal("10000000"):

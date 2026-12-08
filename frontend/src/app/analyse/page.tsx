@@ -22,6 +22,7 @@ import { SegmentedControl } from '@/components/ui/SegmentedControl'
 import { RecommendationCard } from '@/components/ui/RecommendationCard'
 import { EmptyState, LoadingSkeleton } from '@/components/ui/LoadingSkeleton'
 import { assistantApi } from '@/lib/api/endpoints'
+import { AssistantMessage } from '@/components/ui/AssistantMessage'
 import { useRecommendationStore } from '@/lib/stores/recommendationStore'
 import type { RecommendationResult } from '@/lib/types'
 import { formatINR } from '@/lib/utils'
@@ -302,6 +303,7 @@ export default function AnalysePage() {
                 '₹25,000 on Amazon',
                 'Is UPI better than debit?',
                 '₹30,000 laptop EMI worth it?',
+                'Best phone under ₹25,000?',
                 'Explain cloud computing',
               ].map((prompt) => (
                 <button
@@ -334,7 +336,7 @@ export default function AnalysePage() {
                       : 'bg-[rgb(var(--bg-surface-sub))] hairline-border text-[rgb(var(--text-primary))] rounded-bl-md'
                   }`}
                 >
-                  {msg.content}
+                  {msg.role === 'assistant' ? <AssistantMessage content={msg.content} /> : msg.content}
                 </div>
                 {msg.knowledge && (
                   <div className="mt-2 max-w-[85%] space-y-1 text-xs text-[rgb(var(--text-secondary))]">
