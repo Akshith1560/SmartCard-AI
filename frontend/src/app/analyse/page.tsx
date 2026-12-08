@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import {
   AlertTriangle,
@@ -51,6 +51,8 @@ export default function AnalysePage() {
 
   const [chatInput, setChatInput] = useState('')
   const [chatLoading, setChatLoading] = useState(false)
+  const chatLog = useRef<HTMLDivElement>(null)
+  const followLatest = useRef(true)
   const [publicLookup, setPublicLookup] = useState(false)
   const [connectedAI, setConnectedAI] = useState(false)
   const [messages, setMessages] = useState<ChatMsg[]>([
@@ -60,6 +62,11 @@ export default function AnalysePage() {
         'Ask about a purchase, follow up with another merchant, or explore financial concepts. Enable public knowledge lookup for broader educational topics. Payment calculations stay deterministic.',
     },
   ])
+
+  useEffect(() => {
+    const log = chatLog.current
+    if (mode === 'chat' && log && followLatest.current) log.scrollTop = log.scrollHeight
+  }, [mode, messages, chatLoading])
 
   const handleAnalyse = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -79,6 +86,7 @@ export default function AnalysePage() {
     e.preventDefault()
     if (!chatInput.trim() || chatLoading) return
     const text = chatInput.trim()
+    followLatest.current = true
     setChatInput('')
     const updated: ChatMsg[] = [...messages, { role: 'user', content: text }]
     setMessages(updated)
@@ -285,7 +293,7 @@ export default function AnalysePage() {
         </div>
       ) : (
         /* Apple Messages-Inspired Conversational Assistant */
-        <Card className="max-w-3xl mx-auto flex flex-col h-[72vh] p-0 overflow-hidden">
+        <Card className="max-w-3xl mx-auto flex flex-col h-[72vh] min-h-[560px] supports-[height:100dvh]:h-[72dvh] p-0 overflow-hidden">
           <div className="p-4 border-b border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-3 flex-wrap">
             <div className="flex items-center gap-2.5">
               <div className="w-9 h-9 rounded-[11px] gradient-primary text-white flex items-center justify-center shrink-0">
@@ -323,14 +331,17 @@ export default function AnalysePage() {
             <label className="inline-flex gap-2 items-center"><input type="checkbox" checked={connectedAI} onChange={e => setConnectedAI(e.target.checked)} /> Connected AI (if enabled)</label>
             <p className="w-full text-[rgb(var(--text-secondary))]">Optional external services receive only a public question, not wallet records or chat history. Never enter private account details. AI use may count toward provider limits.</p>
           </div>
-          <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
+          <div ref={chatLog} role="log" aria-label="Assistant conversation" aria-live="polite" aria-relevant="additions text" onScroll={() => {
+            const log = chatLog.current
+            if (log) followLatest.current = log.scrollHeight - log.scrollTop - log.clientHeight < 80
+          }} className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
             {messages.map((msg, i) => (
               <div
                 key={i}
                 className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}
               >
                 <div
-                  className={`max-w-[85%] rounded-[18px] px-4 py-3 text-sm whitespace-pre-line leading-relaxed ${
+                  className={`max-w-[85%] break-words rounded-[18px] px-4 py-3 text-sm whitespace-pre-line leading-relaxed ${
                     msg.role === 'user'
                       ? 'bg-primary-600 dark:bg-primary-500 text-white rounded-br-md'
                       : 'bg-[rgb(var(--bg-surface-sub))] hairline-border text-[rgb(var(--text-primary))] rounded-bl-md'
@@ -356,7 +367,7 @@ export default function AnalysePage() {
                 )}
               </div>
             ))}
-            {chatLoading && <LoadingSkeleton rows={1} />}
+            {chatLoading && <div role="status" aria-label="Assistant is preparing a response"><LoadingSkeleton rows={1} /></div>}
           </div>
 
           <form
@@ -364,11 +375,12 @@ export default function AnalysePage() {
             className="p-3.5 sm:p-4 border-t border-black/[0.06] dark:border-white/[0.08] flex items-center gap-2.5"
           >
             <input
+              aria-label="Ask the payment assistant"
               value={chatInput}
               onChange={(e) => setChatInput(e.target.value)}
               maxLength={2000}
               placeholder="Ask a purchase, follow-up or public knowledge question…"
-              className="flex-1 min-h-[44px] rounded-[12px] hairline-border bg-[rgb(var(--bg-surface))] px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/25 focus:border-primary-600"
+              className="min-w-0 flex-1 min-h-[44px] rounded-[12px] hairline-border bg-[rgb(var(--bg-surface))] px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/25 focus:border-primary-600"
             />
             <Button type="submit" isLoading={chatLoading} leftIcon={<Send className="w-4 h-4" aria-hidden="true" />}>
               Send

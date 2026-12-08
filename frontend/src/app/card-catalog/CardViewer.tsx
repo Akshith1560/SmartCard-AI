@@ -1,7 +1,8 @@
 'use client'
 
+import { useHydratedReducedMotion } from '@/lib/useHydratedReducedMotion'
+
 import { useId, useRef, useState, type CSSProperties } from 'react'
-import { useReducedMotion } from 'framer-motion'
 import { SpatialCardCanvas, type SpatialViewPreset } from '@/components/spatial/SpatialCardCanvas'
 import Image from 'next/image'
 import type { cards } from './cards'
@@ -18,7 +19,7 @@ const views = [
 
 export function CardViewer({ card }: { card: CatalogCard }) {
   const helpId = useId()
-  const reducedMotion = useReducedMotion()
+  const reducedMotion = useHydratedReducedMotion()
   const [fallback, setFallback] = useState(false)
   const [view, setView] = useState<{ preset: SpatialViewPreset; revision: number }>({ preset: 'front', revision: 0 })
   const [fps, setFps] = useState<number>()

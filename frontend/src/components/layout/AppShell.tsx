@@ -1,10 +1,12 @@
 'use client'
 
+import { useHydratedReducedMotion } from '@/lib/useHydratedReducedMotion'
+
 import React, { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useTheme } from 'next-themes'
-import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion } from 'framer-motion'
+import { AnimatePresence, animate, motion, useMotionValue } from 'framer-motion'
 import {
   Award,
   BarChart3,
@@ -105,7 +107,7 @@ export function AppShell({
   const pathname = usePathname()
   const router = useRouter()
   const { resolvedTheme, setTheme } = useTheme()
-  const reduceMotion = useReducedMotion()
+  const reduceMotion = useHydratedReducedMotion()
   const ambientLight = React.useRef<HTMLDivElement>(null)
   const { user, isDemoMode, initialize, enterDemoMode, logout } = useAuthStore()
   const [voiceActive, setVoiceActive] = useState(false)
