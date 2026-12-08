@@ -122,7 +122,7 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
   const url = API_BASE_URL + '/api/v1' + path
   let response = await boundedFetch(url, { ...options, headers })
   if (response.status === 401 && initialRefresh && typeof window !== 'undefined' &&
-      !/^\/auth\/(login|register|refresh|passkeys\/login)(?:$|[/?])/.test(path)) {
+      !/^\/auth\/(login|register|refresh|passkeys\/login|password-reset)(?:$|[/?])/.test(path)) {
     const currentRefresh = localStorage.getItem('smartcard_refresh_token')
     const latest = getStoredToken()
     const rotated = Boolean(latest && latest !== token)

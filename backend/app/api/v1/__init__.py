@@ -14,6 +14,7 @@ from app.api.v1.endpoints import (
     notifications,
     offers,
     passkeys,
+    password_recovery,
     payment_intel,
     payment_methods,
     price_platform,
@@ -27,6 +28,7 @@ from app.api.v1.endpoints import (
 router = APIRouter()
 router.include_router(auth.router)
 router.include_router(auth_methods.router)
+router.include_router(password_recovery.router)
 router.include_router(passkeys.router)
 router.include_router(payment_methods.router)
 router.include_router(recommendations.router)

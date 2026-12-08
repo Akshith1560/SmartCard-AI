@@ -10,6 +10,7 @@ export interface AuthCapabilities {
   passkeys_enabled: boolean
   totp_enabled: boolean
   email_auth_enabled: boolean
+  password_reset_enabled?: boolean
   google_oauth_enabled?: boolean
   github_oauth_enabled?: boolean
   recovery_codes_enabled?: boolean
@@ -115,5 +116,19 @@ export function listApiKeys() {
 export function revokeApiKey(keyId: string) {
   return apiRequest<{ revoked: boolean; id: string }>(`/auth/api-keys/${keyId}`, {
     method: 'DELETE',
+  })
+}
+
+export function requestPasswordReset(email: string) {
+  return apiRequest<{ message: string }>('/auth/password-reset/request', {
+    method: 'POST',
+    body: JSON.stringify({ email }),
+  })
+}
+
+export function confirmPasswordReset(token: string, password: string) {
+  return apiRequest<{ message: string }>('/auth/password-reset/confirm', {
+    method: 'POST',
+    body: JSON.stringify({ token, password }),
   })
 }
