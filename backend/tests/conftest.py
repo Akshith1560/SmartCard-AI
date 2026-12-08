@@ -44,6 +44,11 @@ async def client(db_session: AsyncSession) -> AsyncGenerator[AsyncClient, None]:
     async def _override_get_db():
         yield db_session
 
+    m = app.middleware_stack
+    while m is not None:
+        if hasattr(m, "_buckets"):
+            m._buckets.clear()
+        m = getattr(m, "app", None)
     app.dependency_overrides[get_db] = _override_get_db
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
