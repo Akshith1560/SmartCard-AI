@@ -164,11 +164,7 @@ html.high-contrast .smart-symbol-secondary { opacity: 1; }
     0 12px 28px -6px rgb(0 122 255 / .34),
     0 4px 12px -2px rgb(0 0 0 / .48);
 }
-@supports (backdrop-filter: url("#sc-control-lens")) {
-  .smart-range[data-dragging] .lg-range-thumb {
-    backdrop-filter: url("#sc-control-lens") blur(0.6px) saturate(1.55);
-  }
-}
+
 .segment-track { position: relative; scroll-padding-inline: 8px; }
 .smart-segment-lens {
   --lens-fill: rgb(255 255 255 / .42);
@@ -411,7 +407,7 @@ html:is(.high-contrast,.reduced-transparency) :is(.liquid-surface,.studio-light,
 @keyframes glass-rim-orbit { to { --rim-phase: 360deg; } }
 @property --rim-phase { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
 @media (prefers-reduced-motion: no-preference) and (prefers-contrast: no-preference) {
-  html:not(.high-contrast):not(.reduced-transparency) :is(.smart-continuous-lens,.smart-spatial-header,.smart-range[data-dragging] .lg-range-thumb)::after {
+  html:not(.high-contrast):not(.reduced-transparency) :is(.smart-continuous-lens,.smart-spatial-header)::after {
     content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; padding: 1px;
     background: conic-gradient(from calc(var(--lg-angle, 0deg) + var(--rim-phase)), transparent 8%, rgb(255 255 255 / .85) 16%, transparent 26% 58%, rgb(205 223 255 / .65) 66%, transparent 77%);
     mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);

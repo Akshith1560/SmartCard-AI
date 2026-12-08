@@ -9,6 +9,7 @@ import {
   useSpring,
   useTransform,
   useVelocity,
+  type AnimationPlaybackControls,
 } from 'framer-motion'
 import { cn } from '@/lib/utils'
 
@@ -26,26 +27,24 @@ interface SliderProps {
   className?: string
 }
 
-/**
- * Apple iOS 26 Liquid Glass Slider Physics:
- * - Dragging: 120fps direct GPU MotionValue tracking (zero React re-render latency,
- *   zero coarse step stair-stepping) with velocity-coupled liquid stretch/squash
- *   and rubber-band resistance at 0% / 100%.
- * - Tap / Keyboard: slow, steady viscous spring glide with organic droplet bloat
- *   and smooth settle back into the solid frosted resting pill.
- */
 const TAP_GLIDE_SPRING = {
   type: 'spring' as const,
-  stiffness: 155,
-  damping: 24,
-  mass: 1.05,
+  stiffness: 165,
+  damping: 25,
+  mass: 1.0,
+}
+
+const RELEASE_SNAP_SPRING = {
+  type: 'spring' as const,
+  stiffness: 420,
+  damping: 34,
 }
 
 const BLOAT_SPRING = {
   type: 'spring' as const,
-  stiffness: 340,
-  damping: 24,
-  mass: 0.75,
+  stiffness: 360,
+  damping: 26,
+  mass: 0.72,
 }
 
 function clamp(n: number, lo: number, hi: number) {
@@ -75,6 +74,10 @@ export function Slider({
   const reduceMotion = useReducedMotion()
   const railRef = React.useRef<HTMLDivElement>(null)
   const inputRef = React.useRef<HTMLInputElement>(null)
+  const outputRef = React.useRef<HTMLOutputElement>(null)
+  const activeAnimRef = React.useRef<AnimationPlaybackControls | null>(null)
+  const rafEmitRef = React.useRef<number | null>(null)
+  const pendingEmitValRef = React.useRef<number | null>(null)
 
   const [dragging, setDragging] = React.useState(false)
   const [gliding, setGliding] = React.useState(false)
@@ -95,35 +98,42 @@ export function Slider({
   onCommitRef.current = onCommit
   const onChangeRef = React.useRef(onChange)
   onChangeRef.current = onChange
+  const formatRef = React.useRef(format)
+  formatRef.current = format
 
   const span = Math.max(1e-9, max - min)
   const valuePct = max > min ? clamp(((value - min) / span) * 100, 0, 100) : 0
 
-  // Direct GPU MotionValues (updated at 120fps with zero React re-renders during drag)
+  // Direct GPU MotionValues — zero React re-render stalls during drag
   const posPct = useMotionValue(valuePct)
   const rubberX = useMotionValue(0)
-  const smoothRubberX = useSpring(rubberX, { stiffness: 420, damping: 28, mass: 0.6 })
+  const smoothRubberX = useSpring(rubberX, { stiffness: 440, damping: 30, mass: 0.55 })
 
-  // Velocity-coupled liquid jelly deformation (stretches horizontally when moving fast,
-  // rebounds softly into a lush rounded cushion when slowing or reversing)
   const rawVelocity = useVelocity(posPct)
-  const smoothVelocity = useSpring(rawVelocity, { stiffness: 280, damping: 20, mass: 0.55 })
+  const smoothVelocity = useSpring(rawVelocity, { stiffness: 280, damping: 22, mass: 0.5 })
 
   const jellyScaleX = useTransform(smoothVelocity, (v) => {
     if (reduceMotion) return 1
-    const speed = Math.min(1, Math.abs(v) / 260)
-    return 1 + speed * 0.16
+    const speed = Math.min(1, Math.abs(v) / 280)
+    return 1 + speed * 0.14
   })
   const jellyScaleY = useTransform(smoothVelocity, (v) => {
     if (reduceMotion) return 1
-    const speed = Math.min(1, Math.abs(v) / 260)
-    return 1 - speed * 0.10
+    const speed = Math.min(1, Math.abs(v) / 280)
+    return 1 - speed * 0.09
   })
 
   const fillWidth = useTransform(posPct, (p) => `${clamp(p, 0, 100)}%`)
   const thumbX = useTransform([posPct, smoothRubberX], ([p, r]: number[]) => {
     return (clamp(p, 0, 100) / 100) * railWidth + r
   })
+
+  const stopActiveAnim = React.useCallback(() => {
+    if (activeAnimRef.current) {
+      activeAnimRef.current.stop()
+      activeAnimRef.current = null
+    }
+  }, [])
 
   // Measure rail width accurately for 100% GPU translateX positioning
   React.useLayoutEffect(() => {
@@ -136,44 +146,37 @@ export function Slider({
     return () => ro.disconnect()
   }, [])
 
-  // Keep hasFill reactive in real time as the droplet crosses 0%
+  // Keep hasFill reactive as droplet crosses 0%
   React.useEffect(() => {
-    const unsub = posPct.on('change', (p) => {
+    return posPct.on('change', (p) => {
       const nextFill = p > 0.5
       setHasFill((prev) => (prev === nextFill ? prev : nextFill))
     })
-    return unsub
   }, [posPct])
 
-  // Sync external value changes (e.g., keyboard arrows or programmatic updates) with slow steady glide
+  // Sync external/keyboard value changes cleanly without ever fighting active drags
   React.useEffect(() => {
     if (isDraggingRef.current) return
     const current = posPct.get()
-    if (Math.abs(current - valuePct) < 0.05) {
+    if (Math.abs(current - valuePct) < 0.1) {
+      stopActiveAnim()
       posPct.set(valuePct)
       return
     }
+    stopActiveAnim()
     if (reduceMotion) {
       posPct.set(valuePct)
       return
     }
     setGliding(true)
-    const controls = animate(posPct, valuePct, TAP_GLIDE_SPRING)
+    activeAnimRef.current = animate(posPct, valuePct, TAP_GLIDE_SPRING)
     if (settleTimerRef.current !== null) window.clearTimeout(settleTimerRef.current)
     settleTimerRef.current = window.setTimeout(() => {
       setGliding(false)
-    }, 480)
-    return () => controls.stop()
-  }, [valuePct, posPct, reduceMotion])
+    }, 460)
+  }, [valuePct, posPct, reduceMotion, stopActiveAnim])
 
-  React.useEffect(() => {
-    return () => {
-      if (commitTimerRef.current !== null) window.clearTimeout(commitTimerRef.current)
-      if (settleTimerRef.current !== null) window.clearTimeout(settleTimerRef.current)
-    }
-  }, [])
-
-  const flushCommit = (nextVal: number) => {
+  const flushCommit = React.useCallback((nextVal: number) => {
     if (commitTimerRef.current !== null) {
       window.clearTimeout(commitTimerRef.current)
       commitTimerRef.current = null
@@ -181,9 +184,9 @@ export function Slider({
     if (!onCommitRef.current || lastCommittedRef.current === nextVal) return
     lastCommittedRef.current = nextVal
     onCommitRef.current(nextVal)
-  }
+  }, [])
 
-  const scheduleDebouncedCommit = (nextVal: number) => {
+  const scheduleDebouncedCommit = React.useCallback((nextVal: number) => {
     if (!onCommitRef.current) return
     if (commitTimerRef.current !== null) {
       window.clearTimeout(commitTimerRef.current)
@@ -194,7 +197,96 @@ export function Slider({
       lastCommittedRef.current = nextVal
       onCommitRef.current?.(nextVal)
     }, 180)
-  }
+  }, [])
+
+  // Coalesce React onChange emissions to max 1 per animation frame while updating <output> live
+  const emitValueSmooth = React.useCallback(
+    (snapped: number) => {
+      latestValueRef.current = snapped
+      if (outputRef.current) {
+        outputRef.current.textContent = formatRef.current ? formatRef.current(snapped) : String(snapped)
+      }
+      pendingEmitValRef.current = snapped
+      if (rafEmitRef.current === null) {
+        rafEmitRef.current = window.requestAnimationFrame(() => {
+          rafEmitRef.current = null
+          const v = pendingEmitValRef.current
+          if (v !== null) {
+            pendingEmitValRef.current = null
+            onChangeRef.current(v)
+            scheduleDebouncedCommit(v)
+          }
+        })
+      }
+    },
+    [scheduleDebouncedCommit]
+  )
+
+  const finishInteraction = React.useCallback(
+    (shouldCommit: boolean) => {
+      if (!isDraggingRef.current) return
+      isDraggingRef.current = false
+      pointerIdRef.current = null
+      rubberX.set(0)
+
+      if (rafEmitRef.current !== null) {
+        window.cancelAnimationFrame(rafEmitRef.current)
+        rafEmitRef.current = null
+      }
+      if (pendingEmitValRef.current !== null) {
+        const pending = pendingEmitValRef.current
+        pendingEmitValRef.current = null
+        onChangeRef.current(pending)
+      }
+
+      const finalSnapped = latestValueRef.current
+      const finalPct = max > min ? clamp(((finalSnapped - min) / span) * 100, 0, 100) : 0
+
+      stopActiveAnim()
+      if (!movedDuringDragRef.current && !reduceMotion) {
+        setGliding(true)
+        activeAnimRef.current = animate(posPct, finalPct, TAP_GLIDE_SPRING)
+        if (settleTimerRef.current !== null) window.clearTimeout(settleTimerRef.current)
+        settleTimerRef.current = window.setTimeout(() => {
+          setGliding(false)
+        }, 420)
+      } else if (!reduceMotion) {
+        activeAnimRef.current = animate(posPct, finalPct, RELEASE_SNAP_SPRING)
+      } else {
+        posPct.set(finalPct)
+      }
+
+      setDragging(false)
+      if (shouldCommit) {
+        flushCommit(finalSnapped)
+      }
+    },
+    [flushCommit, max, min, posPct, reduceMotion, rubberX, span, stopActiveAnim]
+  )
+
+  // Window-level safety net so the droplet can NEVER get stuck if pointer leaves browser or loses focus
+  React.useEffect(() => {
+    if (!dragging) return
+    const onWinUp = () => finishInteraction(true)
+    const onWinCancel = () => finishInteraction(false)
+    window.addEventListener('pointerup', onWinUp, { passive: true })
+    window.addEventListener('pointercancel', onWinCancel, { passive: true })
+    window.addEventListener('blur', onWinCancel, { passive: true })
+    return () => {
+      window.removeEventListener('pointerup', onWinUp)
+      window.removeEventListener('pointercancel', onWinCancel)
+      window.removeEventListener('blur', onWinCancel)
+    }
+  }, [dragging, finishInteraction])
+
+  React.useEffect(() => {
+    return () => {
+      stopActiveAnim()
+      if (rafEmitRef.current !== null) window.cancelAnimationFrame(rafEmitRef.current)
+      if (commitTimerRef.current !== null) window.clearTimeout(commitTimerRef.current)
+      if (settleTimerRef.current !== null) window.clearTimeout(settleTimerRef.current)
+    }
+  }, [stopActiveAnim])
 
   const clientXToMetrics = (clientX: number) => {
     const rail = railRef.current
@@ -202,8 +294,7 @@ export function Slider({
     const rect = rail.getBoundingClientRect()
     const w = Math.max(1, rect.width)
     const dx = clientX - rect.left
-    const rawRatio = dx / w
-    const pct = clamp(rawRatio * 100, 0, 100)
+    const pct = clamp((dx / w) * 100, 0, 100)
     let overshootPx = 0
     if (dx < 0) {
       overshootPx = -Math.min(5, Math.sqrt(Math.abs(dx)) * 0.65)
@@ -216,7 +307,18 @@ export function Slider({
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return
     e.preventDefault()
-    e.currentTarget.setPointerCapture(e.pointerId)
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId)
+    } catch {
+      /* synthetic or unsupported capture */
+    }
+    if (settleTimerRef.current !== null) {
+      window.clearTimeout(settleTimerRef.current)
+      settleTimerRef.current = null
+    }
+    setGliding(false)
+    stopActiveAnim()
+
     pointerIdRef.current = e.pointerId
     isDraggingRef.current = true
     movedDuringDragRef.current = false
@@ -228,67 +330,34 @@ export function Slider({
     const snapped = snapToStep(min + (pct / 100) * span, min, max, step)
     rubberX.set(overshootPx)
 
-    // Smoothly glide to tap point on pointer down (if user immediately starts dragging,
-    // pointerMove overrides with 1:1 instant tracking)
     if (reduceMotion) {
       posPct.set(pct)
     } else {
-      animate(posPct, pct, TAP_GLIDE_SPRING)
+      activeAnimRef.current = animate(posPct, pct, TAP_GLIDE_SPRING)
     }
 
     if (snapped !== latestValueRef.current) {
-      latestValueRef.current = snapped
-      onChangeRef.current(snapped)
-      scheduleDebouncedCommit(snapped)
+      emitValueSmooth(snapped)
     }
   }
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!isDraggingRef.current || pointerIdRef.current !== e.pointerId) return
+    if (!isDraggingRef.current) return
+    if (pointerIdRef.current !== null && pointerIdRef.current !== e.pointerId) return
     if (Math.abs(e.clientX - startClientXRef.current) > 2) {
       movedDuringDragRef.current = true
     }
-    const { pct, overshootPx } = clientXToMetrics(e.clientX)
 
-    // 1:1 instant zero-latency GPU tracking during active drag
+    // Immediately cancel any tap glide animation so it NEVER fights your cursor!
+    stopActiveAnim()
+
+    const { pct, overshootPx } = clientXToMetrics(e.clientX)
     posPct.set(pct)
     rubberX.set(overshootPx)
 
     const snapped = snapToStep(min + (pct / 100) * span, min, max, step)
     if (snapped !== latestValueRef.current) {
-      latestValueRef.current = snapped
-      onChangeRef.current(snapped)
-      scheduleDebouncedCommit(snapped)
-    }
-  }
-
-  const finishPointer = (e: React.PointerEvent<HTMLDivElement>, shouldCommit: boolean) => {
-    if (!isDraggingRef.current || (pointerIdRef.current !== null && pointerIdRef.current !== e.pointerId)) return
-    isDraggingRef.current = false
-    pointerIdRef.current = null
-    rubberX.set(0)
-
-    const finalSnapped = latestValueRef.current
-    const finalPct = max > min ? clamp(((finalSnapped - min) / span) * 100, 0, 100) : 0
-
-    // If user just tapped without dragging, keep the droplet bloated briefly while it finishes gliding
-    if (!movedDuringDragRef.current && !reduceMotion) {
-      setGliding(true)
-      animate(posPct, finalPct, TAP_GLIDE_SPRING)
-      if (settleTimerRef.current !== null) window.clearTimeout(settleTimerRef.current)
-      settleTimerRef.current = window.setTimeout(() => {
-        setGliding(false)
-      }, 420)
-    } else if (!reduceMotion) {
-      // Gently settle onto exact snapped step on drag release
-      animate(posPct, finalPct, { type: 'spring', stiffness: 420, damping: 32 })
-    } else {
-      posPct.set(finalPct)
-    }
-
-    setDragging(false)
-    if (shouldCommit) {
-      flushCommit(finalSnapped)
+      emitValueSmooth(snapped)
     }
   }
 
@@ -301,7 +370,7 @@ export function Slider({
         <label htmlFor={id} className="text-xs sm:text-sm font-medium text-[rgb(var(--text-primary))]">
           {label}
         </label>
-        <output htmlFor={id} className="text-sm font-semibold tabular-nums text-[rgb(var(--accent-primary))]">
+        <output ref={outputRef} htmlFor={id} className="text-sm font-semibold tabular-nums text-[rgb(var(--accent-primary))]">
           {text}
         </output>
       </div>
@@ -311,11 +380,9 @@ export function Slider({
         data-has-fill={hasFill || undefined}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
-        onPointerUp={(e) => finishPointer(e, true)}
-        onPointerCancel={(e) => finishPointer(e, false)}
-        onLostPointerCapture={(e) => finishPointer(e, true)}
+        onPointerUp={() => finishInteraction(true)}
+        onPointerCancel={() => finishInteraction(false)}
       >
-        {/* Native range input kept for full keyboard (Arrows, Home/End, PageUp/Down) & screen reader support */}
         <input
           ref={inputRef}
           id={id}
@@ -343,10 +410,7 @@ export function Slider({
           }}
         />
         <div ref={railRef} className="lg-range-rail" aria-hidden="true">
-          <motion.span
-            className="lg-range-fill"
-            style={{ width: fillWidth }}
-          />
+          <motion.span className="lg-range-fill" style={{ width: fillWidth }} />
           <motion.span
             className="lg-range-thumb"
             initial={false}
