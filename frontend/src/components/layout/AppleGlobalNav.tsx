@@ -323,7 +323,7 @@ export function AppleGlobalNav({
         onMouseLeave={scheduleClose}
       >
         {/* Single Floating Curved Liquid Glass Header (zero bar behind it; combined 1-bar mobile header) */}
-        <header className="pointer-events-auto relative z-50 max-w-6xl mx-auto h-12 rounded-[18px] bg-white/84 dark:bg-[#0c1224]/86 backdrop-blur-2xl border border-black/[0.08] dark:border-white/[0.12] shadow-[0_6px_24px_-10px_rgba(15,23,42,0.18)] dark:shadow-[0_10px_28px_-10px_rgba(0,0,0,0.65)] transition-colors">
+        <header className="pointer-events-auto relative z-50 max-w-6xl mx-auto h-12 rounded-[20px] apple-glass-header-rim bg-white/84 dark:bg-[#0c1224]/86 backdrop-blur-2xl transition-all">
           <div className="h-full px-3 sm:px-5 flex items-center justify-between gap-2.5">
             <div className="flex items-center gap-2 shrink-0">
               {onMobileMenuClick && (
