@@ -22,6 +22,7 @@ import { SegmentedControl } from '@/components/ui/SegmentedControl'
 import { RecommendationCard } from '@/components/ui/RecommendationCard'
 import { EmptyState, LoadingSkeleton } from '@/components/ui/LoadingSkeleton'
 import { assistantApi } from '@/lib/api/endpoints'
+import { AssistantMessage } from '@/components/ui/AssistantMessage'
 import { useRecommendationStore } from '@/lib/stores/recommendationStore'
 import type { RecommendationResult } from '@/lib/types'
 import { formatINR } from '@/lib/utils'
@@ -302,6 +303,7 @@ export default function AnalysePage() {
                 '₹25,000 on Amazon',
                 'Is UPI better than debit?',
                 '₹30,000 laptop EMI worth it?',
+                'Best phone under ₹25,000?',
                 'Explain cloud computing',
               ].map((prompt) => (
                 <button
@@ -317,7 +319,7 @@ export default function AnalysePage() {
           </div>
 
           <div className="px-4 py-2 text-xs border-b border-black/[0.06] dark:border-white/[0.08] flex flex-wrap gap-3 items-center">
-            <label className="inline-flex gap-2 items-center"><input type="checkbox" checked={publicLookup} onChange={e => setPublicLookup(e.target.checked)} /> Public knowledge lookup</label>
+            <label className="inline-flex gap-2 items-center"><input type="checkbox" checked={publicLookup} onChange={e => setPublicLookup(e.target.checked)} /> Public knowledge &amp; shopping lookup</label>
             <label className="inline-flex gap-2 items-center"><input type="checkbox" checked={connectedAI} onChange={e => setConnectedAI(e.target.checked)} /> Connected AI (if enabled)</label>
             <p className="w-full text-[rgb(var(--text-secondary))]">Optional external services receive only a public question, not wallet records or chat history. Never enter private account details. AI use may count toward provider limits.</p>
           </div>
@@ -334,7 +336,7 @@ export default function AnalysePage() {
                       : 'bg-[rgb(var(--bg-surface-sub))] hairline-border text-[rgb(var(--text-primary))] rounded-bl-md'
                   }`}
                 >
-                  {msg.content}
+                  {msg.role === 'assistant' ? <AssistantMessage content={msg.content} /> : msg.content}
                 </div>
                 {msg.knowledge && (
                   <div className="mt-2 max-w-[85%] space-y-1 text-xs text-[rgb(var(--text-secondary))]">

@@ -7,3 +7,11 @@ Public educational lookup is opt-in, fixed-host Wikimedia Action API, current qu
 Connected model use is separately opt-in, disabled by default (ASSISTANT_ENABLE_GENERATIVE=false), uses existing provider router without cross-provider fallback. Enable only after confirming allowance and billing controls; this is not a hard cost cap. No private wallet/history sent. No new migration, scheduled polling, infrastructure or automatic paid requests. Existing hosting resource usage remains possible.
 
 Tests mock external calls. Verify live retrieval and visual rendering before claiming production readiness.
+
+## Product selection vs payment optimization
+
+Product-selection intent takes precedence over payment parsing unless explicit payment-method cues are present. General product categories receive selection criteria and optional manufacturer catalog links when search is unavailable. No hardcoded prices are presented as current. No seeded product or price history is promoted to a live quote. Shopping replies never execute the payment engine or persist purchase recommendations. The UI formats a safe Markdown emphasis subset using React text, without rendering arbitrary HTML.
+
+## Optional shopping search
+
+SerpApi Google Shopping adapter (https://serpapi.com/shopping-results) uses fixed non-sensitive product categories and INR budget, an opt-in checkbox and a bounded five-minute process cache. Enable only after authorized provider setup and quota review. Set ASSISTANT_SHOPPING_SEARCH_ENABLED=true, SERPAPI_API_KEY and ASSISTANT_SHOPPING_DAILY_REQUESTS (default 0, max 100 per process per UTC day). This local limit resets on restart and is not a distributed or hard billing cap; set provider-side quota and billing protections before enabling. Search results require INR amounts within budget and allowlisted HTTPS retailer links; no stock or best-product claim. Never persist or display synthetic fixtures as real listings. Missing key, invalid data, rate limit, no matching results or disabled provider fall back to clearly labelled buying guidance. Tests use mocked fixture payloads only. No provider account purchased, no live API call in tests.

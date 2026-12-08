@@ -101,3 +101,37 @@ async def test_public_api_cache_and_attribution(monkeypatch):
     assert sources[0]["retrieved_at"]
     await knowledge.public_lookup("my password is private")
     assert len(calls) == 1
+
+
+def test_product_selection_not_payment():
+    from app.services.ai.shopping import shopping_intent
+    question = "I'm Planning To Buy A Phone FOr 25K, Which One's The Best?"
+    assert shopping_intent(question, []) == ("smartphone", 25000)
+    assert contextual_purchase(question, []) is None
+    assert shopping_intent("Best laptop under ₹50000?", []) == ("laptop", 50000)
+    assert shopping_intent("Which card should I use for ₹25000 on Amazon?", []) is None
+    assert contextual_purchase("₹25,000 on Amazon", []).amount == 25000
+    assert shopping_intent("Which card for a phone at ₹25000?", []) is None
+    assert shopping_intent("What about under 20k?", [{"role": "user", "content": question}]) == ("smartphone", 20000)
+
+
+@pytest.mark.asyncio
+async def test_screenshot_product_question_returns_shopping_guidance(client, monkeypatch):
+    async def fail(*args, **kwargs):
+        raise AssertionError("Product selection must not execute the payment engine")
+    monkeypatch.setattr("app.services.recommendation.engine.RecommendationEngine.calculate_for_purchase", fail)
+    r = await client.post("/api/v1/assistant/chat", json={
+        "message": "I'm Planning To Buy A Phone FOr 25K, Which One's The Best?",
+        "allow_public_lookup": True, "use_connected_ai": True,
+    })
+    assert r.status_code == 200
+    data = r.json()
+    assert data["intent"] == "product_selection"
+    assert data["knowledge"]["mode"] == "shopping_guidance"
+    assert data["recommendations"] is None
+    assert data["recommendation_query_id"] is None
+    assert "₹25,000" in data["reply"]
+    assert "Choosing a smartphone" in data["reply"]
+    assert "Reference price" not in data["reply"]
+    assert "can't establish the best phone available today" in data["reply"]
+    assert data["knowledge"]["sources"]
