@@ -29,9 +29,9 @@ interface SliderProps {
 
 const TAP_GLIDE_SPRING = {
   type: 'spring' as const,
-  stiffness: 165,
-  damping: 25,
-  mass: 1.0,
+  stiffness: 155,
+  damping: 24,
+  mass: 1.05,
 }
 
 const RELEASE_SNAP_SPRING = {
@@ -42,8 +42,8 @@ const RELEASE_SNAP_SPRING = {
 
 const BLOAT_SPRING = {
   type: 'spring' as const,
-  stiffness: 360,
-  damping: 26,
+  stiffness: 340,
+  damping: 24,
   mass: 0.72,
 }
 
@@ -73,7 +73,6 @@ export function Slider({
   const id = React.useId()
   const reduceMotion = useReducedMotion()
   const railRef = React.useRef<HTMLDivElement>(null)
-  const inputRef = React.useRef<HTMLInputElement>(null)
   const outputRef = React.useRef<HTMLOutputElement>(null)
   const activeAnimRef = React.useRef<AnimationPlaybackControls | null>(null)
   const rafEmitRef = React.useRef<number | null>(null)
@@ -104,23 +103,26 @@ export function Slider({
   const span = Math.max(1e-9, max - min)
   const valuePct = max > min ? clamp(((value - min) / span) * 100, 0, 100) : 0
 
-  // Direct GPU MotionValues — zero React re-render stalls during drag
+  // Direct GPU MotionValues — 120fps tracking with zero React re-render stalls
   const posPct = useMotionValue(valuePct)
   const rubberX = useMotionValue(0)
   const smoothRubberX = useSpring(rubberX, { stiffness: 440, damping: 30, mass: 0.55 })
 
+  // Velocity-coupled Apple liquid jelly deformation:
+  // Plump rounded cushion (56x38) when slowing/reversing; visibly stretches wide & sleek
+  // horizontally (up to 1.24x width, 0.82x height) during brisk drags — matching Apple's video.
   const rawVelocity = useVelocity(posPct)
-  const smoothVelocity = useSpring(rawVelocity, { stiffness: 280, damping: 22, mass: 0.5 })
+  const smoothVelocity = useSpring(rawVelocity, { stiffness: 220, damping: 18, mass: 0.55 })
 
   const jellyScaleX = useTransform(smoothVelocity, (v) => {
     if (reduceMotion) return 1
-    const speed = Math.min(1, Math.abs(v) / 280)
-    return 1 + speed * 0.14
+    const speed = Math.min(1, Math.abs(v) / 140)
+    return 1 + speed * 0.24
   })
   const jellyScaleY = useTransform(smoothVelocity, (v) => {
     if (reduceMotion) return 1
-    const speed = Math.min(1, Math.abs(v) / 280)
-    return 1 - speed * 0.09
+    const speed = Math.min(1, Math.abs(v) / 140)
+    return 1 - speed * 0.18
   })
 
   const fillWidth = useTransform(posPct, (p) => `${clamp(p, 0, 100)}%`)
@@ -135,7 +137,6 @@ export function Slider({
     }
   }, [])
 
-  // Measure rail width accurately for 100% GPU translateX positioning
   React.useLayoutEffect(() => {
     const node = railRef.current
     if (!node) return
@@ -146,7 +147,6 @@ export function Slider({
     return () => ro.disconnect()
   }, [])
 
-  // Keep hasFill reactive as droplet crosses 0%
   React.useEffect(() => {
     return posPct.on('change', (p) => {
       const nextFill = p > 0.5
@@ -154,7 +154,6 @@ export function Slider({
     })
   }, [posPct])
 
-  // Sync external/keyboard value changes cleanly without ever fighting active drags
   React.useEffect(() => {
     if (isDraggingRef.current) return
     const current = posPct.get()
@@ -199,7 +198,6 @@ export function Slider({
     }, 180)
   }, [])
 
-  // Coalesce React onChange emissions to max 1 per animation frame while updating <output> live
   const emitValueSmooth = React.useCallback(
     (snapped: number) => {
       latestValueRef.current = snapped
@@ -264,7 +262,6 @@ export function Slider({
     [flushCommit, max, min, posPct, reduceMotion, rubberX, span, stopActiveAnim]
   )
 
-  // Window-level safety net so the droplet can NEVER get stuck if pointer leaves browser or loses focus
   React.useEffect(() => {
     if (!dragging) return
     const onWinUp = () => finishInteraction(true)
@@ -324,7 +321,6 @@ export function Slider({
     movedDuringDragRef.current = false
     startClientXRef.current = e.clientX
     setDragging(true)
-    inputRef.current?.focus({ preventScroll: true })
 
     const { pct, overshootPx } = clientXToMetrics(e.clientX)
     const snapped = snapToStep(min + (pct / 100) * span, min, max, step)
@@ -348,7 +344,6 @@ export function Slider({
       movedDuringDragRef.current = true
     }
 
-    // Immediately cancel any tap glide animation so it NEVER fights your cursor!
     stopActiveAnim()
 
     const { pct, overshootPx } = clientXToMetrics(e.clientX)
@@ -384,7 +379,6 @@ export function Slider({
         onPointerCancel={() => finishInteraction(false)}
       >
         <input
-          ref={inputRef}
           id={id}
           type="range"
           className="lg-range pointer-events-none"
@@ -425,7 +419,7 @@ export function Slider({
             }}
             animate={{
               width: isBloated ? 56 : 38,
-              height: isBloated ? 34 : 24,
+              height: isBloated ? 38 : 24,
             }}
             transition={
               reduceMotion
