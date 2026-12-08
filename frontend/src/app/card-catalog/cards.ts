@@ -1,3 +1,6 @@
+/** Curated issuer reference catalog — static verified metadata, NOT a live bank API feed. */
+export const CARD_CATALOG_PROVENANCE = 'curated_issuer_reference' as const
+
 export const cards = [
   {
     id: 'amazon-pay-icici',

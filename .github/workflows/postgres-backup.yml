@@ -56,7 +56,7 @@ jobs:
             ' "$TS"
           test -s "$RUNNER_TEMP/backups/smartcard_pg18_${TS}.dump"
 
-      - name: Encrypt dump with AES-256 GPG and compute SHA-256 hashes
+      - name: Encrypt dump with AES-256 GPG and verify SHA-256 checksum
         env:
           BACKUP_GPG_PASSPHRASE: ${{ secrets.BACKUP_GPG_PASSPHRASE }}
         run: |
@@ -71,9 +71,10 @@ jobs:
             -o "$ENC" "$DUMP"
           shred -u "$DUMP" || rm -f "$DUMP"
           (cd "$RUNNER_TEMP/backups" && sha256sum "smartcard_pg18_${BACKUP_TS}.dump.gpg" > "smartcard_pg18_${BACKUP_TS}.dump.gpg.sha256")
+          (cd "$RUNNER_TEMP/backups" && sha256sum -c "smartcard_pg18_${BACKUP_TS}.dump.gpg.sha256")
           ls -lh "$ENC" "${ENC}.sha256"
 
-      - name: Replace encrypted backup in S3 / Cloudflare R2 (when configured)
+      - name: Upload timestamped encrypted backup to S3 / Cloudflare R2 (when configured)
         if: ${{ env.HAS_S3_BUCKET == 'true' }}
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
@@ -87,10 +88,10 @@ jobs:
           if [ -n "$BACKUP_S3_ENDPOINT" ]; then
             ENDPOINT_ARG="--endpoint-url $BACKUP_S3_ENDPOINT"
           fi
-          aws s3 cp $ENDPOINT_ARG "$RUNNER_TEMP/backups/smartcard_pg18_${BACKUP_TS}.dump.gpg" "s3://${BACKUP_S3_BUCKET}/postgres-backups/smartcard_pg18_latest.dump.gpg"
-          aws s3 cp $ENDPOINT_ARG "$RUNNER_TEMP/backups/smartcard_pg18_${BACKUP_TS}.dump.gpg.sha256" "s3://${BACKUP_S3_BUCKET}/postgres-backups/smartcard_pg18_latest.dump.gpg.sha256"
+          aws s3 cp $ENDPOINT_ARG "$RUNNER_TEMP/backups/smartcard_pg18_${BACKUP_TS}.dump.gpg" "s3://${BACKUP_S3_BUCKET}/postgres-backups/smartcard_pg18_${BACKUP_TS}.dump.gpg"
+          aws s3 cp $ENDPOINT_ARG "$RUNNER_TEMP/backups/smartcard_pg18_${BACKUP_TS}.dump.gpg.sha256" "s3://${BACKUP_S3_BUCKET}/postgres-backups/smartcard_pg18_${BACKUP_TS}.dump.gpg.sha256"
 
-      - name: Replace encrypted backup in private GitHub backup repo (when configured)
+      - name: Push timestamped encrypted backup to private GitHub backup repo (when configured)
         if: ${{ env.HAS_S3_BUCKET != 'true' && env.HAS_BACKUP_REPO == 'true' }}
         env:
           BACKUP_GIT_REPO: ${{ secrets.BACKUP_GIT_REPO }}
@@ -100,17 +101,16 @@ jobs:
           WORK="$RUNNER_TEMP/backup-repo"
           git clone --depth 1 "https://x-access-token:${BACKUP_GIT_TOKEN}@github.com/${BACKUP_GIT_REPO}.git" "$WORK" >/dev/null 2>&1
           mkdir -p "$WORK/postgres-backups"
-          rm -f "$WORK/postgres-backups/"smartcard_pg18_*.dump.gpg "$WORK/postgres-backups/"smartcard_pg18_*.dump.gpg.sha256
-          cp "$RUNNER_TEMP/backups/smartcard_pg18_${BACKUP_TS}.dump.gpg" "$WORK/postgres-backups/smartcard_pg18_latest.dump.gpg"
-          cp "$RUNNER_TEMP/backups/smartcard_pg18_${BACKUP_TS}.dump.gpg.sha256" "$WORK/postgres-backups/smartcard_pg18_latest.dump.gpg.sha256"
+          cp "$RUNNER_TEMP/backups/smartcard_pg18_${BACKUP_TS}.dump.gpg" "$WORK/postgres-backups/"
+          cp "$RUNNER_TEMP/backups/smartcard_pg18_${BACKUP_TS}.dump.gpg.sha256" "$WORK/postgres-backups/"
           cd "$WORK"
           git config user.name "smartcard-backup-bot"
           git config user.email "backup-bot@users.noreply.github.com"
-          git add -A postgres-backups/
-          git commit -m "backup(pg18): replace latest backup (${BACKUP_TS})"
+          git add "postgres-backups/smartcard_pg18_${BACKUP_TS}.dump.gpg" "postgres-backups/smartcard_pg18_${BACKUP_TS}.dump.gpg.sha256"
+          git commit -m "backup(pg18): ${BACKUP_TS}"
           git push origin HEAD >/dev/null 2>&1
 
-      - name: Upload latest encrypted backup artifact
+      - name: Upload verified encrypted backup artifact (90-day GFS retention ceiling)
         id: upload-artifact
         if: ${{ env.HAS_S3_BUCKET != 'true' && env.HAS_BACKUP_REPO != 'true' }}
         uses: actions/upload-artifact@v4
@@ -119,19 +119,57 @@ jobs:
           path: |
             ${{ runner.temp }}/backups/smartcard_pg18_${{ env.BACKUP_TS }}.dump.gpg
             ${{ runner.temp }}/backups/smartcard_pg18_${{ env.BACKUP_TS }}.dump.gpg.sha256
-          retention-days: 3
+          retention-days: 90
 
-      - name: Delete previous backup artifacts (keep latest only)
+      - name: Apply bounded GFS retention policy (8x3h, 7d, 4w, 3m; never delete last known-good)
         if: ${{ env.HAS_S3_BUCKET != 'true' && env.HAS_BACKUP_REPO != 'true' && steps.upload-artifact.outputs.artifact-id != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
           NEW_ARTIFACT_ID: ${{ steps.upload-artifact.outputs.artifact-id }}
         run: |
           set -euo pipefail
-          gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/artifacts?per_page=100" \
-            | jq -r --argjson keep "$NEW_ARTIFACT_ID" \
-              '.artifacts[] | select((.name | startswith("smartcard-pg18-backup-")) and (.id != $keep) and (.expired == false)) | .id' \
-            | while read -r artifact_id; do
-                [ -n "$artifact_id" ] || continue
-                gh api -X DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/${artifact_id}"
-              done
+          ARTIFACTS_JSON=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/artifacts?per_page=100" | jq -s '[.[].artifacts[] | select((.name | startswith("smartcard-pg18-backup-")) and (.expired == false))]')
+          python3 - "$NEW_ARTIFACT_ID" "$ARTIFACTS_JSON" << 'PYEOF'
+          import json, subprocess, sys
+          from datetime import datetime, timezone
+
+          new_id = int(sys.argv[1])
+          items = json.loads(sys.argv[2])
+          # Sort newest first
+          items.sort(key=lambda x: x["created_at"], reverse=True)
+
+          # Never prune if fewer than 2 backups exist (always preserve last known-good recovery point)
+          if len(items) < 2:
+              print("Preserving all backups (fewer than 2 artifacts exist).")
+              sys.exit(0)
+
+          keep = {new_id}
+          # Always keep the latest 8 three-hour snapshots
+          for it in items[:8]:
+              keep.add(int(it["id"]))
+
+          # Keep up to 7 distinct daily snapshots, 4 weekly snapshots, 3 monthly snapshots
+          days, weeks, months = set(), set(), set()
+          for it in items:
+              dt = datetime.fromisoformat(it["created_at"].replace("Z", "+00:00")).astimezone(timezone.utc)
+              d_key = dt.strftime("%Y-%m-%d")
+              w_key = dt.strftime("%G-W%V")
+              m_key = dt.strftime("%Y-%m")
+              if len(days) < 7 and d_key not in days:
+                  days.add(d_key)
+                  keep.add(int(it["id"]))
+              if len(weeks) < 4 and w_key not in weeks:
+                  weeks.add(w_key)
+                  keep.add(int(it["id"]))
+              if len(months) < 3 and m_key not in months:
+                  months.add(m_key)
+                  keep.add(int(it["id"]))
+
+          to_delete = [int(it["id"]) for it in items if int(it["id"]) not in keep]
+          print(f"GFS retention: total={len(items)}, keeping={len(keep)}, pruning={len(to_delete)}")
+          for aid in to_delete:
+              subprocess.run(
+                  ["gh", "api", "-X", "DELETE", f"repos/{__import__('os').environ['GITHUB_REPOSITORY']}/actions/artifacts/{aid}"],
+                  check=True,
+              )
+          PYEOF

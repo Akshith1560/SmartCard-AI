@@ -21,6 +21,7 @@ from app.core.security import (
     create_access_token,
     create_refresh_token,
     get_current_user,
+    require_strong_authenticated_user,
     get_password_hash,
     verify_password,
 )
@@ -90,8 +91,10 @@ async def _send_auth_email(to_email: str, subject: str, html_body: str) -> bool:
         return 200 <= resp.status_code < 300
 
 
-def _issue_tokens(user: User, expires_minutes: Optional[int] = None) -> TokenResponse:
-    token_data = {"sub": str(user.id), "email": user.email}
+def _issue_tokens(user: User, expires_minutes: Optional[int] = None, extra_claims: Optional[dict] = None) -> TokenResponse:
+    token_data: dict[str, object] = {"sub": str(user.id), "email": user.email}
+    if extra_claims:
+        token_data.update(extra_claims)
     ttl = expires_minutes or settings.ACCESS_TOKEN_EXPIRE_MINUTES
     return TokenResponse(
         access_token=create_access_token(token_data, expires_delta=timedelta(minutes=ttl)),
@@ -100,21 +103,39 @@ def _issue_tokens(user: User, expires_minutes: Optional[int] = None) -> TokenRes
     )
 
 
-def _sign_oauth_state(provider: str, redirect_uri: str) -> str:
-    return jwt.encode(
-        {
-            "type": "oauth_state",
-            "provider": provider,
-            "redirect_uri": redirect_uri,
-            "nonce": secrets.token_urlsafe(16),
-            "exp": int(time.time()) + CHALLENGE_TTL_SECONDS,
-        },
-        settings.SECRET_KEY,
-        algorithm=settings.ALGORITHM,
-    )
+def _resolve_allowed_origin(request: Request) -> str:
+    allowed = {o.rstrip("/") for o in settings.ALLOWED_ORIGINS}
+    allowed.add(settings.FRONTEND_URL.rstrip("/"))
+    raw_origin = request.headers.get("origin")
+    if not raw_origin:
+        return settings.FRONTEND_URL.rstrip("/")
+    normalized = raw_origin.rstrip("/")
+    if normalized not in allowed:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Untrusted OAuth redirect origin.")
+    return normalized
 
 
-def _verify_oauth_state(state: str, provider: str) -> str:
+def _make_pkce_pair() -> tuple[str, str]:
+    verifier = secrets.token_urlsafe(48)
+    digest = hashlib.sha256(verifier.encode("ascii")).digest()
+    challenge = base64.urlsafe_b64encode(digest).decode("ascii").rstrip("=")
+    return verifier, challenge
+
+
+def _sign_oauth_state(provider: str, redirect_uri: str, code_verifier: Optional[str] = None) -> str:
+    payload: dict[str, object] = {
+        "type": "oauth_state",
+        "provider": provider,
+        "redirect_uri": redirect_uri,
+        "nonce": secrets.token_urlsafe(16),
+        "exp": int(time.time()) + CHALLENGE_TTL_SECONDS,
+    }
+    if code_verifier:
+        payload["cv"] = code_verifier
+    return jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
+
+
+def _verify_oauth_state(state: str, provider: str) -> tuple[str, Optional[str]]:
     try:
         payload = jwt.decode(state, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
     except JWTError as exc:
@@ -127,7 +148,7 @@ def _verify_oauth_state(state: str, provider: str) -> str:
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="OAuth state mismatch.",
         )
-    return str(payload.get("redirect_uri") or "")
+    return str(payload.get("redirect_uri") or ""), payload.get("cv")
 
 
 class EmailChallengeRequest(BaseModel):
@@ -306,7 +327,7 @@ async def request_magic_link(
     )
     await db.flush()
 
-    origin = (request.headers.get("origin") or settings.FRONTEND_URL).rstrip("/")
+    origin = _resolve_allowed_origin(request)
     magic_url = f"{origin}/auth?magic_token={quote(raw_token)}"
     sent = await _send_auth_email(
         user.email,
@@ -350,7 +371,7 @@ async def verify_magic_link(
 
 @router.post("/totp/setup")
 async def setup_totp(
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_strong_authenticated_user),
     db: AsyncSession = Depends(get_db),
 ):
     secret_b32 = base64.b32encode(secrets.token_bytes(20)).decode("ascii").rstrip("=")
@@ -379,7 +400,7 @@ async def setup_totp(
 @router.post("/totp/enable")
 async def enable_totp(
     payload: TotpCodeRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_strong_authenticated_user),
     db: AsyncSession = Depends(get_db),
 ):
     res = await db.execute(select(UserTotp).where(UserTotp.user_id == current_user.id))
@@ -394,7 +415,7 @@ async def enable_totp(
 @router.post("/totp/disable")
 async def disable_totp(
     payload: TotpCodeRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_strong_authenticated_user),
     db: AsyncSession = Depends(get_db),
 ):
     res = await db.execute(select(UserTotp).where(UserTotp.user_id == current_user.id))
@@ -426,6 +447,30 @@ async def login_with_totp(
     if not totp or not verify_totp_code(totp.secret_b32, payload.code):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid authenticator code.")
 
+    # Prevent TOTP replay within the same 30-second step
+    now_ts = int(time.time())
+    replay_hash = _hash_token(f"{user.id}:{now_ts // 30}:{payload.code.strip()}")
+    replay_res = await db.execute(
+        select(AuthChallenge).where(
+            AuthChallenge.user_id == user.id,
+            AuthChallenge.method == "totp_step",
+            AuthChallenge.token_hash == replay_hash,
+            AuthChallenge.expires_at >= now_ts,
+        )
+    )
+    if replay_res.scalar_one_or_none() is not None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authenticator code already used.")
+    db.add(
+        AuthChallenge(
+            id=str(uuid.uuid4()),
+            user_id=user.id,
+            method="totp_step",
+            token_hash=replay_hash,
+            expires_at=now_ts + 90,
+            consumed_at=now_ts,
+        )
+    )
+
     await record_signin_event(db, user, "totp", request.client.host if request.client else None)
     await db.flush()
     return _issue_tokens(user)
@@ -436,7 +481,7 @@ async def login_with_totp(
 
 @router.post("/recovery-codes/generate")
 async def generate_recovery_codes(
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_strong_authenticated_user),
     db: AsyncSession = Depends(get_db),
 ):
     now_ts = int(time.time())
@@ -512,7 +557,7 @@ async def login_with_recovery_code(
 @router.post("/pin/setup")
 async def setup_quick_pin(
     payload: QuickPinSetupRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_strong_authenticated_user),
     db: AsyncSession = Depends(get_db),
 ):
     now_ts = int(time.time())
@@ -540,7 +585,7 @@ async def setup_quick_pin(
 
 @router.delete("/pin")
 async def disable_quick_pin(
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_strong_authenticated_user),
     db: AsyncSession = Depends(get_db),
 ):
     await db.execute(delete(UserQuickPin).where(UserQuickPin.user_id == current_user.id))
@@ -582,7 +627,7 @@ async def login_with_quick_pin(
     pin_row.locked_until = None
     await record_signin_event(db, user, "quick_pin", request.client.host if request.client else None)
     await db.flush()
-    return _issue_tokens(user)
+    return _issue_tokens(user, expires_minutes=30, extra_claims={"amr": ["pin"]})
 
 
 # --- Personal API Keys / PATs (X-API-Key) ---
@@ -591,7 +636,7 @@ async def login_with_quick_pin(
 @router.post("/api-keys", status_code=status.HTTP_201_CREATED)
 async def create_api_key(
     payload: ApiKeyCreateRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_strong_authenticated_user),
     db: AsyncSession = Depends(get_db),
 ):
     raw_key = f"sc_live_{secrets.token_urlsafe(32)}"
@@ -646,7 +691,7 @@ async def list_api_keys(
 @router.delete("/api-keys/{key_id}")
 async def revoke_api_key(
     key_id: str,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_strong_authenticated_user),
     db: AsyncSession = Depends(get_db),
 ):
     res = await db.execute(
@@ -670,7 +715,7 @@ async def revoke_api_key(
 @router.get("/oauth/{provider}/start")
 async def oauth_start(provider: str, request: Request):
     provider_clean = provider.strip().lower()
-    origin = (request.headers.get("origin") or settings.FRONTEND_URL).rstrip("/")
+    origin = _resolve_allowed_origin(request)
     redirect_uri = f"{origin}/auth?oauth_provider={provider_clean}"
 
     if provider_clean == "google":
@@ -679,7 +724,8 @@ async def oauth_start(provider: str, request: Request):
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail="Google OAuth is not configured yet. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Railway.",
             )
-        state = _sign_oauth_state("google", redirect_uri)
+        verifier, challenge = _make_pkce_pair()
+        state = _sign_oauth_state("google", redirect_uri, code_verifier=verifier)
         params = urlencode(
             {
                 "client_id": settings.GOOGLE_CLIENT_ID,
@@ -687,6 +733,8 @@ async def oauth_start(provider: str, request: Request):
                 "response_type": "code",
                 "scope": "openid email profile",
                 "state": state,
+                "code_challenge": challenge,
+                "code_challenge_method": "S256",
                 "prompt": "select_account",
             }
         )
@@ -720,7 +768,7 @@ async def oauth_callback(
     db: AsyncSession = Depends(get_db),
 ):
     provider_clean = provider.strip().lower()
-    redirect_uri = _verify_oauth_state(payload.state, provider_clean)
+    redirect_uri, code_verifier = _verify_oauth_state(payload.state, provider_clean)
     email: Optional[str] = None
     full_name: str = "SmartCard User"
 
@@ -736,6 +784,7 @@ async def oauth_callback(
                     "client_secret": settings.GOOGLE_CLIENT_SECRET,
                     "redirect_uri": redirect_uri,
                     "grant_type": "authorization_code",
+                    **({"code_verifier": code_verifier} if code_verifier else {}),
                 },
             )
             if token_resp.status_code != 200:
@@ -826,4 +875,4 @@ async def create_guest_session(
     await db.flush()
     await record_signin_event(db, guest_user, "guest", request.client.host if request.client else None)
     await db.flush()
-    return _issue_tokens(guest_user, expires_minutes=240)
+    return _issue_tokens(guest_user, expires_minutes=240, extra_claims={"is_guest": True, "scope": "guest:read"})

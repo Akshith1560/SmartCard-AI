@@ -139,3 +139,44 @@ async def test_oauth_start_guards_and_url_generation(client: AsyncClient, monkey
     # Unsupported provider returns 400
     bad = await client.get("/api/v1/auth/oauth/myspace/start")
     assert bad.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_security_hardening_pkce_origin_guest_and_pin_boundaries(client: AsyncClient, monkeypatch):
+    # 1. Guest session cannot create API keys or generate recovery codes
+    guest = await client.post("/api/v1/auth/guest")
+    assert guest.status_code == 201
+    guest_headers = {"Authorization": f"Bearer {guest.json()['access_token']}"}
+    guest_key_attempt = await client.post("/api/v1/auth/api-keys", headers=guest_headers, json={"name": "Blocked"})
+    assert guest_key_attempt.status_code == 403
+
+    # 2. Untrusted OAuth origin is rejected with 403; trusted origin includes S256 PKCE
+    monkeypatch.setattr(settings, "GOOGLE_CLIENT_ID", "test-google-client-id")
+    monkeypatch.setattr(settings, "GOOGLE_CLIENT_SECRET", "test-google-secret")
+    evil = await client.get("/api/v1/auth/oauth/google/start", headers={"Origin": "https://evil.example.com"})
+    assert evil.status_code == 403
+
+    good = await client.get("/api/v1/auth/oauth/google/start", headers={"Origin": "http://localhost:3000"})
+    assert good.status_code == 200
+    assert "code_challenge=" in good.json()["authorize_url"]
+    assert "code_challenge_method=S256" in good.json()["authorize_url"]
+
+    # 3. PIN-only session cannot create API keys (requires full password/passkey session)
+    reg = await client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "pin.boundary@example.com",
+            "password": "StrongPassword123!",
+            "full_name": "PIN Boundary User",
+            "consent_data_processing": True,
+        },
+    )
+    assert reg.status_code == 201
+    full_headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
+    assert (await client.post("/api/v1/auth/pin/setup", headers=full_headers, json={"pin": "135790"})).status_code == 200
+
+    pin_login = await client.post("/api/v1/auth/pin/login", json={"email": "pin.boundary@example.com", "pin": "135790"})
+    assert pin_login.status_code == 200
+    pin_headers = {"Authorization": f"Bearer {pin_login.json()['access_token']}"}
+    pin_key_attempt = await client.post("/api/v1/auth/api-keys", headers=pin_headers, json={"name": "BlockedFromPin"})
+    assert pin_key_attempt.status_code == 403

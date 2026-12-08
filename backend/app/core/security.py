@@ -84,6 +84,9 @@ async def _resolve_user_from_api_key(raw_key: str, db: AsyncSession):
     key_row = res.scalar_one_or_none()
     if not key_row:
         return None
+    # Enforce 90-day default API key expiration
+    if int(time.time()) - key_row.created_at > 90 * 86400:
+        return None
     user_res = await db.execute(select(User).where(User.id == key_row.user_id))
     user = user_res.scalar_one_or_none()
     if user is None or not user.is_active:
@@ -173,3 +176,26 @@ async def get_optional_current_user(
             return None
 
     return None
+
+
+async def require_strong_authenticated_user(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
+    current_user=Depends(get_current_user),
+):
+    """Reject guest sessions and PIN-only sessions on sensitive security management endpoints."""
+    if current_user.email.endswith("@guest.smartcard.ai"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Guest sessions cannot manage account security settings.",
+        )
+    if credentials is not None:
+        try:
+            payload = decode_token(credentials.credentials)
+            if payload.get("is_guest") or payload.get("amr") == ["pin"]:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Full account authentication is required for this security action.",
+                )
+        except JWTError:
+            pass
+    return current_user
