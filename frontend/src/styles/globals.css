@@ -277,7 +277,7 @@ body::before {
 .dark .liquid-surface[data-size="large"] { --lens-fill: rgb(19 28 39 / .70); }
 .liquid-glass-popover, [role="dialog"] .liquid-surface { --lens-fill: rgb(var(--bg-surface) / .92); }
 .dark .liquid-glass-popover, .dark [role="dialog"] .liquid-surface { --lens-fill: rgb(var(--bg-surface) / .92); }
-.liquid-header { border-radius: 0; border-width: 0 0 1px; }
+.liquid-header { border-radius: 20px; border-width: 1px; }
 .liquid-segment-indicator {
   pointer-events: none;
   --lens-fill: rgb(255 255 255 / .38);
