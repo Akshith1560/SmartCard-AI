@@ -881,17 +881,57 @@ class AgentOrchestrator:
         })
 
         if amt is None or amt <= Decimal("0"):
-            warnings = ["Purchase amount not provided; request clarification from user before financial ranking."]
+            q_low = msg.lower()
+            if any(k in q_low for k in ("emi", "no cost", "no-cost", "gst", "installment")):
+                answer = (
+                    "No-Cost EMI is rarely truly free: banks still charge 18% GST on the interest component plus a one-time processing fee "
+                    "(typically ₹199–₹999 + GST), and most issuers forfeit base reward points on EMI spends. "
+                    "Use SmartCard AI's EMI Intel calculator with your exact product price and tenure to compare the true effective cost against paying upfront."
+                )
+            elif any(k in q_low for k in ("travel", "flight", "hotel", "lounge", "forex", "international")):
+                answer = (
+                    "For travel and international spending: HDFC Infinia Metal (2% forex markup, unlimited Priority Pass, up to 16.5%–33% on SmartBuy) "
+                    "and Axis Bank Atlas (5 EDGE Miles/₹100 on direct airlines & hotels with 1:2 Group A partner transfers) lead for rewards. "
+                    "Always pay in local foreign currency at overseas terminals to avoid 3.5%–5.5% Dynamic Currency Conversion (DCC) traps."
+                )
+            elif any(k in q_low for k in ("swiggy", "zomato", "food", "dining", "grocery", "bigbasket", "blinkit")):
+                answer = (
+                    "For food delivery and groceries: Swiggy HDFC Bank Credit Card gives 10% cashback on Swiggy Food & Instamart (up to ₹1,500/month), "
+                    "and HSBC Live+ gives 10% cashback across dining, Zomato, Swiggy, and grocery merchants (up to ₹1,000/month). "
+                    "On small orders where a card surcharge or coupon minimum applies, check RuPay UPI instant offers too."
+                )
+            elif any(k in q_low for k in ("amazon", "flipkart", "online", "shopping", "cashback")):
+                answer = (
+                    "For everyday online shopping: Cashback SBI Card delivers 5% direct statement credit across almost all online apps (up to ₹5,000/month), "
+                    "Amazon Pay ICICI gives unlimited 5% for Prime members on Amazon.in with ₹0 annual fee, and Flipkart Axis gives 5% unlimited on Flipkart. "
+                    "During major bank sales, compare 10% instant bank discounts (HDFC/ICICI/Axis/SBI) against flat 5% cashback—instant discounts usually win on orders above ₹5,000."
+                )
+            elif any(k in q_low for k in ("credit score", "cibil", "utilization", "limit", "waiver", "annual fee")):
+                answer = (
+                    "To protect your credit score and maximize net value: keep total credit utilization under 30% of your combined limit, "
+                    "always pay the Total Amount Due (never Minimum Due, which triggers 36%–45% APR), and track annual fee waiver milestones "
+                    "in SmartCard AI's Rewards tab so you don't pay a renewal fee when you're close to the spend threshold."
+                )
+            elif any(k in q_low for k in ("upi", "credit card", "debit", "which is better", "compare")):
+                answer = (
+                    "Credit cards generally beat UPI and debit cards on rewards (1.5%–10%+ cashback/points), zero-liability fraud protection, and up to 45–50 interest-free days—as long as you pay in full every month. "
+                    "Use RuPay Credit Card on UPI for small merchant QR payments without convenience fees, and direct bank UPI when a merchant adds a card surcharge."
+                )
+            else:
+                answer = (
+                    f"Here is how SmartCard AI can help with your question ('{pii_report['redacted_text'] or 'payment guidance'}'): "
+                    "for any purchase, compare instant bank discounts first, then co-branded cashback (5%–10%), then base reward points minus any convenience fees or EMI GST. "
+                    "Share a specific rupee amount and merchant anytime if you'd like an exact side-by-side rupee calculation across your wallet."
+                )
             return (
                 {
-                    "intent": ctx["intent"],
-                    "clarification_needed": True,
-                    "missing_fields": ["amount"],
+                    "intent": ctx["intent"] or "general_payment_advice",
+                    "clarification_needed": False,
                     "pii_categories_masked": pii_report["categories_masked"],
                 },
-                "Specify a purchase amount in INR (for example ₹5,000 or ₹25,000) and optional merchant so I can compute exact savings.",
+                answer,
                 [],
-                warnings,
+                [],
             )
 
         recs = await self.engine.calculate_for_purchase(

@@ -97,19 +97,19 @@ async def _user_payment_methods(db: AsyncSession, user: Optional[User]) -> list[
     return list(res.scalars().all())
 
 
+ALL_AI_PROVIDERS = ("mock", "google", "openai", "anthropic", "xai", "perplexity", "ollama")
+
+
 @router.get("/providers/status")
-async def get_provider_status(probe: bool = Query(default=False)):
+async def get_provider_status(probe: bool = Query(default=True)):
     """
-    Return truthful provider status. When `probe=true`, conducts live HTTP health checks
-    without leaking credentials or marking unverified external providers operational.
+    Return truthful provider status. Defaults to cached live HTTP health checks (60s TTL)
+    so configured API keys automatically surface as OPERATIONAL without leaking credentials.
     """
     if probe:
         import asyncio
         probed = await asyncio.gather(
-            probe_single_provider("mock", live_probe=True),
-            probe_single_provider("google", live_probe=True),
-            probe_single_provider("openai", live_probe=True),
-            probe_single_provider("ollama", live_probe=True),
+            *(probe_single_provider(p, live_probe=True) for p in ALL_AI_PROVIDERS)
         )
         providers = list(probed)
     else:
@@ -126,7 +126,7 @@ async def get_provider_status(probe: bool = Query(default=False)):
 @router.post("/providers/{provider}/verify")
 async def verify_provider_connectivity(provider: str):
     """Run an active live connection check for one AI provider without exposing API keys."""
-    if provider not in ("mock", "google", "openai", "ollama"):
+    if provider not in ALL_AI_PROVIDERS:
         raise HTTPException(status_code=400, detail=f"Unsupported provider '{provider}'.")
     return await probe_single_provider(provider, live_probe=True)
 
@@ -166,10 +166,7 @@ async def get_live_engine_status(
 
     if probe:
         probed = await asyncio.gather(
-            probe_single_provider("mock", live_probe=True),
-            probe_single_provider("google", live_probe=True),
-            probe_single_provider("openai", live_probe=True),
-            probe_single_provider("ollama", live_probe=True),
+            *(probe_single_provider(p, live_probe=True) for p in ALL_AI_PROVIDERS)
         )
         providers = list(probed)
     else:

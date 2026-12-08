@@ -84,7 +84,7 @@ export function SegmentedControl<T extends string>({
       data-layout-id={layoutId}
       data-moving={pressed || undefined}
       className={cn(
-        'segment-track smart-segment-track inline-flex max-w-full flex-nowrap overflow-x-auto no-scrollbar items-center gap-1 rounded-full p-1',
+        'segment-track smart-segment-track inline-flex max-w-full flex-nowrap overflow-x-auto no-scrollbar items-center gap-1 rounded-full p-1.5 ring-1 ring-sky-400/35 dark:ring-sky-400/30 shadow-[0_0_24px_-4px_rgba(14,165,233,0.28)] dark:shadow-[0_0_26px_-4px_rgba(56,189,248,0.32)]',
         className
       )}
       onKeyDown={(e) => {
@@ -107,7 +107,7 @@ export function SegmentedControl<T extends string>({
           aria-hidden="true"
           initial={false}
           className="smart-continuous-lens"
-          animate={{ x: lens.x, width: lens.width, scaleY: pressed && !reduceMotion ? 1.13 : 1 }}
+          animate={{ x: lens.x, width: lens.width, scaleY: pressed && !reduceMotion ? 1.15 : 1.03 }}
           transition={reduceMotion || preview ? { duration: 0 } : SPRING_SNAPPY}
         />
       )}
@@ -190,7 +190,13 @@ export function SegmentedControl<T extends string>({
                 {opt.icon}
               </span>
             )}
-            <span>{opt.label}</span>
+            <motion.span
+              animate={{ scale: selected && !reduceMotion ? 1.07 : 1 }}
+              transition={reduceMotion ? { duration: 0 } : SPRING_SNAPPY}
+              className="inline-block origin-center"
+            >
+              {opt.label}
+            </motion.span>
           </button>
         )
       })}

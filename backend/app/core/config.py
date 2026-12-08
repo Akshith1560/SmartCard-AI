@@ -30,6 +30,9 @@ class Settings(BaseSettings):
     OPENAI_API_KEY: Optional[str] = None
     GOOGLE_AI_API_KEY: Optional[str] = None
     GEMINI_API_KEY: Optional[str] = None
+    ANTHROPIC_API_KEY: Optional[str] = None
+    XAI_API_KEY: Optional[str] = None
+    PERPLEXITY_API_KEY: Optional[str] = None
     OLLAMA_BASE_URL: str = "http://localhost:11434"
     AI_PROVIDER: str = "mock"
     AI_GEMINI_MODEL: str = "gemini-3.5-flash-lite"

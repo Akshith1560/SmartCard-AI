@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useTheme } from 'next-themes'
-import { animate, motion, useMotionValue, useReducedMotion } from 'framer-motion'
+import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion } from 'framer-motion'
 import {
   Award,
   BarChart3,
@@ -364,8 +364,8 @@ export function AppShell({
 
       {/* Main Content Canvas */}
       <div className="flex-1 flex flex-col min-w-0 pb-[calc(7rem+env(safe-area-inset-bottom))] lg:pb-10">
-        {/* Clean Single-Layer Contextual Page Bar (zero second bar behind it) */}
-        <div className="sticky top-11 z-20 min-h-[54px] bg-white/80 dark:bg-[#0d1326]/80 backdrop-blur-xl border-b border-black/[0.07] dark:border-white/[0.08] px-3 sm:px-6 lg:ml-[268px] lg:px-6 py-2 flex items-center justify-between gap-2 sm:gap-4">
+        {/* Curved Floating Liquid Glass Contextual Header Pill (zero sharp rectangle or second bar) */}
+        <div className="sticky top-[52px] z-20 mx-3 lg:ml-[280px] lg:mr-5 mt-2.5 min-h-[58px] rounded-[22px] bg-white/85 dark:bg-[#0d1326]/85 backdrop-blur-2xl border border-black/[0.08] dark:border-white/[0.12] shadow-card px-4 sm:px-6 py-2 flex items-center justify-between gap-2 sm:gap-4 transition-all">
           <div className="min-w-0 flex-1 flex items-center gap-2.5">
             <LiquidSurface as="button" type="button" size="compact" fluid
               aria-label="Open navigation menu"
@@ -376,6 +376,14 @@ export function AppShell({
               <Menu className="w-4 h-4" aria-hidden="true" />
             </LiquidSurface>
             <div className="min-w-0 flex-1">
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div
+                  key={pathname}
+                  initial={reduceMotion ? false : { opacity: 0, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={reduceMotion ? undefined : { opacity: 0, y: -4 }}
+                  transition={{ duration: reduceMotion ? 0 : 0.18, ease: [0.22, 1, 0.36, 1] }}
+                >
               <div className="flex items-center gap-2 flex-wrap">
                 <h1 className="text-[15px] sm:text-title-2 font-semibold text-[rgb(var(--text-primary))] truncate">
                   {title}
@@ -396,6 +404,8 @@ export function AppShell({
                   {subtitle}
                 </p>
               )}
+                </motion.div>
+              </AnimatePresence>
             </div>
           </div>
 
@@ -459,15 +469,7 @@ export function AppShell({
               </button>
             ) : (
               <div className="flex items-center gap-1.5 sm:gap-2">
-                {isDemoModeEnabled && (
-                  <button
-                    type="button"
-                    onClick={() => void enterDemoMode()}
-                    className="hidden sm:inline-flex items-center min-h-[40px] text-xs font-medium px-3 rounded-[11px] border border-black/10 dark:border-white/[0.12] bg-black/[0.06] dark:bg-white/[0.08] text-black/80 dark:text-[rgb(var(--text-primary))] hover:bg-black/[0.1] dark:hover:bg-white/[0.14] transition-colors focus-ring whitespace-nowrap"
-                  >
-                    Try Demo
-                  </button>
-                )}
+
                 <Link
                   href="/auth"
                   aria-label="Sign in"
@@ -487,10 +489,10 @@ export function AppShell({
             ambientLight.current.style.transform = `translate3d(${event.clientX - 192}px, ${event.clientY - 192}px, 0)`
           }}>
           <div aria-hidden="true" ref={ambientLight} className="workspace-ambient-light" />
-          <div className="mx-auto w-full max-w-6xl px-3 sm:px-6 space-y-4 sm:space-y-5 min-w-0 lg:ml-[268px] lg:w-[calc(100%_-_268px)] lg:max-w-none lg:px-5">
+          <div className="w-full min-w-0 lg:pl-[268px] px-3 sm:px-6">
           {actions && <div className="sm:hidden flex flex-wrap items-center gap-2">{actions}</div>}
           {/* Page-to-page transition: the content rises in; header, sidebar and dock stay put. */}
-          <motion.div data-page-transition="" className="space-y-4 sm:space-y-5 min-w-0"
+          <motion.div data-page-transition="" className="mx-auto w-full max-w-6xl space-y-4 sm:space-y-5 min-w-0"
             initial={reduceMotion ? false : { opacity: 0.95, y: 3 }} animate={{ opacity: 1, y: 0 }}
             transition={{ duration: reduceMotion ? 0 : 0.18, ease: [0.22, 1, 0.36, 1] }}>
             {children}

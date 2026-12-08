@@ -13,6 +13,7 @@ from app.api.v1 import router as api_v1_router
 from app.core.config import settings
 from app.db.base import AsyncSessionLocal, create_all_tables, get_db
 from app.db.seed import seed_if_empty
+from app.services.offers.live_catalog import sync_live_verified_offers
 from app.middleware.security_headers import SecurityAndRateLimitMiddleware
 
 
@@ -31,6 +32,12 @@ async def lifespan(app: FastAPI):
         async with AsyncSessionLocal() as session:
             await seed_if_empty(session)
             await session.commit()
+    try:
+        async with AsyncSessionLocal() as session:
+            await sync_live_verified_offers(session)
+            await session.commit()
+    except Exception:
+        pass
     yield
 
 
