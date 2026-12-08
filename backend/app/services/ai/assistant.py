@@ -21,6 +21,7 @@ from app.services.ai.router import MultiModelRouter
 from app.services.ai.knowledge import catalog_context, financial_topic, guide_for, public_lookup, public_topic, timestamp
 from app.services.ai.shopping import shopping_intent, shopping_guidance
 from app.services.ai.shopping_search import search_products
+from app.services.ai.identity import first_party_reply, assistant_capabilities
 from app.services.recommendation.engine import RecommendationEngine, RecommendationResult
 
 
@@ -175,6 +176,11 @@ class SmartPaymentAssistant:
     ) -> tuple[str, str, list[RecommendationResult], dict]:
         history = (conversation_history or [])[-8:]
         meta = {"mode": "local", "retrieved_at": timestamp(), "sources": []}
+        local = first_party_reply(message)
+        if local is not None:
+            reply, intent = local
+            meta["mode"] = "first_party"
+            return reply, intent, [], meta
         shopping = shopping_intent(message, history)
         if shopping is not None:
             found = await search_products(*shopping) if allow_public_lookup else None
@@ -216,14 +222,11 @@ class SmartPaymentAssistant:
             meta.update(mode="financial_reference", sources=sources)
             return "\n\n".join(chunks), "financial_guidance", [], meta
 
-        if re.fullmatch(r"\s*(?:hi|hello|hey|good morning|good evening)[!.\s]*", message, re.I):
-            return "Hello! Ask about payments, a follow-up purchase, financial concepts or a public educational topic.", "general_guidance", [], meta
-
         public_answer = ""
         if allow_public_lookup:
             public_answer, sources = await public_lookup(message)
             meta.update(mode="public_reference" if sources else "public_reference_unavailable", sources=sources)
-        if use_connected_ai and settings.ASSISTANT_ENABLE_GENERATIVE and settings.AI_PROVIDER != "mock":
+        if use_connected_ai and assistant_capabilities()["connected_ai_configured"]:
             clean = public_topic(message)
             if clean:
                 routed = await self.router.route_and_generate(
