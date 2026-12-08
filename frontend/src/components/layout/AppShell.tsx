@@ -236,7 +236,7 @@ export function AppShell({
       <AppleGlobalNav mobileTitle={title} onMobileMenuClick={() => setMobileMoreOpen(true)} />
       <div className="flex-1 flex min-w-0">
       {/* Main Content Canvas */}
-      <div className="flex-1 flex flex-col min-w-0 pb-[calc(7rem+env(safe-area-inset-bottom))] lg:pb-10">
+      <div className="flex-1 flex flex-col min-w-0 pb-[calc(6.5rem+env(safe-area-inset-bottom))]">
         {/* Curved Floating Liquid Glass Contextual Header Pill (zero sharp rectangle or second bar) */}
         <div className="hidden md:flex mx-auto w-[calc(100%_-_2.5rem)] max-w-6xl mt-3 min-h-[54px] rounded-[20px] bg-white/70 dark:bg-[#0d1326]/70 border border-black/[0.06] dark:border-white/[0.09] px-5 py-2 items-center justify-between gap-4">
           <div className="min-w-0 flex-1 flex items-center gap-2.5">
@@ -378,7 +378,7 @@ export function AppShell({
       {/* Apple iOS 26 Liquid Glass Floating Mobile Dock + Detached Orb */}
       <nav
         aria-label="Mobile navigation"
-        className="lg:hidden fixed bottom-2.5 inset-x-2.5 z-30 flex items-center gap-2 max-w-[460px] mx-auto safe-pb pointer-events-none"
+        className="fixed bottom-3 inset-x-3 z-40 flex items-center gap-2.5 max-w-[470px] mx-auto safe-pb pointer-events-none"
       >
         <LiquidSurface size="compact" fluid className="smart-spatial-dock rounded-full p-1 grid grid-cols-4 flex-1 min-w-0 pointer-events-auto">
           {MOBILE_TABS.map((tab) => {
@@ -403,12 +403,19 @@ export function AppShell({
           })}
         </LiquidSurface>
         <LiquidSurface as="button" type="button" size="compact" fluid
-          onClick={() => setMobileMoreOpen(true)}
-          aria-label="More workspaces"
-          aria-expanded={mobileMoreOpen}
-          className="w-12 h-12 rounded-full flex items-center justify-center text-[rgb(var(--text-primary))] focus-ring shrink-0 pointer-events-auto"
+          onClick={() => setQuickJumpOpen(true)}
+          aria-label="Quick search"
+          className="smart-spatial-dock w-12 h-12 rounded-full flex items-center justify-center text-[rgb(var(--text-primary))] shadow-card focus-ring shrink-0 pointer-events-auto"
         >
-          <SmartSymbol name="workspaces" mode="hierarchical" className="w-[22px] h-[22px]" />
+          <SmartSymbol name="search" mode="hierarchical" className="w-[21px] h-[21px]" />
+        </LiquidSurface>
+        <LiquidSurface as="button" type="button" size="compact" fluid
+          onClick={() => setMobileMoreOpen(true)}
+          aria-label="All workspaces"
+          aria-expanded={mobileMoreOpen}
+          className="smart-spatial-dock w-12 h-12 rounded-full flex items-center justify-center text-[rgb(var(--text-primary))] shadow-card focus-ring shrink-0 pointer-events-auto"
+        >
+          <SmartSymbol name="workspaces" mode="hierarchical" className="w-[21px] h-[21px]" />
         </LiquidSurface>
       </nav>
 
@@ -471,18 +478,7 @@ export function AppShell({
         footer={
           <div className="flex items-center justify-between gap-2">
             {!user ? (
-              isDemoModeEnabled ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileMoreOpen(false)
-                    void enterDemoMode()
-                  }}
-                  className="flex-1 min-h-[40px] rounded-[11px] bg-primary-600/12 text-primary-700 dark:text-primary-300 text-xs font-semibold px-3 hover:bg-primary-600/20 focus-ring"
-                >
-                  Try Interactive Demo
-                </button>
-              ) : (
+(
                 <Link
                   href="/auth"
                   onClick={() => setMobileMoreOpen(false)}
