@@ -18,6 +18,8 @@ export type SFSymbolEffect =
   | 'rotate'
   | 'breathe'
   | 'draw'
+  | 'tilt'
+  | 'swing'
 
 interface SFSymbolProps {
   icon: LucideIcon
@@ -117,12 +119,23 @@ export function SFSymbol({
                   }
                 : effect === 'draw'
                   ? {
-                      initial: { opacity: 0.25, scale: 0.88 },
+                      initial: { opacity: 0.3, scale: 0.9 },
                       animate: { opacity: 1, scale: 1 },
-                      whileHover: { scale: 1.1 },
+                      whileHover: { scale: 1.12 },
                       transition: APPLE_SPRING_SNAPPY,
                     }
-                  : {}
+                  : effect === 'tilt'
+                    ? {
+                        whileHover: { rotateY: -18, rotateX: 10, scale: 1.12, y: -2 },
+                        whileTap: { scale: 0.93 },
+                        transition: APPLE_SPRING_BOUNCE,
+                      }
+                    : effect === 'swing'
+                      ? {
+                          whileHover: { rotate: [0, 14, -12, 8, -4, 0] },
+                          transition: { duration: 0.6, ease: 'easeInOut' as const },
+                        }
+                      : {}
 
   const modeClasses =
     renderingMode === 'hierarchical'
@@ -147,6 +160,7 @@ export function SFSymbol({
       className={cn(
         'relative inline-flex items-center justify-center shrink-0 align-middle select-none',
         effect === 'draw' && !reduceMotion && 'sf-draw-on',
+        effect === 'swing' && 'origin-top',
         modeClasses,
         tintClassName,
         className,

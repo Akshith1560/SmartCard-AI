@@ -211,20 +211,20 @@ const MEGA_MENUS: MegaMenuCategory[] = [
   },
 ]
 
-const CATEGORY_STRIP = [
-  { label: 'Smart Pay', href: '/analyse', icon: Sparkles, tint: 'from-sky-500 to-blue-600' },
-  { label: '3D Wallet', href: '/wallet', icon: Wallet, tint: 'from-indigo-500 to-violet-600' },
-  { label: 'Card Catalog', href: '/card-catalog', icon: CreditCard, tint: 'from-fuchsia-500 to-pink-600' },
-  { label: 'Live Offers', href: '/offers', icon: Tag, tint: 'from-emerald-500 to-teal-600' },
-  { label: 'EMI Intel', href: '/emi', icon: Calculator, tint: 'from-amber-500 to-orange-600' },
-  { label: 'Rewards', href: '/rewards', icon: Award, tint: 'from-rose-500 to-red-600' },
-  { label: 'Analytics', href: '/analytics', icon: BarChart3, tint: 'from-cyan-500 to-sky-600' },
-  { label: 'Trust & Proof', href: '/trust', icon: ShieldCheck, tint: 'from-teal-500 to-emerald-600' },
-  { label: 'AI Agents', href: '/ai-agents', icon: Bot, tint: 'from-purple-500 to-indigo-600' },
-  { label: 'Safety', href: '/records-safety', icon: ShieldAlert, tint: 'from-slate-600 to-zinc-800' },
+const CATEGORY_STRIP: { label: string; href: string; icon: typeof Sparkles; tint: string; effect: SFSymbolEffect }[] = [
+  { label: 'Smart Pay', href: '/analyse', icon: Sparkles, tint: 'from-sky-500 to-blue-600', effect: 'breathe' },
+  { label: '3D Wallet', href: '/wallet', icon: Wallet, tint: 'from-indigo-500 to-violet-600', effect: 'tilt' },
+  { label: 'Card Catalog', href: '/card-catalog', icon: CreditCard, tint: 'from-fuchsia-500 to-pink-600', effect: 'tilt' },
+  { label: 'Live Offers', href: '/offers', icon: Tag, tint: 'from-emerald-500 to-teal-600', effect: 'swing' },
+  { label: 'EMI Intel', href: '/emi', icon: Calculator, tint: 'from-amber-500 to-orange-600', effect: 'draw' },
+  { label: 'Rewards', href: '/rewards', icon: Award, tint: 'from-rose-500 to-red-600', effect: 'bounce' },
+  { label: 'Analytics', href: '/analytics', icon: BarChart3, tint: 'from-cyan-500 to-sky-600', effect: 'draw' },
+  { label: 'Trust & Proof', href: '/trust', icon: ShieldCheck, tint: 'from-teal-500 to-emerald-600', effect: 'draw' },
+  { label: 'AI Agents', href: '/ai-agents', icon: Bot, tint: 'from-purple-500 to-indigo-600', effect: 'breathe' },
+  { label: 'Safety', href: '/records-safety', icon: ShieldAlert, tint: 'from-slate-600 to-zinc-800', effect: 'wiggle' },
 ]
 
-const LATEST_SHELF = [
+const LATEST_SHELF: { eyebrow: string; title: string; subtitle: string; href: string; bg: string; icon: typeof Sparkles; accent: string; effect: SFSymbolEffect }[] = [
   {
     eyebrow: 'NEW ENGINE',
     title: 'Smart Pay Optimiser',
@@ -233,6 +233,7 @@ const LATEST_SHELF = [
     bg: 'from-rose-200 via-pink-100 to-rose-300 dark:from-rose-950/90 dark:via-fuchsia-950/80 dark:to-pink-900/70',
     icon: Sparkles,
     accent: 'text-rose-700 dark:text-rose-300',
+    effect: 'breathe',
   },
   {
     eyebrow: 'SPATIAL 3D',
@@ -242,15 +243,17 @@ const LATEST_SHELF = [
     bg: 'from-sky-200 via-blue-100 to-cyan-200 dark:from-sky-950/90 dark:via-blue-950/85 dark:to-cyan-900/70',
     icon: Wallet,
     accent: 'text-sky-700 dark:text-sky-300',
+    effect: 'tilt',
   },
   {
-    eyebrow: '12 GLOBAL CARDS',
+    eyebrow: '13 GLOBAL CARDS',
     title: 'Global Card Catalog',
     subtitle: 'Compare India, US, UK, Canada, Australia, Singapore & EU cards side-by-side.',
     href: '/card-catalog',
     bg: 'from-violet-200 via-purple-100 to-indigo-200 dark:from-violet-950/90 dark:via-indigo-950/85 dark:to-purple-900/70',
     icon: Globe2,
     accent: 'text-violet-700 dark:text-violet-300',
+    effect: 'rotate',
   },
   {
     eyebrow: 'LIVE VERIFIED',
@@ -260,6 +263,7 @@ const LATEST_SHELF = [
     bg: 'from-emerald-200 via-teal-100 to-green-200 dark:from-emerald-950/90 dark:via-teal-950/85 dark:to-emerald-900/70',
     icon: Tag,
     accent: 'text-emerald-700 dark:text-emerald-300',
+    effect: 'swing',
   },
   {
     eyebrow: 'TRANSPARENT MATH',
@@ -269,15 +273,17 @@ const LATEST_SHELF = [
     bg: 'from-amber-200 via-yellow-100 to-orange-200 dark:from-amber-950/90 dark:via-orange-950/80 dark:to-yellow-900/70',
     icon: Calculator,
     accent: 'text-amber-800 dark:text-amber-300',
+    effect: 'draw',
   },
   {
     eyebrow: 'MULTI-AGENT AI',
     title: 'Grounded AI Router',
-    subtitle: 'Deterministic financial math backed by Gemini & multi-tier verification.',
+    subtitle: 'Deterministic financial math backed by OpenAI, Claude, Gemini & multi-tier verification.',
     href: '/ai-agents',
     bg: 'from-cyan-200 via-sky-100 to-indigo-200 dark:from-cyan-950/90 dark:via-slate-900/90 dark:to-indigo-950/85',
     icon: Bot,
     accent: 'text-cyan-800 dark:text-cyan-300',
+    effect: 'breathe',
   },
 ]
 
@@ -464,7 +470,7 @@ export default function HomePage() {
 
         {/* Horizontal Category Icon Strip (Apple Store Product Row) */}
         <div className="mt-8 flex items-center gap-4 sm:gap-6 overflow-x-auto no-scrollbar pb-2">
-          {CATEGORY_STRIP.map((cat, idx) => {
+          {CATEGORY_STRIP.map((cat) => {
             const Icon = cat.icon
             return (
               <Link
@@ -475,7 +481,7 @@ export default function HomePage() {
                 <div
                   className={`w-14 h-14 rounded-[18px] bg-gradient-to-br ${cat.tint} text-white flex items-center justify-center shadow-md group-hover:scale-105 transition-transform duration-200`}
                 >
-                  <SFSymbol icon={Icon} scale="large" weight="medium" effect={idx % 3 === 0 ? "bounce" : idx % 3 === 1 ? "wiggle" : "draw"} />
+                  <SFSymbol icon={Icon} scale="large" weight="medium" effect={cat.effect} />
                 </div>
                 <span className="text-xs font-medium text-[rgb(var(--text-primary))] group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors whitespace-nowrap">
                   {cat.label}
@@ -513,7 +519,7 @@ export default function HomePage() {
               </div>
               <div className="flex items-end justify-between pt-6">
                 <div className={`w-14 h-14 rounded-2xl bg-white/75 dark:bg-white/10 backdrop-blur-md flex items-center justify-center ${item.accent}`}>
-                  <SFSymbol icon={Icon} scale="large" weight="semibold" effect="bounce" renderingMode="gradient" />
+                  <SFSymbol icon={Icon} scale="large" weight="semibold" effect={item.effect} renderingMode="gradient" />
                 </div>
                 <span className="w-9 h-9 rounded-full bg-white/90 dark:bg-white/15 text-[rgb(var(--text-primary))] inline-flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform">
                   <ChevronRight className="w-4 h-4" aria-hidden="true" />
