@@ -18,10 +18,9 @@ interface SegmentedControlProps<T extends string> {
   size?: 'sm' | 'md'
   className?: string
   ariaLabel?: string
-  wrap?: boolean
 }
-type Geometry = { x: number; y: number; width: number; height: number }
-type Drag<T> = { pointer: number; startX: number; startY: number; offsetX: number; offsetY: number; target: T; moved: boolean }
+type Geometry = { x: number; width: number }
+type Drag<T> = { pointer: number; start: number; offset: number; target: T; moved: boolean }
 
 /**
  * Apple HIG Segmented Control with continuous draggable spring lens and tight-width wrapping support.
@@ -34,7 +33,6 @@ export function SegmentedControl<T extends string>({
   size = 'md',
   className,
   ariaLabel = 'Segmented options',
-  wrap = false,
 }: SegmentedControlProps<T>) {
   const reduceMotion = useReducedMotion()
   const track = React.useRef<HTMLDivElement>(null)
@@ -47,7 +45,7 @@ export function SegmentedControl<T extends string>({
   const signature = options.map((o) => o.value + ':' + o.label).join('|')
   const measure = React.useCallback((key: T): Geometry | null => {
     const node = buttons.current.get(key)
-    return node ? { x: node.offsetLeft, y: node.offsetTop, width: node.offsetWidth, height: node.offsetHeight } : null
+    return node ? { x: node.offsetLeft, width: node.offsetWidth } : null
   }, [])
 
   React.useLayoutEffect(() => {
@@ -86,8 +84,7 @@ export function SegmentedControl<T extends string>({
       data-layout-id={layoutId}
       data-moving={pressed || undefined}
       className={cn(
-        'segment-track smart-segment-track inline-flex max-w-full flex-wrap items-center gap-0.5 p-1.5 ring-1 ring-sky-400/35 dark:ring-sky-400/30 shadow-[0_0_24px_-4px_rgba(14,165,233,0.28)] dark:shadow-[0_0_26px_-4px_rgba(56,189,248,0.32)]',
-        wrap ? 'rounded-[22px]' : 'sm:flex-nowrap sm:overflow-x-auto no-scrollbar rounded-[22px] sm:rounded-full',
+        'segment-track smart-segment-track my-1 inline-flex max-w-full flex-nowrap overflow-x-auto no-scrollbar items-center gap-1 rounded-full p-1.5 ring-1 ring-sky-400/35 dark:ring-sky-400/30 shadow-[0_0_20px_-4px_rgba(14,165,233,0.28)] dark:shadow-[0_0_22px_-4px_rgba(56,189,248,0.32)]',
         className
       )}
       onKeyDown={(e) => {
@@ -110,7 +107,7 @@ export function SegmentedControl<T extends string>({
           aria-hidden="true"
           initial={false}
           className="smart-continuous-lens"
-          animate={{ x: lens.x, y: lens.y, width: lens.width, height: lens.height, scaleY: reduceMotion ? 1 : pressed ? 1.15 : 1.03 }}
+          animate={{ x: lens.x, width: lens.width, scaleY: pressed && !reduceMotion ? 1.15 : 1.03 }}
           transition={reduceMotion || preview ? { duration: 0 } : SPRING_SNAPPY}
         />
       )}
@@ -134,28 +131,23 @@ export function SegmentedControl<T extends string>({
               setPressed(true)
               if (!selected || !track.current || !geometry) return
               const root = track.current
-              const rect = root.getBoundingClientRect()
-              const x = e.clientX - rect.left + root.scrollLeft
-              const y = e.clientY - rect.top + root.scrollTop
-              drag.current = { pointer: e.pointerId, startX: e.clientX, startY: e.clientY, offsetX: x - geometry.x, offsetY: y - geometry.y, target: opt.value, moved: false }
+              const x = e.clientX - root.getBoundingClientRect().left + root.scrollLeft
+              drag.current = { pointer: e.pointerId, start: e.clientX, offset: x - geometry.x, target: opt.value, moved: false }
               e.currentTarget.setPointerCapture(e.pointerId)
             }}
             onPointerMove={(e) => {
               const d = drag.current,
                 root = track.current
               if (!d || !root || d.pointer !== e.pointerId || !geometry) return
-              if (!d.moved && Math.hypot(e.clientX - d.startX, e.clientY - d.startY) < 4) return
+              if (!d.moved && Math.abs(e.clientX - d.start) < 4) return
               d.moved = true
-              const rect = root.getBoundingClientRect()
-              const x = e.clientX - rect.left + root.scrollLeft
-              const y = e.clientY - rect.top + root.scrollTop
-              const centerX = x - d.offsetX + geometry.width / 2
-              const centerY = y - d.offsetY + geometry.height / 2
+              const x = e.clientX - root.getBoundingClientRect().left + root.scrollLeft
+              const center = x - d.offset + geometry.width / 2
               let nearest = Infinity
               options.forEach((o) => {
                 const g = measure(o.value)
                 if (!g) return
-                const distance = Math.hypot(centerX - (g.x + g.width / 2), centerY - (g.y + g.height / 2))
+                const distance = Math.abs(center - g.x - g.width / 2)
                 if (distance < nearest) {
                   nearest = distance
                   d.target = o.value
@@ -163,7 +155,7 @@ export function SegmentedControl<T extends string>({
               })
               const target = measure(d.target) ?? geometry
               const width = Math.min(root.scrollWidth - 8, target.width + 10)
-              setPreview({ x: Math.max(4, Math.min(root.scrollWidth - width - 4, centerX - width / 2)), y: target.y, width, height: target.height })
+              setPreview({ x: Math.max(4, Math.min(root.scrollWidth - width - 4, center - width / 2)), width })
             }}
             onPointerUp={(e) => {
               const d = drag.current
@@ -188,7 +180,7 @@ export function SegmentedControl<T extends string>({
               onChange(opt.value)
             }}
             className={cn(
-              'segment-tab relative z-10 inline-flex min-w-0 items-center justify-center gap-1.5 font-medium rounded-full select-none focus-ring text-center leading-tight whitespace-normal sm:whitespace-nowrap cursor-pointer',
+              'segment-tab relative z-10 inline-flex shrink-0 items-center justify-center gap-1.5 font-medium rounded-full select-none focus-ring text-center leading-tight whitespace-nowrap cursor-pointer',
               size === 'sm' ? 'min-h-[36px] px-2.5 sm:px-3.5 text-[11px] sm:text-xs' : 'min-h-[38px] px-2.5 sm:px-3.5 text-xs sm:text-sm',
               selected ? 'text-[rgb(var(--text-primary))] font-semibold' : 'text-[rgb(var(--text-secondary))] hover:text-[rgb(var(--text-primary))]'
             )}

@@ -236,9 +236,9 @@ export function AppShell({
       <AppleGlobalNav mobileTitle={title} onMobileMenuClick={() => setMobileMoreOpen(true)} />
       <div className="flex-1 flex min-w-0">
       {/* Main Content Canvas */}
-      <div className="flex-1 flex flex-col min-w-0 pb-[calc(6.5rem+env(safe-area-inset-bottom))]">
+      <div className="flex-1 flex flex-col min-w-0 pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:pb-10">
         {/* Curved Floating Liquid Glass Contextual Header Pill (zero sharp rectangle or second bar) */}
-        <div className="hidden md:flex mx-auto w-[calc(100%_-_2.5rem)] max-w-6xl mt-3 min-h-[54px] rounded-[20px] bg-white/70 dark:bg-[#0d1326]/70 border border-black/[0.06] dark:border-white/[0.09] px-5 py-2 items-center justify-between gap-4">
+        <div className="hidden md:flex mx-auto w-[calc(100%_-_2.5rem)] max-w-6xl mt-3.5 mb-2 min-h-[62px] rounded-[20px] bg-white/78 dark:bg-[#0d1326]/80 backdrop-blur-xl border border-black/[0.07] dark:border-white/[0.10] shadow-sm px-6 py-3 items-center justify-between gap-4">
           <div className="min-w-0 flex-1 flex items-center gap-2.5">
             <LiquidSurface as="button" type="button" size="compact" fluid
               aria-label="Open navigation menu"
@@ -356,16 +356,35 @@ export function AppShell({
           </div>
         </div>
 
-        <main className="shell-underlay relative isolate flex-1 w-full min-w-0 py-3 sm:py-4"
+        <main className="shell-underlay relative isolate flex-1 w-full min-w-0 py-4 sm:py-6"
           onPointerMove={event => {
             if (reduceMotion || event.pointerType !== 'mouse' || !ambientLight.current) return
             ambientLight.current.style.transform = `translate3d(${event.clientX - 192}px, ${event.clientY - 192}px, 0)`
           }}>
           <div aria-hidden="true" ref={ambientLight} className="workspace-ambient-light" />
           <div className="w-full min-w-0 px-3 sm:px-6">
-          {actions && <div className="sm:hidden flex flex-wrap items-center gap-2">{actions}</div>}
+          <div className="md:hidden sticky top-2 z-30 mb-5 rounded-[20px] bg-white/86 dark:bg-[#0c1224]/88 backdrop-blur-2xl border border-black/[0.08] dark:border-white/[0.12] shadow-[0_8px_24px_-10px_rgba(15,23,42,0.18)] dark:shadow-[0_10px_28px_-10px_rgba(0,0,0,0.65)] px-4 py-3 flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-3 min-w-0">
+                <div className="min-w-0 flex-1">
+                  <h1 className="text-[16px] font-semibold tracking-tight text-[rgb(var(--text-primary))] truncate">
+                    {title}
+                  </h1>
+                  {subtitle && (
+                    <p className="text-[11px] text-[rgb(var(--text-secondary))] line-clamp-1 mt-0.5">
+                      {subtitle}
+                    </p>
+                  )}
+                </div>
+                <LiveActivityCapsule />
+              </div>
+              {actions && (
+                <div className="flex items-center justify-start overflow-x-auto no-scrollbar py-0.5">
+                  {actions}
+                </div>
+              )}
+            </div>
           {/* Page-to-page transition: the content rises in; header, sidebar and dock stay put. */}
-          <motion.div data-page-transition="" className="mx-auto w-full max-w-6xl space-y-4 sm:space-y-5 min-w-0"
+          <motion.div data-page-transition="" className="mx-auto w-full max-w-6xl space-y-5 sm:space-y-6 min-w-0"
             initial={reduceMotion ? false : { opacity: 0.95, y: 3 }} animate={{ opacity: 1, y: 0 }}
             transition={{ duration: reduceMotion ? 0 : 0.18, ease: [0.22, 1, 0.36, 1] }}>
             {children}
@@ -378,7 +397,7 @@ export function AppShell({
       {/* Apple iOS 26 Liquid Glass Floating Mobile Dock + Detached Orb */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed bottom-3 inset-x-3 z-40 flex items-center gap-2.5 max-w-[470px] mx-auto safe-pb pointer-events-none"
+        className="md:hidden fixed bottom-3 inset-x-3 z-40 flex items-center gap-2.5 max-w-[460px] mx-auto safe-pb pointer-events-none"
       >
         <LiquidSurface size="compact" fluid className="smart-spatial-dock rounded-full p-1 grid grid-cols-4 flex-1 min-w-0 pointer-events-auto">
           {MOBILE_TABS.map((tab) => {
