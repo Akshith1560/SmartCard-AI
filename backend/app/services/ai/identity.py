@@ -2,16 +2,39 @@
 from __future__ import annotations
 
 import re
+from datetime import datetime, timezone
 
 from app.core.config import settings
 from app.services.ai.router import is_provider_authorized
 
 
+_generation_day = ""
+_generation_count = 0
+
+
+def assistant_provider() -> str:
+    return (settings.ASSISTANT_GENERATIVE_PROVIDER or settings.AI_PROVIDER).strip().lower()
+
+
+def reserve_generation() -> bool:
+    """Process-local guard, not a shared billing cap. Count before calling the provider."""
+    global _generation_day, _generation_count
+    day = datetime.now(timezone.utc).date().isoformat()
+    if day != _generation_day:
+        _generation_day, _generation_count = day, 0
+    limit = max(0, min(settings.ASSISTANT_GENERATIVE_DAILY_REQUESTS, 100))
+    if not assistant_capabilities()["connected_ai_configured"] or _generation_count >= limit:
+        return False
+    _generation_count += 1
+    return True
+
+
 def assistant_capabilities() -> dict:
-    provider = settings.AI_PROVIDER.strip().lower()
+    provider = assistant_provider()
     return {
         "connected_ai_configured": bool(
             settings.ASSISTANT_ENABLE_GENERATIVE and provider not in ("", "mock")
+            and settings.ASSISTANT_GENERATIVE_DAILY_REQUESTS > 0
             and is_provider_authorized(provider)
         ),
         "shopping_search_configured": bool(

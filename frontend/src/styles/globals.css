@@ -225,10 +225,7 @@ body::before {
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background:
-    radial-gradient(42% 38% at 8% 4%, rgb(var(--ambient-a) / var(--ambient-alpha)) 0%, transparent 72%),
-    radial-gradient(38% 36% at 96% 9%, rgb(var(--ambient-b) / calc(var(--ambient-alpha) * 0.72)) 0%, transparent 74%),
-    radial-gradient(48% 42% at 76% 100%, rgb(var(--ambient-c) / calc(var(--ambient-alpha) * 0.62)) 0%, transparent 76%);
+  background: radial-gradient(115% 70% at 50% 0%, rgb(var(--accent-primary) / 0.06) 0%, transparent 78%);
 }
 
 
@@ -600,4 +597,17 @@ body {
   svg.sf-draw-on rect {
     animation: sf-stroke-draw 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
+}
+
+/* Apple Adaptive Device Safety: prevent horizontal bleed or cramped grids on any screen */
+img, video, canvas, svg {
+  max-width: 100%;
+}
+main {
+  max-width: 100vw;
+  overflow-x: clip;
+}
+@media (max-width: 640px) {
+  .text-large-title { font-size: clamp(1.5rem, 6.5vw, 2rem); }
+  .text-title-1 { font-size: clamp(1.25rem, 5.2vw, 1.5rem); }
 }

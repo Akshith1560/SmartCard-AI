@@ -164,7 +164,8 @@ html:is(.high-contrast,.reduced-transparency) .segment-track[data-moving] .smart
 }
 .smart-continuous-lens {
   position: absolute;
-  top: 0;
+  top: 4px;
+  bottom: 4px;
   left: 0;
   pointer-events: none;
   border-radius: 999px;
@@ -345,18 +346,13 @@ html:is(.high-contrast,.reduced-transparency) :is(.liquid-surface,.studio-light,
 
 .smart-color-canvas, .shell-underlay {
   background:
-    radial-gradient(ellipse at var(--canvas-x, 85%) var(--canvas-y, 12%), rgb(163 77 237 / .22), transparent min(52vw, 760px)),
-    radial-gradient(ellipse at 11% 32%, rgb(21 185 222 / .26), transparent min(65vw, 900px)),
-    radial-gradient(ellipse at 74% 71%, rgb(241 92 146 / .17), transparent min(57vw, 830px)),
+    radial-gradient(110% 75% at 50% 0%, rgb(56 152 255 / .09) 0%, rgb(139 92 246 / .04) 48%, transparent 82%),
     rgb(var(--bg-canvas));
   background-attachment: scroll;
 }
 .dark :is(.smart-color-canvas,.shell-underlay) {
   background:
-    radial-gradient(ellipse at var(--canvas-x, 86%) var(--canvas-y, 12%), rgb(168 85 247 / .38), transparent min(56vw, 780px)),
-    radial-gradient(ellipse at 12% 30%, rgb(14 165 233 / .34), transparent min(64vw, 880px)),
-    radial-gradient(ellipse at 78% 82%, rgb(236 72 153 / .28), transparent min(56vw, 800px)),
-    radial-gradient(ellipse at 42% 96%, rgb(16 185 129 / .20), transparent min(50vw, 700px)),
+    radial-gradient(120% 80% at 50% 0%, rgb(56 189 248 / .22) 0%, rgb(139 92 246 / .16) 45%, rgb(236 72 153 / .08) 72%, transparent 92%),
     rgb(var(--bg-canvas));
   background-attachment: scroll;
 }
@@ -401,25 +397,6 @@ html:is(.high-contrast,.reduced-transparency) :is(.liquid-surface,.studio-light,
     html:not(.dark):not(.high-contrast):not(.reduced-transparency) .smart-segment-track .smart-continuous-lens {
       border-color: rgb(109 145 184 / .38);
       box-shadow: inset 0 1px 2px #fff, 0 2px 7px rgb(55 89 131 / .24);
-    }
-  }
-}
-
-/* Give dark glass a visible rim without bringing back the workspace cursor glow (1af0576). */
-@media (prefers-contrast: no-preference) and (forced-colors: none) {
-  @media not (prefers-reduced-transparency: reduce) {
-    html.dark:not(.high-contrast):not(.reduced-transparency) :is(.liquid-header,.smart-spatial-header,.smart-spatial-sidebar,.smart-spatial-dock).liquid-surface[data-size] {
-      --lens-fill: rgb(21 30 46 / .86);
-      border-color: rgb(161 198 239 / .37);
-      background-image: linear-gradient(155deg, rgb(189 221 255 / .18), transparent 58%, rgb(92 130 202 / .14));
-      box-shadow: inset 0 1px 1px rgb(222 239 255 / .42), inset -1px -1px 2px rgb(151 190 236 / .17), 0 8px 24px -12px rgb(0 0 0 / .70);
-      -webkit-backdrop-filter: blur(18px) saturate(1.45);
-      backdrop-filter: var(--lens-filter) blur(18px) saturate(1.45);
-    }
-
-    html.dark:not(.high-contrast):not(.reduced-transparency) .smart-segment-track .smart-continuous-lens {
-      border-color: rgb(174 209 250 / .42);
-      box-shadow: inset 0 1px 2px rgb(217 234 255 / .40), 0 2px 7px rgb(0 0 0 / .42);
     }
   }
 }

@@ -39,6 +39,8 @@ class Settings(BaseSettings):
     AI_PII_REDACTION: bool = True
     AI_DAILY_BUDGET_INR: float = 0.0
     ASSISTANT_ENABLE_GENERATIVE: bool = False  # explicit administrator opt-in; no guarantee of free provider usage
+    ASSISTANT_GENERATIVE_PROVIDER: Optional[str] = None
+    ASSISTANT_GENERATIVE_DAILY_REQUESTS: int = 0
     ASSISTANT_SHOPPING_SEARCH_ENABLED: bool = False
     SERPAPI_API_KEY: Optional[str] = None
     ASSISTANT_SHOPPING_DAILY_REQUESTS: int = 0

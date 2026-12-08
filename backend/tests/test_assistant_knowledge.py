@@ -182,3 +182,20 @@ async def test_capabilities_no_credentials_or_live_probe(client, monkeypatch):
     assert r.json() == {"connected_ai_configured": False, "shopping_search_configured": False,
                         "public_reference_available": True}
     assert "synthetic" not in r.text
+
+
+def test_assistant_provider_override_and_daily_limit(monkeypatch):
+    from app.services.ai import identity
+    from app.core.config import settings
+    monkeypatch.setattr(settings, "AI_PROVIDER", "mock")
+    monkeypatch.setattr(settings, "ASSISTANT_GENERATIVE_PROVIDER", "google")
+    monkeypatch.setattr(settings, "ASSISTANT_ENABLE_GENERATIVE", True)
+    monkeypatch.setattr(settings, "ASSISTANT_GENERATIVE_DAILY_REQUESTS", 1)
+    monkeypatch.setattr(settings, "GEMINI_API_KEY", "synthetic-not-a-real-key")
+    monkeypatch.setattr(identity, "_generation_day", "")
+    monkeypatch.setattr(identity, "_generation_count", 0)
+    assert identity.assistant_provider() == "google"
+    assert identity.assistant_capabilities()["connected_ai_configured"]
+    assert identity.reserve_generation()
+    assert not identity.reserve_generation()
+    assert settings.AI_PROVIDER == "mock"

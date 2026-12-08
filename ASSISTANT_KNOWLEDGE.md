@@ -19,3 +19,7 @@ SerpApi Google Shopping adapter (https://serpapi.com/shopping-results) uses fixe
 ## First-party conversational awareness
 
 Identity, supported capabilities, greetings, thanks and identity/privacy questions are handled locally before purchase parsing and public retrieval. Runtime configuration is reflected by `/assistant/capabilities` using non-sensitive flags only; configured does not mean provider-tested. The chat disables connected AI controls when configuration cannot be confirmed. No new model calls, polling, secrets or infrastructure required.
+
+### Assistant-specific provider activation
+
+`ASSISTANT_GENERATIVE_PROVIDER=google` selects Gemini only for this assistant without altering the global AI_PROVIDER. Set `ASSISTANT_ENABLE_GENERATIVE=true` and a positive `ASSISTANT_GENERATIVE_DAILY_REQUESTS` to enable opt-in generation. The per-process counter limits assistant requests (not provider attempts or tokens); it resets on restart and is not a hard monetary cap. Provider-side billing controls remain necessary. No automatically triggered generation; only explicitly opted-in safe public questions are sent.
