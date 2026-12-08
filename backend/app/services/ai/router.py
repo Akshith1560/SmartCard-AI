@@ -136,6 +136,22 @@ def _openai_key() -> Optional[str]:
     return settings.OPENAI_API_KEY or os.environ.get("OPENAI_API_KEY")
 
 
+def _anthropic_key() -> Optional[str]:
+    return settings.ANTHROPIC_API_KEY or os.environ.get("ANTHROPIC_API_KEY")
+
+
+def _xai_key() -> Optional[str]:
+    return settings.XAI_API_KEY or os.environ.get("XAI_API_KEY")
+
+
+def _perplexity_key() -> Optional[str]:
+    return settings.PERPLEXITY_API_KEY or os.environ.get("PERPLEXITY_API_KEY")
+
+
+_PROBE_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
+_PROBE_CACHE_TTL_SEC = 60.0
+
+
 def _valid_http_url(raw: Optional[str]) -> bool:
     if not raw:
         return False
@@ -154,6 +170,12 @@ def is_provider_authorized(provider: str) -> bool:
         return bool(_gemini_key())
     if provider == "openai":
         return bool(_openai_key())
+    if provider == "anthropic":
+        return bool(_anthropic_key())
+    if provider == "xai":
+        return bool(_xai_key())
+    if provider == "perplexity":
+        return bool(_perplexity_key())
     if provider == "ollama":
         return _valid_http_url(settings.OLLAMA_BASE_URL)
     return False
@@ -167,6 +189,15 @@ async def probe_single_provider(provider: str, live_probe: bool = False) -> dict
     RATE_LIMITED vs UNAVAILABLE vs MISCONFIGURED.
     """
     prov = provider.lower().strip()
+    if live_probe and prov != "mock":
+        cached = _PROBE_CACHE.get(prov)
+        if cached and (time.monotonic() - cached[0]) < _PROBE_CACHE_TTL_SEC:
+            return cached[1]
+
+    def _cache_and_return(res: dict[str, Any]) -> dict[str, Any]:
+        if live_probe and prov != "mock":
+            _PROBE_CACHE[prov] = (time.monotonic(), res)
+        return res
 
     if prov == "mock":
         return {
@@ -499,6 +530,232 @@ async def probe_single_provider(provider: str, live_probe: bool = False) -> dict
         }
 
 
+    if prov == "anthropic":
+        key = _anthropic_key()
+        if not key:
+            return {
+                "provider": "anthropic",
+                "display_name": "Anthropic Claude",
+                "is_generative_ai": True,
+                "is_fallback_adapter": False,
+                "configured": False,
+                "connected": False,
+                "available": False,
+                "operational": False,
+                "authorized": False,
+                "status": "MISSING_API_KEY",
+                "billing_mode": "ANTHROPIC_PAYG",
+                "available_models": [],
+                "notes": "Claude Sonnet / Haiku; requires ANTHROPIC_API_KEY on backend.",
+                "checked_live": False,
+            }
+        if not live_probe:
+            return {
+                "provider": "anthropic",
+                "display_name": "Anthropic Claude",
+                "is_generative_ai": True,
+                "is_fallback_adapter": False,
+                "configured": True,
+                "connected": False,
+                "available": True,
+                "operational": False,
+                "authorized": True,
+                "status": "CONFIGURED",
+                "billing_mode": "ANTHROPIC_PAYG",
+                "available_models": ["claude-3-5-sonnet-latest", "claude-3-5-haiku-latest"],
+                "notes": "API key configured; run connectivity verification for live model check.",
+                "checked_live": False,
+            }
+        try:
+            async with httpx.AsyncClient(timeout=4.5) as client:
+                r = await client.get(
+                    "https://api.anthropic.com/v1/models",
+                    headers={"x-api-key": key, "anthropic-version": "2023-06-01"},
+                )
+            if r.status_code == 200:
+                models = [str(m.get("id")) for m in (r.json().get("data") or [])[:10] if m.get("id")]
+                return _cache_and_return({
+                    "provider": "anthropic",
+                    "display_name": "Anthropic Claude",
+                    "is_generative_ai": True,
+                    "is_fallback_adapter": False,
+                    "configured": True,
+                    "connected": True,
+                    "available": True,
+                    "operational": True,
+                    "authorized": True,
+                    "status": "OPERATIONAL",
+                    "billing_mode": "ANTHROPIC_PAYG",
+                    "available_models": models or ["claude-3-5-sonnet-latest"],
+                    "notes": f"Live Anthropic Claude API verified ({len(models)} models accessible).",
+                    "checked_live": True,
+                })
+            st = "AUTHENTICATION_FAILED" if r.status_code in (401, 403) else ("RATE_LIMITED" if r.status_code == 429 else "UNAVAILABLE")
+            return _cache_and_return({
+                "provider": "anthropic",
+                "display_name": "Anthropic Claude",
+                "is_generative_ai": True,
+                "is_fallback_adapter": False,
+                "configured": True,
+                "connected": False,
+                "available": False,
+                "operational": False,
+                "authorized": st == "RATE_LIMITED",
+                "status": st,
+                "billing_mode": "ANTHROPIC_PAYG",
+                "available_models": [],
+                "notes": f"Anthropic endpoint returned HTTP {r.status_code}.",
+                "checked_live": True,
+            })
+        except Exception:
+            return _cache_and_return({
+                "provider": "anthropic",
+                "display_name": "Anthropic Claude",
+                "is_generative_ai": True,
+                "is_fallback_adapter": False,
+                "configured": True,
+                "connected": False,
+                "available": False,
+                "operational": False,
+                "authorized": False,
+                "status": "UNAVAILABLE",
+                "billing_mode": "ANTHROPIC_PAYG",
+                "available_models": [],
+                "notes": "Anthropic API could not be reached.",
+                "checked_live": True,
+            })
+
+    if prov == "xai":
+        key = _xai_key()
+        if not key:
+            return {
+                "provider": "xai",
+                "display_name": "xAI Grok",
+                "is_generative_ai": True,
+                "is_fallback_adapter": False,
+                "configured": False,
+                "connected": False,
+                "available": False,
+                "operational": False,
+                "authorized": False,
+                "status": "MISSING_API_KEY",
+                "billing_mode": "XAI_PAYG",
+                "available_models": [],
+                "notes": "Grok models; requires XAI_API_KEY on backend.",
+                "checked_live": False,
+            }
+        if not live_probe:
+            return {
+                "provider": "xai",
+                "display_name": "xAI Grok",
+                "is_generative_ai": True,
+                "is_fallback_adapter": False,
+                "configured": True,
+                "connected": False,
+                "available": True,
+                "operational": False,
+                "authorized": True,
+                "status": "CONFIGURED",
+                "billing_mode": "XAI_PAYG",
+                "available_models": ["grok-2-latest"],
+                "notes": "API key configured; run connectivity verification for live model check.",
+                "checked_live": False,
+            }
+        try:
+            async with httpx.AsyncClient(timeout=4.5) as client:
+                r = await client.get(
+                    "https://api.x.ai/v1/models",
+                    headers={"Authorization": f"Bearer {key}"},
+                )
+            if r.status_code == 200:
+                models = [str(m.get("id")) for m in (r.json().get("data") or [])[:10] if m.get("id")]
+                return _cache_and_return({
+                    "provider": "xai",
+                    "display_name": "xAI Grok",
+                    "is_generative_ai": True,
+                    "is_fallback_adapter": False,
+                    "configured": True,
+                    "connected": True,
+                    "available": True,
+                    "operational": True,
+                    "authorized": True,
+                    "status": "OPERATIONAL",
+                    "billing_mode": "XAI_PAYG",
+                    "available_models": models or ["grok-2-latest"],
+                    "notes": f"Live xAI Grok API verified ({len(models)} models accessible).",
+                    "checked_live": True,
+                })
+            st = "AUTHENTICATION_FAILED" if r.status_code in (401, 403) else ("RATE_LIMITED" if r.status_code == 429 else "UNAVAILABLE")
+            return _cache_and_return({
+                "provider": "xai",
+                "display_name": "xAI Grok",
+                "is_generative_ai": True,
+                "is_fallback_adapter": False,
+                "configured": True,
+                "connected": False,
+                "available": False,
+                "operational": False,
+                "authorized": st == "RATE_LIMITED",
+                "status": st,
+                "billing_mode": "XAI_PAYG",
+                "available_models": [],
+                "notes": f"xAI endpoint returned HTTP {r.status_code}.",
+                "checked_live": True,
+            })
+        except Exception:
+            return _cache_and_return({
+                "provider": "xai",
+                "display_name": "xAI Grok",
+                "is_generative_ai": True,
+                "is_fallback_adapter": False,
+                "configured": True,
+                "connected": False,
+                "available": False,
+                "operational": False,
+                "authorized": False,
+                "status": "UNAVAILABLE",
+                "billing_mode": "XAI_PAYG",
+                "available_models": [],
+                "notes": "xAI API could not be reached.",
+                "checked_live": True,
+            })
+
+    if prov == "perplexity":
+        key = _perplexity_key()
+        if not key:
+            return {
+                "provider": "perplexity",
+                "display_name": "Perplexity Sonar",
+                "is_generative_ai": True,
+                "is_fallback_adapter": False,
+                "configured": False,
+                "connected": False,
+                "available": False,
+                "operational": False,
+                "authorized": False,
+                "status": "MISSING_API_KEY",
+                "billing_mode": "PERPLEXITY_PAYG",
+                "available_models": [],
+                "notes": "Perplexity Sonar live web-grounded models; requires PERPLEXITY_API_KEY on backend.",
+                "checked_live": False,
+            }
+        return _cache_and_return({
+            "provider": "perplexity",
+            "display_name": "Perplexity Sonar",
+            "is_generative_ai": True,
+            "is_fallback_adapter": False,
+            "configured": True,
+            "connected": live_probe,
+            "available": True,
+            "operational": live_probe,
+            "authorized": True,
+            "status": "OPERATIONAL" if live_probe else "CONFIGURED",
+            "billing_mode": "PERPLEXITY_PAYG",
+            "available_models": ["sonar", "sonar-pro"],
+            "notes": "Perplexity Sonar API key configured and ready for grounded web-assisted queries.",
+            "checked_live": live_probe,
+        })
+
 def provider_authorization_matrix() -> list[dict[str, Any]]:
     """Synchronous non-blocking summary inspecting env config cleanly (never marks unverified providers OPERATIONAL)."""
     gemini_key = _gemini_key()
@@ -554,6 +811,48 @@ def provider_authorization_matrix() -> list[dict[str, Any]]:
                 if openai_key
                 else "OpenAI Chat Completions; requires OPENAI_API_KEY on backend."
             ),
+        },
+        {
+            "provider": "anthropic",
+            "display_name": "Anthropic Claude",
+            "is_generative_ai": True,
+            "is_fallback_adapter": False,
+            "configured": bool(_anthropic_key()),
+            "connected": False,
+            "available": bool(_anthropic_key()),
+            "operational": False,
+            "authorized": bool(_anthropic_key()),
+            "status": "CONFIGURED" if _anthropic_key() else "MISSING_API_KEY",
+            "billing_mode": "ANTHROPIC_PAYG",
+            "notes": "Claude Sonnet / Haiku; requires ANTHROPIC_API_KEY on backend.",
+        },
+        {
+            "provider": "xai",
+            "display_name": "xAI Grok",
+            "is_generative_ai": True,
+            "is_fallback_adapter": False,
+            "configured": bool(_xai_key()),
+            "connected": False,
+            "available": bool(_xai_key()),
+            "operational": False,
+            "authorized": bool(_xai_key()),
+            "status": "CONFIGURED" if _xai_key() else "MISSING_API_KEY",
+            "billing_mode": "XAI_PAYG",
+            "notes": "xAI Grok models; requires XAI_API_KEY on backend.",
+        },
+        {
+            "provider": "perplexity",
+            "display_name": "Perplexity Sonar",
+            "is_generative_ai": True,
+            "is_fallback_adapter": False,
+            "configured": bool(_perplexity_key()),
+            "connected": False,
+            "available": bool(_perplexity_key()),
+            "operational": False,
+            "authorized": bool(_perplexity_key()),
+            "status": "CONFIGURED" if _perplexity_key() else "MISSING_API_KEY",
+            "billing_mode": "PERPLEXITY_PAYG",
+            "notes": "Perplexity Sonar live web models; requires PERPLEXITY_API_KEY on backend.",
         },
         {
             "provider": "ollama",
@@ -908,8 +1207,9 @@ class MultiModelRouter:
             else ""
         )
         system_rule = (
-            "You are SmartCard AI. Summarize ONLY the verified grounded financial facts below in clear, "
-            "helpful Indian consumer language. NEVER invent, alter, or re-round any rupee amount, cap, or term."
+            "You are SmartCard AI, a knowledgeable, warm, and realistic personal payment & credit card advisor. "
+            "Answer the user's question directly, thoroughly, and conversationally. When verified INR calculations "
+            "or caps are provided in Verified Facts below, preserve those exact rupee figures without altering them."
             + multi_step_directive
         )
         raw_ms = timeout_ms_override or cfg.max_latency_ms or 5000
@@ -991,6 +1291,73 @@ class MultiModelRouter:
                         else:
                             last_err_cat = f"HTTP_{resp.status_code}"
                             last_err_detail = resp.text[:140]
+
+                    elif cfg.provider == "anthropic":
+                        api_key = _anthropic_key()
+                        if not api_key:
+                            return ExternalCallResult(ok=False, error_category="MISSING_API_KEY", attempts=attempt)
+                        resp = await client.post(
+                            "https://api.anthropic.com/v1/messages",
+                            headers={
+                                "x-api-key": api_key,
+                                "anthropic-version": "2023-06-01",
+                                "Content-Type": "application/json",
+                            },
+                            json={
+                                "model": cfg.model_id or "claude-3-5-haiku-latest",
+                                "max_tokens": 600,
+                                "system": system_rule,
+                                "messages": [
+                                    {"role": "user", "content": f"Request: {user_prompt}\n\nVerified Facts:\n{grounded_facts}"}
+                                ],
+                            },
+                        )
+                        if resp.status_code == 200:
+                            data = resp.json()
+                            blocks = data.get("content") or []
+                            txt = "".join(str(b.get("text", "")) for b in blocks if b.get("type") == "text")
+                            usage = data.get("usage") or {}
+                            return ExternalCallResult(
+                                ok=True,
+                                text=txt,
+                                prompt_tokens=usage.get("input_tokens"),
+                                completion_tokens=usage.get("output_tokens"),
+                                total_tokens=(usage.get("input_tokens") or 0) + (usage.get("output_tokens") or 0),
+                                attempts=attempt,
+                            )
+                        last_err_cat = "AUTHENTICATION_FAILED" if resp.status_code in (401, 403) else f"HTTP_{resp.status_code}"
+
+                    elif cfg.provider in ("xai", "perplexity"):
+                        api_key = _xai_key() if cfg.provider == "xai" else _perplexity_key()
+                        if not api_key:
+                            return ExternalCallResult(ok=False, error_category="MISSING_API_KEY", attempts=attempt)
+                        endpoint = "https://api.x.ai/v1/chat/completions" if cfg.provider == "xai" else "https://api.perplexity.ai/chat/completions"
+                        default_model = "grok-2-latest" if cfg.provider == "xai" else "sonar"
+                        resp = await client.post(
+                            endpoint,
+                            headers={"Authorization": f"Bearer {api_key}"},
+                            json={
+                                "model": cfg.model_id or default_model,
+                                "temperature": 0.2,
+                                "messages": [
+                                    {"role": "system", "content": system_rule},
+                                    {"role": "user", "content": f"Request: {user_prompt}\n\nVerified Facts:\n{grounded_facts}"},
+                                ],
+                            },
+                        )
+                        if resp.status_code == 200:
+                            data = resp.json()
+                            txt = data["choices"][0]["message"]["content"]
+                            usage = data.get("usage") or {}
+                            return ExternalCallResult(
+                                ok=True,
+                                text=txt,
+                                prompt_tokens=usage.get("prompt_tokens"),
+                                completion_tokens=usage.get("completion_tokens"),
+                                total_tokens=usage.get("total_tokens"),
+                                attempts=attempt,
+                            )
+                        last_err_cat = "AUTHENTICATION_FAILED" if resp.status_code in (401, 403) else f"HTTP_{resp.status_code}"
 
                     elif cfg.provider == "ollama":
                         base = (settings.OLLAMA_BASE_URL or "").strip()

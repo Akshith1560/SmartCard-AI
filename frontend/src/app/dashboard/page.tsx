@@ -153,7 +153,7 @@ export default function DashboardPage() {
               Guest mode · Personal metrics need sign-in
             </p>
             <p className="text-footnote text-[rgb(var(--text-secondary))]">
-              Sign in to load your own savings ledger, wallet cards and missed-savings breakdown. The sample account is available on non-production servers only.
+              Sign in to load your live savings ledger, wallet cards, and personalised fee-waiver breakdown.
             </p>
           </div>
           <div className="flex items-center gap-2 flex-wrap shrink-0">
