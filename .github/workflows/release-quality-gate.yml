@@ -1,0 +1,50 @@
+name: Automated Release Quality Gate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  release-quality-gate:
+    name: Full-Stack Release Quality Gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: TypeScript & ESLint check
+        working-directory: frontend
+        run: |
+          npx tsc --noEmit
+          npm run lint
+
+      - name: Production Next.js build
+        working-directory: frontend
+        run: npm run build
+
+      - name: Run Automated Release Quality Gate (Hydration, WebKit, Chromium, Engines)
+        working-directory: frontend
+        run: node scripts/quality-gate.mjs
+
+      - name: Verify Backend Python syntax & middleware
+        run: python3 -m py_compile backend/app/main.py
+
+      - name: Live Backend Latency Benchmark (informational)
+        continue-on-error: true
+        run: |
+          curl -sS -o /dev/null -w "Health TTFB: %{time_starttransfer}s | Total: %{time_total}s | HTTP %{http_code}\n" https://backend-production-2a4c75aa.up.railway.app/health
+          curl -sS -o /dev/null -w "Ready  TTFB: %{time_starttransfer}s | Total: %{time_total}s | HTTP %{http_code}\n" https://backend-production-2a4c75aa.up.railway.app/health/ready

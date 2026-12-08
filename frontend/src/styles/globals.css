@@ -612,3 +612,27 @@ main {
   .text-large-title { font-size: clamp(1.5rem, 6.5vw, 2rem); }
   .text-title-1 { font-size: clamp(1.25rem, 5.2vw, 1.5rem); }
 }
+
+/* Adaptive Rendering Engine tiers + WebKit iOS Safari polish */
+@supports (min-height: 100dvh) {
+  body, .min-h-screen {
+    min-height: 100dvh;
+  }
+}
+@supports (-webkit-touch-callout: none) {
+  input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: max(16px, 1em);
+  }
+}
+html[data-render-tier="balanced"] .workspace-ambient-light {
+  display: none !important;
+}
+html[data-render-tier="lite"] .workspace-ambient-light {
+  display: none !important;
+}
+html[data-render-tier="lite"] :is(.backdrop-blur-2xl, .backdrop-blur-3xl) {
+  -webkit-backdrop-filter: blur(10px) saturate(1.2) !important;
+  backdrop-filter: blur(10px) saturate(1.2) !important;
+}
