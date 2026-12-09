@@ -7,6 +7,7 @@ import { useTheme } from 'next-themes'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import {
   ArrowRight,
+  ChevronLeft,
   Moon,
   Search,
   Sparkles,
@@ -247,6 +248,9 @@ export function AppleGlobalNav({
   const [mounted, setMounted] = useState(false)
   const [activeMenu, setActiveMenu] = useState<string | null>(null)
   const [searchOpen, setSearchOpen] = useState(false)
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [mobileCategoryId, setMobileCategoryId] = useState<string | null>(null)
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -278,6 +282,9 @@ export function AppleGlobalNav({
   useEffect(() => {
     setActiveMenu(null)
     setSearchOpen(false)
+    setMobileMenuOpen(false)
+    setMobileCategoryId(null)
+    setMobileSearchOpen(false)
   }, [pathname])
 
   useEffect(() => {
@@ -285,6 +292,9 @@ export function AppleGlobalNav({
       if (e.key === 'Escape') {
         setActiveMenu(null)
         setSearchOpen(false)
+        setMobileMenuOpen(false)
+        setMobileCategoryId(null)
+        setMobileSearchOpen(false)
       }
     }
     window.addEventListener('keydown', onKey)
@@ -322,6 +332,225 @@ export function AppleGlobalNav({
 
   return (
     <>
+      {/* Apple.com-exact Mobile Global Top Bar (Phones Only: md:hidden) */}
+      <header className="md:hidden sticky top-0 inset-x-0 z-50 h-12 px-4 flex items-center justify-between bg-white/88 dark:bg-[#0b0f1c]/88 backdrop-blur-2xl border-b border-black/[0.06] dark:border-white/[0.08]">
+        <Link href="/" className="flex items-center gap-2 focus-ring rounded-lg py-1">
+          <span className="w-6 h-6 rounded-[7px] gradient-primary flex items-center justify-center text-white shadow-sm">
+            <SFSymbol icon={Sparkles} scale="small" effect="bounce" />
+          </span>
+          <span className="font-semibold text-[14px] tracking-tight text-[rgb(var(--text-primary))]">
+            SmartCard AI
+          </span>
+        </Link>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            aria-label="Search SmartCard AI"
+            onClick={() => {
+              setMobileMenuOpen(false)
+              setMobileCategoryId(null)
+              setMobileSearchOpen(true)
+            }}
+            className="w-10 h-10 rounded-full inline-flex items-center justify-center text-[rgb(var(--text-primary))] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] focus-ring"
+          >
+            <Search className="w-[18px] h-[18px]" strokeWidth={1.8} />
+          </button>
+          <button
+            type="button"
+            aria-label="Toggle appearance"
+            onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
+            className="w-10 h-10 rounded-full inline-flex items-center justify-center text-[rgb(var(--text-primary))] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] focus-ring"
+          >
+            <SFSymbol icon={Moon} replaceIcon={Sun} replaced={mounted && resolvedTheme === 'dark'} scale="small" effect="rotate" />
+          </button>
+          <Link
+            href="/auth"
+            aria-label="Account"
+            className="w-10 h-10 rounded-full inline-flex items-center justify-center text-[rgb(var(--text-primary))] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] focus-ring"
+          >
+            <User className="w-[18px] h-[18px]" strokeWidth={1.8} />
+          </Link>
+          <button
+            type="button"
+            aria-label="Open menu"
+            aria-expanded={mobileMenuOpen}
+            onClick={() => {
+              setMobileSearchOpen(false)
+              setMobileCategoryId(null)
+              setMobileMenuOpen(true)
+            }}
+            className="w-10 h-10 rounded-full inline-flex items-center justify-center text-[rgb(var(--text-primary))] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] focus-ring"
+          >
+            <svg className="w-[18px] h-[18px]" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+              <path d="M2.5 6h13M2.5 12h13" />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      {/* Apple.com-exact Full-Screen Mobile Drill-Down Menu (Phones Only: md:hidden) */}
+      <AnimatePresence>
+        {mobileMenuOpen && (
+          <motion.div
+            key="apple-mobile-menu"
+            initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
+            transition={{ duration: reduceMotion ? 0 : 0.24, ease: APPLE_EASE }}
+            className="md:hidden fixed inset-0 z-[70] bg-white dark:bg-[#090d1a] flex flex-col overflow-y-auto"
+          >
+            <div className="h-12 px-4 flex items-center justify-between shrink-0">
+              {mobileCategoryId ? (
+                <button
+                  type="button"
+                  aria-label="Back to menu"
+                  onClick={() => setMobileCategoryId(null)}
+                  className="w-10 h-10 -ml-2 rounded-full inline-flex items-center justify-center text-[rgb(var(--text-primary))] focus-ring"
+                >
+                  <ChevronLeft className="w-6 h-6" strokeWidth={1.8} />
+                </button>
+              ) : (
+                <span />
+              )}
+              <button
+                type="button"
+                aria-label="Close menu"
+                onClick={() => {
+                  setMobileMenuOpen(false)
+                  setMobileCategoryId(null)
+                }}
+                className="w-10 h-10 -mr-2 rounded-full inline-flex items-center justify-center text-[rgb(var(--text-primary))] focus-ring"
+              >
+                <X className="w-6 h-6" strokeWidth={1.7} />
+              </button>
+            </div>
+
+            <div className="flex-1 px-10 pt-3 pb-12">
+              <AnimatePresence mode="wait" initial={false}>
+                {!mobileCategoryId ? (
+                  <motion.ul
+                    key="mobile-root-cats"
+                    initial={reduceMotion ? { opacity: 1 } : { opacity: 0, x: -16 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={reduceMotion ? { opacity: 0 } : { opacity: 0, x: -16 }}
+                    transition={{ duration: reduceMotion ? 0 : 0.2, ease: APPLE_EASE }}
+                    className="space-y-3"
+                  >
+                    {APPLE_NAV_CATEGORIES.map((cat) => (
+                      <li key={cat.id}>
+                        <button
+                          type="button"
+                          onClick={() => setMobileCategoryId(cat.id)}
+                          className="w-full text-left py-1 text-[28px] leading-tight font-semibold tracking-[-0.02em] text-[rgb(var(--text-primary))] active:opacity-60"
+                        >
+                          {cat.label}
+                        </button>
+                      </li>
+                    ))}
+                  </motion.ul>
+                ) : (
+                  (() => {
+                    const selectedCat = APPLE_NAV_CATEGORIES.find((c) => c.id === mobileCategoryId)
+                    if (!selectedCat) return null
+                    return (
+                      <motion.div
+                        key={`mobile-sub-${selectedCat.id}`}
+                        initial={reduceMotion ? { opacity: 1 } : { opacity: 0, x: 20 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        exit={reduceMotion ? { opacity: 0 } : { opacity: 0, x: 20 }}
+                        transition={{ duration: reduceMotion ? 0 : 0.2, ease: APPLE_EASE }}
+                        className="space-y-7"
+                      >
+                        {selectedCat.columns.map((col, idx) => (
+                          <div key={col.heading} className="space-y-2.5">
+                            {idx > 0 && (
+                              <p className="text-[13px] font-medium text-[rgb(var(--text-tertiary))]">
+                                {col.heading}
+                              </p>
+                            )}
+                            <ul className="space-y-2">
+                              {col.links.map((item) => (
+                                <li key={item.href + item.label}>
+                                  <Link
+                                    href={item.href}
+                                    onClick={() => {
+                                      setMobileMenuOpen(false)
+                                      setMobileCategoryId(null)
+                                    }}
+                                    className={
+                                      col.large
+                                        ? 'block py-0.5 text-[26px] leading-snug font-semibold tracking-[-0.02em] text-[rgb(var(--text-primary))]'
+                                        : 'block py-0.5 text-[16px] font-semibold text-[rgb(var(--text-primary))]/90'
+                                    }
+                                  >
+                                    {item.label}
+                                  </Link>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        ))}
+                      </motion.div>
+                    )
+                  })()
+                )}
+              </AnimatePresence>
+            </div>
+          </motion.div>
+        )}
+
+        {mobileSearchOpen && (
+          <motion.div
+            key="apple-mobile-search"
+            initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
+            transition={{ duration: reduceMotion ? 0 : 0.22, ease: APPLE_EASE }}
+            className="md:hidden fixed inset-0 z-[70] bg-white dark:bg-[#090d1a] flex flex-col overflow-y-auto"
+          >
+            <div className="h-12 px-4 flex items-center justify-end shrink-0">
+              <button
+                type="button"
+                aria-label="Close search"
+                onClick={() => setMobileSearchOpen(false)}
+                className="w-10 h-10 -mr-2 rounded-full inline-flex items-center justify-center text-[rgb(var(--text-primary))] focus-ring"
+              >
+                <X className="w-6 h-6" strokeWidth={1.7} />
+              </button>
+            </div>
+            <div className="px-7 pt-2 pb-12 space-y-6">
+              <div className="relative flex items-center">
+                <Search className="w-5 h-5 text-[rgb(var(--text-tertiary))] shrink-0 mr-3" />
+                <input
+                  autoFocus
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search SmartCard AI"
+                  className="w-full bg-transparent py-2 text-[22px] font-semibold tracking-tight text-[rgb(var(--text-primary))] placeholder:text-[rgb(var(--text-tertiary))] focus:outline-none"
+                />
+              </div>
+              <div className="space-y-3">
+                <p className="text-[13px] font-medium text-[rgb(var(--text-tertiary))]">Quick Links</p>
+                <ul className="space-y-2.5">
+                  {searchItems.slice(0, 8).map((item) => (
+                    <li key={item.label + item.href}>
+                      <Link
+                        href={item.href}
+                        onClick={() => setMobileSearchOpen(false)}
+                        className="flex items-center gap-3 py-1 text-[16px] font-medium text-[rgb(var(--text-primary))]"
+                      >
+                        <ArrowRight className="w-4 h-4 text-[rgb(var(--text-tertiary))] shrink-0" />
+                        <span>{item.label}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       <div
         className="hidden md:block sticky top-0 inset-x-0 z-50 px-3 sm:px-6 pt-2.5 pointer-events-none"
         onMouseEnter={clearCloseTimer}

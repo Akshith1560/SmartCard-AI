@@ -352,7 +352,7 @@ export function AppShell({
           }}>
           <div aria-hidden="true" ref={ambientLight} className="workspace-ambient-light" />
           <div className="w-full min-w-0 px-3 sm:px-6">
-          <div className="md:hidden sticky top-2 z-30 mb-5 rounded-[22px] apple-glass-header-rim bg-white/86 dark:bg-[#0c1224]/88 backdrop-blur-2xl px-4 py-3 flex flex-col gap-3">
+          <div className="md:hidden relative z-30 mb-4 rounded-[22px] apple-glass-header-rim bg-white/86 dark:bg-[#0c1224]/88 backdrop-blur-2xl px-4 py-3 flex flex-col gap-2.5">
               <div className="flex items-center justify-between gap-3 min-w-0">
                 <div className="min-w-0 flex-1">
                   <h1 className="text-[16px] font-semibold tracking-tight text-[rgb(var(--text-primary))] truncate">

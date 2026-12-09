@@ -62,6 +62,7 @@ export function SegmentedControl<T extends string>({
   wrap = false,
 }: SegmentedControlProps<T>) {
   const reduceMotion = useReducedMotion()
+  const scrollContainer = React.useRef<HTMLDivElement>(null)
   const track = React.useRef<HTMLDivElement>(null)
   const buttons = React.useRef(new Map<T, HTMLButtonElement>())
   const drag = React.useRef<Drag<T> | null>(null)
@@ -106,14 +107,13 @@ export function SegmentedControl<T extends string>({
     observer.observe(root)
     buttons.current.forEach((node) => observer.observe(node))
     const node = buttons.current.get(value)
-    if (node && !wrap && root.scrollWidth > root.clientWidth + 2) {
-      const left = node.offsetLeft
-      if (left < root.scrollLeft || left + node.offsetWidth > root.scrollLeft + root.clientWidth) {
-        root.scrollTo({
-          left: Math.max(0, left - (root.clientWidth - node.offsetWidth) / 2),
-          behavior: reduceMotion ? 'auto' : 'smooth',
-        })
-      }
+    const scroller = scrollContainer.current
+    if (node && scroller && !wrap && scroller.scrollWidth > scroller.clientWidth + 2) {
+      const targetLeft = Math.max(0, node.offsetLeft - (scroller.clientWidth - node.offsetWidth) / 2)
+      scroller.scrollTo({
+        left: targetLeft,
+        behavior: reduceMotion ? 'auto' : 'smooth',
+      })
     }
     return () => observer.disconnect()
   }, [value, signature, measure, reduceMotion, wrap])
@@ -139,7 +139,7 @@ export function SegmentedControl<T extends string>({
 
   const lens = preview ?? geometry
   const isBloated = !reduceMotion && (draggingSelected || gliding || Boolean(preview))
-  const needsScroll = !wrap && trackSize.width > 0 && track.current ? track.current.scrollWidth > track.current.clientWidth + 2 : false
+  const needsScroll = !wrap && trackSize.width > 0 && scrollContainer.current ? scrollContainer.current.scrollWidth > scrollContainer.current.clientWidth + 2 : false
 
   // Full Apple iOS 26 Liquid Glass bloom: swells +8px vertically & horizontally above/below
   // the track while moving or dragging, then settles flush to the track edges at rest.
@@ -150,13 +150,14 @@ export function SegmentedControl<T extends string>({
   const lensW = lens ? lens.width + bloatX * 2 : 0
   const lensH = lens ? lens.height + bloatY * 2 : 0
 
-  const tabPadding = size === 'sm' ? 'min-h-[38px] px-4 text-xs' : 'min-h-[42px] px-4 text-sm'
+  const tabPadding = size === 'sm' ? 'min-h-[36px] md:min-h-[38px] px-3 md:px-4 text-xs' : 'min-h-[36px] md:min-h-[42px] px-3 md:px-4 text-xs md:text-sm'
 
   return (
     <div
+      ref={scrollContainer}
       className={cn(
-        'flex max-w-full py-3.5 px-3',
-        needsScroll ? 'overflow-x-auto no-scrollbar justify-start sm:justify-center' : 'justify-center overflow-visible',
+        'flex w-full max-w-full py-3.5 px-3 max-md:overflow-x-auto max-md:no-scrollbar max-md:scroll-smooth',
+        needsScroll ? 'overflow-x-auto no-scrollbar justify-start md:justify-center' : 'max-md:justify-start md:justify-center md:overflow-visible',
         className
       )}
     >
