@@ -29,6 +29,8 @@ import {
   X,
 } from 'lucide-react'
 import { AppleGlobalNav } from '@/components/layout/AppleGlobalNav'
+import { Interactive3DHeroStage } from '@/components/spatial/Interactive3DHeroStage'
+import { InteractiveTiltCard } from '@/components/spatial/InteractiveTiltCard'
 import { SFSymbol, type SFSymbolEffect } from '@/components/ui/SFSymbol'
 import { cards as CATALOG_CARDS } from '@/app/card-catalog/cards'
 
@@ -417,11 +419,11 @@ export default function HomePage() {
         </div>
       </div>
 
-      {/* Apple Store Hero: Bold Left Title + Right Specialist Quick-Help */}
+      {/* Colourful Interactive 3D Hero Showcase */}
       <section className="max-w-7xl mx-auto px-4 sm:px-8 pt-8 sm:pt-12 pb-6">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
-          <div className="space-y-2.5">
-            <div className="inline-flex items-center gap-2 rounded-full px-3 py-1 text-[11px] font-semibold hairline-border bg-[rgb(var(--bg-surface)/0.85)]">
+        <div className="grid grid-cols-1 lg:grid-cols-12 items-center gap-8 lg:gap-10">
+          <div className="lg:col-span-6 space-y-5">
+            <div className="inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[11px] font-semibold hairline-border bg-[rgb(var(--bg-surface)/0.85)] shadow-sm">
               <span
                 className={`w-2 h-2 rounded-full ${
                   liveStatus === 'live'
@@ -439,32 +441,58 @@ export default function HomePage() {
                     : 'SmartCard AI Platform'}
               </span>
             </div>
+
             <h1 className="text-[clamp(38px,5.2vw,64px)] font-semibold leading-[1.03] tracking-[-0.045em]">
-              <span className="bg-gradient-to-r from-sky-600 via-indigo-600 to-fuchsia-600 dark:from-sky-400 dark:via-indigo-400 dark:to-fuchsia-400 bg-clip-text text-transparent">
+              <span className="bg-gradient-to-r from-sky-500 via-violet-600 to-fuchsia-500 dark:from-sky-400 dark:via-violet-400 dark:to-fuchsia-400 bg-clip-text text-transparent">
                 SmartCard AI.
               </span>{' '}
-              <span className="text-[rgb(var(--text-secondary))]">
+              <span className="text-[rgb(var(--text-primary))]">
                 The smartest way to pay with every card.
               </span>
             </h1>
-          </div>
 
-          <div className="shrink-0 space-y-2.5 text-sm">
-            <p className="font-semibold text-[rgb(var(--text-primary))]">Need payment guidance?</p>
-            <div className="flex flex-col gap-1.5">
+            <p className="text-sm sm:text-base text-[rgb(var(--text-secondary))] max-w-xl leading-relaxed">
+              Tilt, flip, and compare your cards in interactive 3D. Get instant rupee-exact cashback routing, No-Cost EMI truth audits, and verified bank offers with zero CVV collection.
+            </p>
+
+            {/* Colourful Interactive Primary CTAs */}
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <Link
+                href="/analyse"
+                className="inline-flex items-center gap-2 px-5 min-h-[46px] rounded-full bg-gradient-to-r from-sky-500 via-indigo-600 to-fuchsia-600 hover:brightness-110 text-white text-sm font-semibold shadow-[0_12px_28px_-8px_rgba(99,102,241,0.65)] transition-all hover:-translate-y-0.5 focus-ring"
+              >
+                <Sparkles className="w-4 h-4" aria-hidden="true" />
+                <span>Launch Smart Pay</span>
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </Link>
+              <Link
+                href="/wallet"
+                className="inline-flex items-center gap-2 px-5 min-h-[46px] rounded-full hairline-border bg-[rgb(var(--bg-surface)/0.9)] hover:bg-[rgb(var(--bg-surface))] text-sm font-semibold text-[rgb(var(--text-primary))] shadow-sm transition-all hover:-translate-y-0.5 focus-ring"
+              >
+                <Wallet className="w-4 h-4 text-indigo-500 dark:text-indigo-400" aria-hidden="true" />
+                <span>Open 3D Wallet</span>
+              </Link>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-xs font-medium text-[rgb(var(--text-secondary))]">
               <Link
                 href="/ai-agents"
-                className="inline-flex items-center gap-1 text-primary-600 dark:text-primary-400 font-medium hover:underline"
+                className="inline-flex items-center gap-1 text-primary-600 dark:text-primary-400 hover:underline"
               >
                 Ask an AI Specialist <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
               </Link>
               <Link
                 href="/card-catalog"
-                className="inline-flex items-center gap-1 text-primary-600 dark:text-primary-400 font-medium hover:underline"
+                className="inline-flex items-center gap-1 text-primary-600 dark:text-primary-400 hover:underline"
               >
-                Explore 12 Global Cards <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+                Explore 13 Global Cards <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
               </Link>
             </div>
+          </div>
+
+          {/* Right: Live 3D Interactive Credit Card Stage */}
+          <div className="lg:col-span-6">
+            <Interactive3DHeroStage />
           </div>
         </div>
 
@@ -501,10 +529,14 @@ export default function HomePage() {
         {LATEST_SHELF.map((item) => {
           const Icon = item.icon
           return (
-            <Link
+            <InteractiveTiltCard
               key={item.title}
+              className="snap-start rounded-[26px]"
+              glareColor="rgba(255, 255, 255, 0.34)"
+            >
+            <Link
               href={item.href}
-              className={`snap-start shrink-0 w-[290px] sm:w-[340px] min-h-[340px] rounded-[26px] p-6 bg-gradient-to-br ${item.bg} hairline-border flex flex-col justify-between group hover:-translate-y-1 transition-all duration-200 shadow-card focus-ring`}
+              className={`w-[84vw] max-w-[320px] sm:w-[340px] sm:max-w-none min-h-[310px] sm:min-h-[340px] rounded-[26px] p-6 bg-gradient-to-br ${item.bg} hairline-border flex flex-col justify-between group transition-all duration-200 shadow-card focus-ring`}
             >
               <div className="space-y-2">
                 <p className="text-[11px] font-bold uppercase tracking-wider opacity-75">
@@ -526,6 +558,7 @@ export default function HomePage() {
                 </span>
               </div>
             </Link>
+            </InteractiveTiltCard>
           )
         })}
       </CarouselShelf>
@@ -537,9 +570,13 @@ export default function HomePage() {
         headingRest="Verified issuer benefits, fees & live terms."
       >
         {CATALOG_CARDS.slice(0, 8).map((card) => (
-          <div
+          <InteractiveTiltCard
             key={card.id}
-            className="snap-start shrink-0 w-[275px] sm:w-[300px] rounded-[26px] p-5 bg-[rgb(var(--bg-surface))] hairline-border data-card flex flex-col justify-between gap-4 shadow-card"
+            className="snap-start rounded-[26px]"
+            glareColor="rgba(125, 211, 252, 0.24)"
+          >
+          <div
+            className="w-[80vw] max-w-[290px] sm:w-[300px] sm:max-w-none rounded-[26px] p-5 bg-[rgb(var(--bg-surface))] hairline-border data-card flex flex-col justify-between gap-4 shadow-card"
           >
             <div className="space-y-3">
               {/* Metallic Card Swatch Preview */}
@@ -595,6 +632,7 @@ export default function HomePage() {
               </Link>
             </div>
           </div>
+          </InteractiveTiltCard>
         ))}
       </CarouselShelf>
 
@@ -608,7 +646,7 @@ export default function HomePage() {
           <Link
             key={item.eyebrow}
             href={item.href}
-            className={`snap-start shrink-0 w-[285px] sm:w-[320px] min-h-[230px] rounded-[26px] p-6 bg-gradient-to-br ${item.bg} flex flex-col justify-between group hover:-translate-y-1 transition-all duration-200 shadow-card focus-ring`}
+            className={`snap-start shrink-0 w-[82vw] max-w-[310px] sm:w-[320px] sm:max-w-none min-h-[215px] sm:min-h-[230px] rounded-[26px] p-6 bg-gradient-to-br ${item.bg} flex flex-col justify-between group hover:-translate-y-1 transition-all duration-200 shadow-card focus-ring`}
           >
             <div className="space-y-2">
               <p className="text-[11px] font-bold uppercase tracking-wider opacity-80">
@@ -652,7 +690,7 @@ export default function HomePage() {
       </section>
 
       {/* Apple-Style Multi-Column Directory Footer */}
-      <footer className="border-t border-[rgb(var(--separator)/var(--separator-alpha))] bg-[rgb(var(--bg-surface)/0.65)]">
+      <footer className="border-t border-[rgb(var(--separator)/var(--separator-alpha))] bg-[rgb(var(--bg-surface)/0.65)] pb-24 md:pb-0">
         <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8 space-y-6">
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-6 text-xs">
             {[
@@ -728,6 +766,33 @@ export default function HomePage() {
           </div>
         </div>
       </footer>
+
+      {/* Phone-Only Bottom Liquid Glass Dynamic Island for Store Home */}
+      <nav
+        aria-label="Mobile home navigation"
+        className="md:hidden fixed bottom-3 inset-x-3 z-40 max-w-[440px] mx-auto safe-pb"
+      >
+        <div className="smart-spatial-dock liquid-surface rounded-full p-1.5 grid grid-cols-4 items-center text-center shadow-card">
+          {[
+            { href: '/dashboard', label: 'Home', icon: Sparkles },
+            { href: '/analyse', label: 'Smart Pay', icon: Calculator },
+            { href: '/wallet', label: 'Wallet', icon: Wallet },
+            { href: '/offers', label: 'Offers', icon: Tag },
+          ].map((item) => {
+            const NavIcon = item.icon
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className="flex flex-col items-center justify-center gap-0.5 min-h-[44px] rounded-full text-[10px] font-semibold text-[rgb(var(--text-primary))] hover:bg-black/[0.06] dark:hover:bg-white/[0.10] transition-colors"
+              >
+                <NavIcon className="w-[18px] h-[18px]" aria-hidden="true" />
+                <span>{item.label}</span>
+              </Link>
+            )
+          })}
+        </div>
+      </nav>
     </div>
   )
 }
