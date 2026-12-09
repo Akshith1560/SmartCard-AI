@@ -1,5 +1,12 @@
 export const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
+  (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000').trim().replace(/\/+$/, '')
+
+/** Joins the normalized API base URL and `/api/v1` path cleanly without double or missing slashes. */
+export function buildApiUrl(path: string, baseUrl: string = API_BASE_URL): string {
+  const normalizedBase = baseUrl.trim().replace(/\/+$/, '')
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`
+  return `${normalizedBase}/api/v1${normalizedPath}`
+}
 
 /** Turns FastAPI error bodies (a string, or a list of validation errors) into a sentence a person can read. */
 export function describeErrorDetail(detail: unknown): string | null {
@@ -86,7 +93,7 @@ let refreshFlight: { key: string; promise: Promise<string | null> } | null = nul
 function refreshAccess(key: string): Promise<string | null> {
   if (refreshFlight?.key === key) return refreshFlight.promise
   const promise = (async () => {
-    const response = await boundedFetch(API_BASE_URL + '/api/v1/auth/refresh', {
+    const response = await boundedFetch(buildApiUrl('/auth/refresh'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ refresh_token: key }),
@@ -115,14 +122,15 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
   const token = getStoredToken()
   const initialRefresh = typeof window !== 'undefined' ? localStorage.getItem('smartcard_refresh_token') : null
   const headers = new Headers(options.headers)
-  if (!headers.has('Content-Type') && !(typeof FormData !== 'undefined' && options.body instanceof FormData)) {
+  const hasBody = options.body !== undefined && options.body !== null
+  if (hasBody && !headers.has('Content-Type') && !(typeof FormData !== 'undefined' && options.body instanceof FormData)) {
     headers.set('Content-Type', 'application/json')
   }
   if (token) headers.set('Authorization', 'Bearer ' + token)
-  const url = API_BASE_URL + '/api/v1' + path
+  const url = buildApiUrl(path)
   let response = await boundedFetch(url, { ...options, headers })
   if (response.status === 401 && initialRefresh && typeof window !== 'undefined' &&
-      !/^\/auth\/(login|register|refresh|passkeys\/login|password-reset)(?:$|[/?])/.test(path)) {
+      !/^\/auth\/(login|register|refresh|passkeys\/login)(?:$|[/?])/.test(path)) {
     const currentRefresh = localStorage.getItem('smartcard_refresh_token')
     const latest = getStoredToken()
     const rotated = Boolean(latest && latest !== token)

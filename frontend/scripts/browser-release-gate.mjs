@@ -10,7 +10,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-const BASE_URL = process.env.GATE_BASE_URL || 'http://127.0.0.1:3000'
+const BASE_URL = (process.env.GATE_BASE_URL || 'http://127.0.0.1:3000').replace(/\/+$/, '')
+const API_URL = (process.env.GATE_API_URL || process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000').replace(/\/+$/, '')
 const BROWSER_ENGINE = process.env.GATE_BROWSER || 'chromium' // 'chromium' | 'webkit'
 
 const VIEWPORTS = [
@@ -45,10 +46,46 @@ const ROUTES = [
   '/auth',
 ]
 
+function buildCorsHeaders(requestOrigin, allowedOrigin) {
+  const origin = requestOrigin === allowedOrigin ? requestOrigin : allowedOrigin
+  return {
+    'access-control-allow-origin': origin,
+    'access-control-allow-credentials': 'true',
+    'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
+    'access-control-allow-headers': 'Authorization, Content-Type, Accept',
+    vary: 'Origin',
+    'cache-control': 'private, no-store, max-age=0, must-revalidate',
+  }
+}
+
+function buildCiApiResponse(pathname) {
+  if (pathname === '/api/v1/nextgen/platform/integration-health') {
+    return {
+      status: 200,
+      body: {
+        overall_platform_health: 'OPERATIONAL',
+        unresolved_offer_conflicts: 0,
+        services: [{ name: 'core-api', status: 'OPERATIONAL' }],
+      },
+    }
+  }
+  if (pathname === '/api/v1/banks' || pathname === '/api/v1/card-products') {
+    return { status: 200, body: [] }
+  }
+  if (pathname === '/api/v1/offers') {
+    return { status: 200, body: { items: [], total: 0, page: 1, page_size: 20 } }
+  }
+  return {
+    status: 503,
+    body: { detail: 'CI release-gate offline API stub' },
+  }
+}
+
 async function main() {
   const { chromium, webkit } = await import('playwright')
   const launcher = BROWSER_ENGINE === 'webkit' ? webkit : chromium
   const browser = await launcher.launch({ headless: true })
+  const allowedOrigin = new URL(BASE_URL).origin
 
   const report = {
     engine: BROWSER_ENGINE,
@@ -76,6 +113,25 @@ async function main() {
             // WebKit blocks localStorage on opaque/about:blank origins during init scripts
           }
         }, theme)
+
+        // Fulfill local CI backend requests with strict CORS + privacy headers so WebKit
+        // evaluates real cross-origin responses without connection-refused access-control errors.
+        await context.route(`${API_URL}/**`, async (route) => {
+          const req = route.request()
+          const headers = buildCorsHeaders(req.headers()['origin'], allowedOrigin)
+          if (req.method() === 'OPTIONS') {
+            await route.fulfill({ status: 204, headers })
+            return
+          }
+          const { pathname } = new URL(req.url())
+          const mock = buildCiApiResponse(pathname)
+          await route.fulfill({
+            status: mock.status,
+            contentType: 'application/json',
+            headers,
+            body: JSON.stringify(mock.body),
+          })
+        })
 
         const page = await context.newPage()
         for (const route of ROUTES) {

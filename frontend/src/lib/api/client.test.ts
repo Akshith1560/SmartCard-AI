@@ -1,5 +1,54 @@
-import { describe, expect, it } from 'vitest'
-import { describeErrorDetail, isSameAccount, tokenSubject } from './client'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ApiError, apiRequest, buildApiUrl, describeErrorDetail, isSameAccount, tokenSubject } from './client'
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+describe('buildApiUrl', () => {
+  it('normalizes trailing slashes and missing leading path slashes', () => {
+    expect(buildApiUrl('/nextgen/platform/integration-health', 'http://127.0.0.1:8000/')).toBe(
+      'http://127.0.0.1:8000/api/v1/nextgen/platform/integration-health'
+    )
+    expect(buildApiUrl('analytics/missed-savings', 'https://backend.example.com///')).toBe(
+      'https://backend.example.com/api/v1/analytics/missed-savings'
+    )
+  })
+})
+
+describe('apiRequest CORS & error hygiene', () => {
+  it('omits Content-Type on bodyless GET requests to avoid unnecessary WebKit CORS preflights', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+    )
+    await apiRequest('/nextgen/platform/integration-health')
+    const [, init] = fetchMock.mock.calls[0]
+    const headers = new Headers(init?.headers)
+    expect(headers.has('Content-Type')).toBe(false)
+  })
+
+  it('sets Content-Type: application/json on POST requests with a JSON body', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+    )
+    await apiRequest('/recommendations/emi-compare', {
+      method: 'POST',
+      body: JSON.stringify({ amount: 10000 }),
+    })
+    const [, init] = fetchMock.mock.calls[0]
+    const headers = new Headers(init?.headers)
+    expect(headers.get('Content-Type')).toBe('application/json')
+  })
+
+  it('converts network/CORS fetch rejections into typed ApiError(0)', async () => {
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Load failed'))
+    await expect(apiRequest('/offers')).rejects.toMatchObject({
+      name: 'Error',
+      status: 0,
+    })
+    await expect(apiRequest('/offers')).rejects.toBeInstanceOf(ApiError)
+  })
+})
 
 describe('describeErrorDetail', () => {
   it('keeps plain string details', () => {
