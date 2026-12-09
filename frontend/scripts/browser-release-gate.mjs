@@ -68,7 +68,13 @@ async function main() {
           colorScheme: theme,
         })
         await context.addInitScript((t) => {
-          window.localStorage.setItem('theme', t)
+          try {
+            if (window.location.origin && window.location.origin !== 'null') {
+              window.localStorage.setItem('theme', t)
+            }
+          } catch {
+            // WebKit blocks localStorage on opaque/about:blank origins during init scripts
+          }
         }, theme)
 
         const page = await context.newPage()

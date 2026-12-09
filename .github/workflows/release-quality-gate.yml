@@ -63,8 +63,16 @@ jobs:
             if curl -fsS http://127.0.0.1:3000/dashboard > /dev/null; then break; fi
             sleep 1
           done
+          set +e
           GATE_BROWSER=chromium node scripts/browser-release-gate.mjs
+          chromium_exit=$?
           GATE_BROWSER=webkit node scripts/browser-release-gate.mjs
+          webkit_exit=$?
+          set -e
+          echo "Chromium exit=$chromium_exit | WebKit exit=$webkit_exit"
+          if [ "$chromium_exit" -ne 0 ] || [ "$webkit_exit" -ne 0 ]; then
+            exit 1
+          fi
 
       - name: Upload Cross-Device Release Gate Reports
         if: always()
