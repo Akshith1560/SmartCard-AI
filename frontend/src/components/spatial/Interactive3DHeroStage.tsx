@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useCallback, useRef, useState } from 'react'
-import { motion, useMotionTemplate, useMotionValue, useReducedMotion, useSpring } from 'framer-motion'
+import { AnimatePresence, motion, useMotionTemplate, useMotionValue, useReducedMotion, useSpring } from 'framer-motion'
 import { Rotate3d, ShieldCheck, Sparkles, Wifi } from 'lucide-react'
 
 interface HeroCardSpec {
@@ -104,10 +104,37 @@ const HERO_CARDS: HeroCardSpec[] = [
   },
 ]
 
+const ORBITAL_CARD_VARIANTS = {
+  enter: (dir: number) => ({
+    x: dir * 135,
+    y: 10,
+    scale: 0.78,
+    rotateY: dir * 68,
+    rotateZ: dir * 8,
+    opacity: 0,
+  }),
+  center: {
+    x: 0,
+    y: 0,
+    scale: 1,
+    rotateY: 0,
+    rotateZ: 0,
+    opacity: 1,
+  },
+  exit: (dir: number) => ({
+    x: -dir * 135,
+    y: -8,
+    scale: 0.78,
+    rotateY: -dir * 68,
+    rotateZ: -dir * 8,
+    opacity: 0,
+  }),
+}
+
 export function Interactive3DHeroStage() {
   const prefersReducedMotion = useReducedMotion()
   const stageRef = useRef<HTMLDivElement>(null)
-  const [activeIndex, setActiveIndex] = useState(0)
+  const [[activeIndex, direction], setCardState] = useState<[number, number]>([0, 1])
   const [isFlipped, setIsFlipped] = useState(false)
 
   const rawRotateX = useMotionValue(0)
@@ -149,8 +176,15 @@ export function Interactive3DHeroStage() {
     glareY.set(35)
   }, [rawRotateX, rawRotateY, glareX, glareY])
 
-  const selectCard = useCallback((idx: number) => {
-    setActiveIndex(idx)
+  const selectCard = useCallback((targetIdx: number, explicitDir?: number) => {
+    setCardState(([curr]) => {
+      if (curr === targetIdx) return [curr, 1]
+      if (explicitDir !== undefined) return [targetIdx, explicitDir]
+      const len = HERO_CARDS.length
+      const forwardSteps = (targetIdx - curr + len) % len
+      const backwardSteps = (curr - targetIdx + len) % len
+      return [targetIdx, forwardSteps <= backwardSteps ? 1 : -1]
+    })
     setIsFlipped(false)
   }, [])
 
@@ -194,7 +228,7 @@ export function Interactive3DHeroStage() {
             type="button"
             onClick={() => setIsFlipped((f) => !f)}
             aria-label={isFlipped ? 'Flip 3D card to front' : 'Flip 3D card to back'}
-            className="inline-flex items-center gap-1.5 rounded-full px-3 min-h-[32px] text-[11px] font-semibold bg-white/85 dark:bg-white/12 hover:bg-white dark:hover:bg-white/20 text-[rgb(var(--text-primary))] hairline-border transition-colors focus-ring"
+            className="inline-flex items-center gap-1.5 rounded-full px-3 min-h-[32px] text-[11px] font-semibold bg-white/85 dark:bg-white/15 hover:bg-white dark:hover:bg-white/25 text-[rgb(var(--text-primary))] hairline-border transition-colors focus-ring"
           >
             <Rotate3d className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" aria-hidden="true" />
             <span>{isFlipped ? 'Show Front' : 'Flip 3D'}</span>
@@ -203,17 +237,22 @@ export function Interactive3DHeroStage() {
 
         {/* 3D Orbital Perspective Arena */}
         <div
-          className="relative z-10 flex items-center justify-center py-5 sm:py-7"
+          className="relative z-10 flex items-center justify-center py-5 sm:py-7 min-h-[215px] sm:min-h-[252px]"
           style={{ perspective: '1200px' }}
         >
           {/* Left Flanking Background Card */}
-          <button
+          <motion.button
+            key={`prev-${HERO_CARDS[prevIndex].id}`}
             type="button"
-            onClick={() => selectCard(prevIndex)}
+            onClick={() => selectCard(prevIndex, -1)}
             aria-label={`Switch to ${HERO_CARDS[prevIndex].name}`}
-            className="hidden sm:block absolute left-1 w-[150px] aspect-[1.586/1] rounded-[16px] overflow-hidden opacity-65 hover:opacity-95 transition-all duration-300 shadow-lg focus-ring"
+            initial={prefersReducedMotion ? false : { opacity: 0.35, scale: 0.76 }}
+            animate={{ opacity: 0.68, scale: 0.84 }}
+            whileHover={prefersReducedMotion ? undefined : { opacity: 0.96, scale: 0.89 }}
+            transition={{ type: 'spring', stiffness: 260, damping: 24 }}
+            className="hidden sm:block absolute left-1 w-[150px] aspect-[1.586/1] rounded-[16px] overflow-hidden shadow-lg focus-ring"
             style={{
-              transform: 'translateX(-18px) translateZ(-90px) rotateY(24deg) rotateZ(-6deg) scale(0.84)',
+              transform: 'translateX(-18px) translateZ(-90px) rotateY(24deg) rotateZ(-6deg)',
               background: HERO_CARDS[prevIndex].cardGradient,
             }}
           >
@@ -222,16 +261,21 @@ export function Interactive3DHeroStage() {
               alt=""
               className="w-full h-full object-cover opacity-90"
             />
-          </button>
+          </motion.button>
 
           {/* Right Flanking Background Card */}
-          <button
+          <motion.button
+            key={`next-${HERO_CARDS[nextIndex].id}`}
             type="button"
-            onClick={() => selectCard(nextIndex)}
+            onClick={() => selectCard(nextIndex, 1)}
             aria-label={`Switch to ${HERO_CARDS[nextIndex].name}`}
-            className="hidden sm:block absolute right-1 w-[150px] aspect-[1.586/1] rounded-[16px] overflow-hidden opacity-65 hover:opacity-95 transition-all duration-300 shadow-lg focus-ring"
+            initial={prefersReducedMotion ? false : { opacity: 0.35, scale: 0.76 }}
+            animate={{ opacity: 0.68, scale: 0.84 }}
+            whileHover={prefersReducedMotion ? undefined : { opacity: 0.96, scale: 0.89 }}
+            transition={{ type: 'spring', stiffness: 260, damping: 24 }}
+            className="hidden sm:block absolute right-1 w-[150px] aspect-[1.586/1] rounded-[16px] overflow-hidden shadow-lg focus-ring"
             style={{
-              transform: 'translateX(18px) translateZ(-90px) rotateY(-24deg) rotateZ(6deg) scale(0.84)',
+              transform: 'translateX(18px) translateZ(-90px) rotateY(-24deg) rotateZ(6deg)',
               background: HERO_CARDS[nextIndex].cardGradient,
             }}
           >
@@ -240,93 +284,122 @@ export function Interactive3DHeroStage() {
               alt=""
               className="w-full h-full object-cover opacity-90"
             />
-          </button>
+          </motion.button>
 
-          {/* Center Hero 3D Interactive Metal Card */}
+          {/* Center Hero 3D Interactive Metal Card with Directional Orbital Spin Transition */}
           <motion.div
             style={{
               rotateX: prefersReducedMotion ? 0 : rotateX,
               rotateY: prefersReducedMotion ? 0 : rotateY,
               transformStyle: 'preserve-3d',
             }}
-            className="relative z-20 w-[86%] max-w-[330px] aspect-[1.586/1] cursor-pointer"
-            onClick={() => setIsFlipped((f) => !f)}
+            className="relative z-20 w-[86%] max-w-[330px] aspect-[1.586/1]"
           >
-            <motion.div
-              animate={{ rotateY: isFlipped ? 180 : 0 }}
-              transition={
-                prefersReducedMotion
-                  ? { duration: 0.01 }
-                  : { type: 'spring', stiffness: 170, damping: 20, mass: 0.8 }
-              }
-              className="relative w-full h-full smart-3d-preserve"
-            >
-              {/* FRONT FACE */}
-              <div
-                className="absolute inset-0 rounded-[22px] overflow-hidden smart-backface-hidden shadow-[0_24px_60px_-15px_rgba(15,23,42,0.55)] border border-white/35"
-                style={{ background: activeCard.cardGradient }}
+            <AnimatePresence mode="popLayout" initial={false} custom={direction}>
+              <motion.div
+                key={activeCard.id}
+                custom={direction}
+                variants={prefersReducedMotion ? undefined : ORBITAL_CARD_VARIANTS}
+                initial={prefersReducedMotion ? { opacity: 0 } : 'enter'}
+                animate={prefersReducedMotion ? { opacity: 1 } : 'center'}
+                exit={prefersReducedMotion ? { opacity: 0 } : 'exit'}
+                transition={
+                  prefersReducedMotion
+                    ? { duration: 0.12 }
+                    : { type: 'spring', stiffness: 235, damping: 23, mass: 0.78 }
+                }
+                onClick={() => setIsFlipped((f) => !f)}
+                className="w-full h-full cursor-pointer smart-3d-preserve"
               >
-                <img
-                  src={activeCard.artwork}
-                  alt={activeCard.name}
-                  className="w-full h-full object-cover"
-                />
-                {/* Live Holographic Specular Glare */}
                 <motion.div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0"
-                  style={{ background: holographicGlare }}
-                />
-                {/* Bottom Frosted Caption Strip */}
-                <div
-                  className="pointer-events-none absolute inset-x-0 bottom-0 px-4 py-2.5 flex items-center justify-between text-white bg-gradient-to-t from-black/75 via-black/40 to-transparent"
+                  animate={{ rotateY: isFlipped ? 180 : 0 }}
+                  transition={
+                    prefersReducedMotion
+                      ? { duration: 0.01 }
+                      : { type: 'spring', stiffness: 170, damping: 20, mass: 0.8 }
+                  }
+                  className="relative w-full h-full smart-3d-preserve"
                 >
-                  <div className="min-w-0">
-                    <p className="text-[10px] font-semibold uppercase tracking-wider text-white/75 truncate">
-                      {activeCard.issuer}
-                    </p>
-                    <p className="text-xs sm:text-sm font-semibold truncate">{activeCard.name}</p>
+                  {/* FRONT FACE */}
+                  <div
+                    className="absolute inset-0 rounded-[22px] overflow-hidden smart-backface-hidden shadow-[0_24px_60px_-15px_rgba(15,23,42,0.55)] border border-white/35"
+                    style={{ background: activeCard.cardGradient }}
+                  >
+                    <img
+                      src={activeCard.artwork}
+                      alt={activeCard.name}
+                      className="w-full h-full object-cover"
+                    />
+                    {/* Prismatic Arrival Light-Sweep Flash */}
+                    {!prefersReducedMotion && (
+                      <motion.div
+                        aria-hidden="true"
+                        initial={{ x: direction >= 0 ? '-130%' : '130%', opacity: 0.85 }}
+                        animate={{ x: direction >= 0 ? '145%' : '-145%', opacity: 0 }}
+                        transition={{ duration: 0.72, ease: [0.22, 1, 0.36, 1] }}
+                        className="pointer-events-none absolute inset-y-0 w-1/2 -skew-x-12"
+                        style={{
+                          background:
+                            'linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.55) 45%, rgba(125,211,252,0.35) 65%, transparent 100%)',
+                        }}
+                      />
+                    )}
+                    {/* Live Holographic Specular Glare */}
+                    <motion.div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0"
+                      style={{ background: holographicGlare }}
+                    />
+                    {/* Bottom Frosted Caption Strip */}
+                    <div className="pointer-events-none absolute inset-x-0 bottom-0 px-4 py-2.5 flex items-center justify-between text-white bg-gradient-to-t from-black/75 via-black/40 to-transparent">
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-white/75 truncate">
+                          {activeCard.issuer}
+                        </p>
+                        <p className="text-xs sm:text-sm font-semibold truncate">{activeCard.name}</p>
+                      </div>
+                      <Wifi className="w-4 h-4 rotate-90 text-white/85 shrink-0" aria-hidden="true" />
+                    </div>
                   </div>
-                  <Wifi className="w-4 h-4 rotate-90 text-white/85 shrink-0" aria-hidden="true" />
-                </div>
-              </div>
 
-              {/* BACK FACE (180° Rotated) */}
-              <div
-                className="absolute inset-0 rounded-[22px] overflow-hidden smart-backface-hidden shadow-[0_24px_60px_-15px_rgba(15,23,42,0.55)] border border-white/30 p-4 flex flex-col justify-between text-white"
-                style={{
-                  transform: 'rotateY(180deg)',
-                  background: activeCard.cardGradient,
-                }}
-              >
-                <div className="w-full h-7 -mx-4 px-4 bg-black/55 flex items-center justify-between text-[10px] tracking-widest uppercase text-white/75">
-                  <span>{activeCard.network}</span>
-                  <span>Zero CVV Stored</span>
-                </div>
-                <div className="space-y-1.5">
-                  <p className={`text-sm font-bold bg-gradient-to-r ${activeCard.backHighlight} bg-clip-text text-transparent`}>
-                    {activeCard.rewardBadge} · {activeCard.emiBadge}
-                  </p>
-                  <p className="text-[11px] leading-relaxed text-white/85 line-clamp-2">
-                    {activeCard.tagline}
-                  </p>
-                </div>
-                <div className="flex items-center justify-between text-[10px] text-white/75">
-                  <span className="inline-flex items-center gap-1">
-                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
-                    Non-custodial Vault
-                  </span>
-                  <span>Tap to flip back</span>
-                </div>
-              </div>
-            </motion.div>
+                  {/* BACK FACE (180° Rotated) */}
+                  <div
+                    className="absolute inset-0 rounded-[22px] overflow-hidden smart-backface-hidden shadow-[0_24px_60px_-15px_rgba(15,23,42,0.55)] border border-white/30 p-4 flex flex-col justify-between text-white"
+                    style={{
+                      transform: 'rotateY(180deg)',
+                      background: activeCard.cardGradient,
+                    }}
+                  >
+                    <div className="w-full h-7 -mx-4 px-4 bg-black/55 flex items-center justify-between text-[10px] tracking-widest uppercase text-white/75">
+                      <span>{activeCard.network}</span>
+                      <span>Zero CVV Stored</span>
+                    </div>
+                    <div className="space-y-1.5">
+                      <p className={`text-sm font-bold bg-gradient-to-r ${activeCard.backHighlight} bg-clip-text text-transparent`}>
+                        {activeCard.rewardBadge} · {activeCard.emiBadge}
+                      </p>
+                      <p className="text-[11px] leading-relaxed text-white/85 line-clamp-2">
+                        {activeCard.tagline}
+                      </p>
+                    </div>
+                    <div className="flex items-center justify-between text-[10px] text-white/75">
+                      <span className="inline-flex items-center gap-1">
+                        <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
+                        Non-custodial Vault
+                      </span>
+                      <span>Tap to flip back</span>
+                    </div>
+                  </div>
+                </motion.div>
+              </motion.div>
+            </AnimatePresence>
           </motion.div>
         </div>
 
-        {/* Floating Glass Stat Chips (Non-Overlapping Row) */}
+        {/* Floating Glass Stat Chips with Smooth Animated Swap */}
         <div className="relative z-10 grid grid-cols-2 gap-2 mt-2 mb-4">
           <div
-            className="rounded-2xl px-3 py-2 bg-white/80 dark:bg-white/10 hairline-border text-left"
+            className="rounded-2xl px-3 py-2 bg-white/80 dark:bg-white/10 hairline-border text-left overflow-hidden"
             style={{
               WebkitBackdropFilter: 'blur(12px)',
               backdropFilter: 'blur(12px)',
@@ -335,12 +408,18 @@ export function Interactive3DHeroStage() {
             <p className="text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--text-tertiary))]">
               Optimised Yield
             </p>
-            <p className="text-xs sm:text-sm font-bold bg-gradient-to-r from-sky-600 via-indigo-600 to-fuchsia-600 dark:from-sky-400 dark:via-indigo-400 dark:to-fuchsia-400 bg-clip-text text-transparent">
+            <motion.p
+              key={`yield-${activeCard.id}`}
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.22 }}
+              className="text-xs sm:text-sm font-bold bg-gradient-to-r from-sky-600 via-indigo-600 to-fuchsia-600 dark:from-sky-400 dark:via-indigo-400 dark:to-fuchsia-400 bg-clip-text text-transparent"
+            >
               {activeCard.rewardBadge}
-            </p>
+            </motion.p>
           </div>
           <div
-            className="rounded-2xl px-3 py-2 bg-white/80 dark:bg-white/10 hairline-border text-left"
+            className="rounded-2xl px-3 py-2 bg-white/80 dark:bg-white/10 hairline-border text-left overflow-hidden"
             style={{
               WebkitBackdropFilter: 'blur(12px)',
               backdropFilter: 'blur(12px)',
@@ -349,9 +428,15 @@ export function Interactive3DHeroStage() {
             <p className="text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--text-tertiary))]">
               Fee Intelligence
             </p>
-            <p className="text-xs sm:text-sm font-bold text-emerald-600 dark:text-emerald-400">
+            <motion.p
+              key={`emi-${activeCard.id}`}
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.22 }}
+              className="text-xs sm:text-sm font-bold text-emerald-600 dark:text-emerald-400"
+            >
               {activeCard.emiBadge}
-            </p>
+            </motion.p>
           </div>
         </div>
 
