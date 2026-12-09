@@ -3,7 +3,7 @@
 import React, { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Download, FileSpreadsheet, Lock, ShieldCheck, Trash2 } from 'lucide-react'
+import { ArrowLeft, Download, FileSpreadsheet, Lock, ShieldCheck, Trash2 } from 'lucide-react'
 import { AppShell } from '@/components/layout/AppShell'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
@@ -31,7 +31,7 @@ export default function PrivacySecurityPage() {
       URL.revokeObjectURL(url)
       setExportMessage('Your DPDP data export JSON has been downloaded.')
     } catch {
-      setExportMessage('Demo export preview: sign in with backend running to export server data.')
+      setExportMessage('Sign in with live backend running to export your server-side DPDP data.')
     }
   }
 
@@ -62,70 +62,98 @@ export default function PrivacySecurityPage() {
   }
 
   return (
-    <AppShell title="Privacy & Security" subtitle="DPDP Act controls, consent management, data export & erasure">
-      <div className="max-w-2xl space-y-5">
-        <Card className="space-y-3 border-accent-500/25 bg-accent-50/40 dark:bg-accent-500/10">
-          <h2 className="text-headline flex items-center gap-2 text-accent-700 dark:text-accent-400">
-            <ShieldCheck className="w-5 h-5" /> Strict Credential Non-Collection Policy
-          </h2>
-          <p className="text-sm text-[rgb(var(--text-secondary))] leading-relaxed">
-            SmartCard AI never stores card CVV, PIN, OTP, internet banking credentials, or full
-            card numbers. Only issuing bank, card variant, network, and optional last 4 digits are
-            stored for eligibility matching.
-          </p>
-        </Card>
+    <AppShell
+      title="Privacy & Data Portability"
+      subtitle="DPDP Act controls, consent management, data export & permanent account erasure"
+      actions={
+        <Link href="/settings">
+          <Button type="button" size="sm" variant="outline" leftIcon={<ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />}>
+            Back to Settings
+          </Button>
+        </Link>
+      }
+    >
+      <div className="grid lg:grid-cols-12 gap-6 items-start">
+        <div className="lg:col-span-6 space-y-5 min-w-0">
+          <Card className="space-y-3 border-accent-500/25 bg-accent-50/40 dark:bg-accent-500/10">
+            <h2 className="text-headline flex items-center gap-2 text-accent-700 dark:text-accent-400">
+              <ShieldCheck className="w-5 h-5" /> Strict Credential Non-Collection Policy
+            </h2>
+            <p className="text-sm text-[rgb(var(--text-secondary))] leading-relaxed">
+              SmartCard AI never stores card CVV, PIN, OTP, internet banking credentials, or full
+              card numbers. Only issuing bank, card variant, network, and optional last 4 digits are
+              stored for eligibility matching.
+            </p>
+          </Card>
 
-        <Card className="space-y-3">
-          <h2 className="text-headline flex items-center gap-2">
-            <Lock className="w-4 h-4 text-primary-600 dark:text-primary-400" /> Consent Management
-          </h2>
-          <div className="rounded-[14px] hairline-border bg-[rgb(var(--bg-surface-sub))] px-4 py-1.5">
-            <Switch
-              label="Receive optional savings insights & digests"
-              description="Periodic anonymised offer & savings summaries under DPDP consent"
-              checked={marketingConsent}
-              onCheckedChange={(checked) => {
-                setMarketingConsent(checked)
-                authApi.updateMe({ consent_marketing: checked }).catch(() => {})
-              }}
-            />
-          </div>
-        </Card>
+          <Card className="space-y-3">
+            <h2 className="text-headline flex items-center gap-2">
+              <Lock className="w-4 h-4 text-primary-600 dark:text-primary-400" /> Consent Management
+            </h2>
+            <div className="rounded-[14px] hairline-border bg-[rgb(var(--bg-surface-sub))] px-4 py-1.5">
+              <Switch
+                label="Receive optional savings insights & digests"
+                description="Periodic anonymised offer & savings summaries under DPDP consent"
+                checked={marketingConsent}
+                onCheckedChange={(checked) => {
+                  setMarketingConsent(checked)
+                  authApi.updateMe({ consent_marketing: checked }).catch(() => {})
+                }}
+              />
+            </div>
+          </Card>
+        </div>
 
-        <Card className="space-y-4">
-          <h2 className="text-headline">Financial Data Portability Centre &amp; Account Erasure</h2>
-          <p className="text-footnote text-[rgb(var(--text-secondary))]">
-            Export preferences, masked payment metadata, digital/cash records, Vault items, and active mandates in JSON or CSV.
-          </p>
-          <div className="flex flex-wrap gap-3">
-            <Button variant="outline" onClick={handleExport} leftIcon={<Download className="w-4 h-4" />}>
-              DPDP Summary JSON
-            </Button>
-            <Button variant="outline" onClick={() => handlePortableExport('json')} leftIcon={<Download className="w-4 h-4" />}>
-              Full Portable JSON
-            </Button>
-            <Button variant="outline" onClick={() => handlePortableExport('csv')} leftIcon={<FileSpreadsheet className="w-4 h-4" />}>
-              Portable CSV Spreadsheet
-            </Button>
-            <Link href="/trust?tab=privacy">
-              <Button type="button" variant="ghost">Inspect Privacy Footprint</Button>
-            </Link>
-            {!confirmDelete ? (
-              <Button
-                variant="destructive"
-                onClick={() => setConfirmDelete(true)}
-                leftIcon={<Trash2 className="w-4 h-4" />}
-              >
-                Delete Account
+        <div className="lg:col-span-6 space-y-5 min-w-0">
+          <Card className="space-y-4">
+            <h2 className="text-headline">Financial Data Portability Centre &amp; Account Erasure</h2>
+            <p className="text-footnote text-[rgb(var(--text-secondary))]">
+              Export preferences, masked payment metadata, digital/cash records, Vault items, and active mandates in JSON or CSV.
+            </p>
+            <div className="grid sm:grid-cols-2 gap-3">
+              <Button variant="outline" onClick={handleExport} leftIcon={<Download className="w-4 h-4" />}>
+                DPDP Summary JSON
               </Button>
-            ) : (
-              <Button variant="destructive" onClick={handleDelete}>
-                Confirm Permanent Account Erasure
+              <Button variant="outline" onClick={() => handlePortableExport('json')} leftIcon={<Download className="w-4 h-4" />}>
+                Full Portable JSON
               </Button>
-            )}
-          </div>
-          {exportMessage && <p className="text-xs text-emerald-600 dark:text-emerald-400">{exportMessage}</p>}
-        </Card>
+              <Button variant="outline" onClick={() => handlePortableExport('csv')} leftIcon={<FileSpreadsheet className="w-4 h-4" />}>
+                Portable CSV Spreadsheet
+              </Button>
+              <Link href="/trust?tab=privacy" className="w-full">
+                <Button type="button" variant="ghost" className="w-full">
+                  Inspect Privacy Footprint
+                </Button>
+              </Link>
+            </div>
+            {exportMessage && <p className="text-xs text-emerald-600 dark:text-emerald-400">{exportMessage}</p>}
+
+            <div className="pt-4 border-t border-black/[0.06] dark:border-white/[0.08] space-y-2.5">
+              <p className="text-xs font-semibold text-danger-700 dark:text-red-300">Danger Zone</p>
+              <p className="text-xs text-[rgb(var(--text-secondary))]">
+                Permanently erase your SmartCard AI account, saved card metadata, Quick PIN hash, and preferences.
+              </p>
+              {!confirmDelete ? (
+                <Button
+                  variant="destructive"
+                  onClick={() => setConfirmDelete(true)}
+                  leftIcon={<Trash2 className="w-4 h-4" />}
+                >
+                  Delete Account
+                </Button>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="destructive" onClick={handleDelete}>
+                    Confirm Permanent Account Erasure
+                  </Button>
+                  <Button variant="outline" onClick={() => setConfirmDelete(false)}>
+                    Cancel
+                  </Button>
+                </div>
+              )}
+            </div>
+          </Card>
+        </div>
       </div>
     </AppShell>
   )

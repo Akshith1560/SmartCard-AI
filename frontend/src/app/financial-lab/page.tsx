@@ -306,25 +306,43 @@ export default function FinancialLabPage() {
 
       {tab === 'efficiency' && !effRes && <Card><PanelStatus state={states.efficiency} empty onRetry={loadEfficiency} /></Card>}
       {tab === 'efficiency' && effRes && (
-        <Card className="max-w-3xl space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs text-slate-500">Payment Habit Efficiency Score</p>
-              <p className="text-4xl font-bold text-primary-600 tabular-nums">{String(effRes.efficiency_score)} / 100</p>
+        <div className="grid lg:grid-cols-12 gap-6 items-start">
+          <Card className="lg:col-span-5 space-y-4">
+            <div className="flex items-start justify-between gap-3 flex-wrap">
+              <div>
+                <p className="text-xs text-[rgb(var(--text-secondary))]">Payment Habit Efficiency Score</p>
+                <p className="text-4xl font-bold text-primary-600 dark:text-primary-400 tabular-nums mt-1">
+                  {String(effRes.efficiency_score)} / 100
+                </p>
+              </div>
+              <Badge variant="success">{String(effRes.blended_yield_pct)}% Blended Yield</Badge>
             </div>
-            <Badge variant="success">{String(effRes.blended_yield_pct)}% Blended Yield</Badge>
-          </div>
-          <div className="space-y-2 text-sm">
-            <p className="font-semibold">Unused Perks & Fee-Waiver Alerts</p>
-            <ul className="list-disc pl-5 text-xs text-slate-600 dark:text-zinc-300 space-y-1">
-              {((effRes.unused_perks as string[]) || []).map((u, i) => <li key={i}>{u}</li>)}
-            </ul>
-            <p className="font-semibold pt-2">Actionable Next Steps</p>
-            <ul className="list-disc pl-5 text-xs text-slate-600 dark:text-zinc-300 space-y-1">
-              {((effRes.recommendations as string[]) || []).map((r, i) => <li key={i}>{r}</li>)}
-            </ul>
-          </div>
-        </Card>
+            <div className="h-2.5 w-full rounded-full bg-[rgb(var(--bg-control))] overflow-hidden">
+              <div
+                className="h-full rounded-full gradient-primary transition-all duration-500"
+                style={{ width: `${Math.min(100, Math.max(0, Number(effRes.efficiency_score || 0)))}%` }}
+              />
+            </div>
+            <p className="text-xs text-[rgb(var(--text-secondary))] leading-relaxed">
+              Measures how consistently your payment choices capture eligible instant discounts, fee-waiver milestones, and category reward multipliers.
+            </p>
+          </Card>
+
+          <Card className="lg:col-span-7 space-y-4">
+            <div className="space-y-2">
+              <h3 className="text-sm font-semibold text-[rgb(var(--text-primary))]">Unused Perks &amp; Fee-Waiver Alerts</h3>
+              <ul className="list-disc pl-5 text-xs text-[rgb(var(--text-secondary))] space-y-1.5">
+                {((effRes.unused_perks as string[]) || []).map((u, i) => <li key={i}>{u}</li>)}
+              </ul>
+            </div>
+            <div className="space-y-2 pt-3 border-t border-black/[0.06] dark:border-white/[0.08]">
+              <h3 className="text-sm font-semibold text-[rgb(var(--text-primary))]">Actionable Next Steps</h3>
+              <ul className="list-disc pl-5 text-xs text-[rgb(var(--text-secondary))] space-y-1.5">
+                {((effRes.recommendations as string[]) || []).map((r, i) => <li key={i}>{r}</li>)}
+              </ul>
+            </div>
+          </Card>
+        </div>
       )}
     </AppShell>
   )

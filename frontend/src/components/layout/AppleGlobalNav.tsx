@@ -552,7 +552,7 @@ export function AppleGlobalNav({
       </AnimatePresence>
 
       <div
-        className="hidden md:block sticky top-0 inset-x-0 z-50 px-3 sm:px-6 pt-2.5 pointer-events-none"
+        className="hidden md:block sticky top-0 inset-x-0 z-50 px-3 sm:px-6 pt-2.5 pb-2 bg-gradient-to-b from-[rgb(var(--bg-canvas))] via-[rgb(var(--bg-canvas))]/85 to-transparent pointer-events-none"
         onMouseEnter={clearCloseTimer}
         onMouseLeave={scheduleClose}
       >

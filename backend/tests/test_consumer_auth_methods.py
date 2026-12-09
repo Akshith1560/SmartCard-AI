@@ -318,3 +318,296 @@ async def test_quick_pin_full_lifecycle_status_lockout_change_and_removal(client
         json={"email": "quickpin.lifecycle@example.com", "pin": "739154"},
     )
     assert after_remove_login.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_totp_encrypted_at_rest_and_enforced_across_login_endpoints(client: AsyncClient):
+    import time
+    from sqlalchemy import select
+    from app.api.v1.endpoints.auth_methods import _generate_totp_code
+    from app.core.security import ENCRYPTED_SECRET_PREFIX
+    from app.db.base import AsyncSessionLocal
+    from app.models.auth_methods import UserTotp
+
+    reg = await client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "totp.enforced@example.com",
+            "password": "StrongPassword123!",
+            "full_name": "TOTP Enforced User",
+            "consent_data_processing": True,
+        },
+    )
+    assert reg.status_code == 201
+    headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
+
+    # Enable Quick PIN too so we verify Quick PIN cannot bypass TOTP
+    assert (await client.post("/api/v1/auth/pin/setup", headers=headers, json={"pin": "654321"})).status_code == 200
+
+    # Setup TOTP
+    setup = await client.post("/api/v1/auth/totp/setup", headers=headers)
+    assert setup.status_code == 200
+    secret = setup.json()["secret"]
+    assert setup.json()["otpauth_uri"].startswith("otpauth://totp/")
+
+    # Verify at-rest encryption helper produces prefixed ciphertext without plaintext leakage
+    from app.core.security import decrypt_secret, encrypt_secret
+    enc = encrypt_secret(secret)
+    assert enc.startswith(ENCRYPTED_SECRET_PREFIX)
+    assert secret not in enc
+    assert decrypt_secret(enc) == secret
+
+    # Enable TOTP with valid code
+    step = int(time.time()) // 30
+    code_now = _generate_totp_code(secret, step)
+    en = await client.post("/api/v1/auth/totp/enable", headers=headers, json={"code": code_now})
+    assert en.status_code == 200
+    assert en.json()["enabled"] is True
+
+    st = await client.get("/api/v1/auth/totp/status", headers=headers)
+    assert st.status_code == 200
+    assert st.json()["enabled"] is True
+    assert st.json()["enforced_on_login"] is True
+    assert st.json()["encrypted_at_rest"] is True
+
+    # Ordinary password login WITHOUT totp_code MUST be blocked with 403 + X-MFA-Required
+    bypass_pw = await client.post(
+        "/api/v1/auth/login",
+        json={"email": "totp.enforced@example.com", "password": "StrongPassword123!"},
+    )
+    assert bypass_pw.status_code == 403
+    assert bypass_pw.headers.get("x-mfa-required") == "totp"
+
+    # Quick PIN login WITHOUT totp_code MUST also be blocked with 403
+    bypass_pin = await client.post(
+        "/api/v1/auth/pin/login",
+        json={"email": "totp.enforced@example.com", "pin": "654321"},
+    )
+    assert bypass_pin.status_code == 403
+    assert bypass_pin.headers.get("x-mfa-required") == "totp"
+
+    # Password login WITH valid totp_code succeeds
+    ok_pw = await client.post(
+        "/api/v1/auth/login",
+        json={
+            "email": "totp.enforced@example.com",
+            "password": "StrongPassword123!",
+            "totp_code": code_now,
+        },
+    )
+    assert ok_pw.status_code == 200
+    assert ok_pw.json()["access_token"]
+
+    # Replaying the exact same TOTP code in the same 30s window MUST fail with 401
+    replay_pw = await client.post(
+        "/api/v1/auth/login",
+        json={
+            "email": "totp.enforced@example.com",
+            "password": "StrongPassword123!",
+            "totp_code": code_now,
+        },
+    )
+    assert replay_pw.status_code == 401
+
+    # Disable TOTP with a valid code in the +/-1 step window
+    code_next = _generate_totp_code(secret, step + 1)
+    dis = await client.post("/api/v1/auth/totp/disable", headers=headers, json={"code": code_next})
+    assert dis.status_code == 200
+    assert dis.json()["enabled"] is False
+
+    # Ordinary password login works again without TOTP
+    ok_after_disable = await client.post(
+        "/api/v1/auth/login",
+        json={"email": "totp.enforced@example.com", "password": "StrongPassword123!"},
+    )
+    assert ok_after_disable.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_quick_pin_activation_for_unregistered_registered_and_guest_accounts(client: AsyncClient):
+    # 1. Unregistered email activates Quick PIN in one step (creates account + PIN)
+    act_new = await client.post(
+        "/api/v1/auth/pin/activate",
+        json={
+            "email": "brandnew.pin@example.com",
+            "password": "StrongPassword123!",
+            "pin": "246810",
+            "full_name": "New PIN User",
+            "consent_data_processing": True,
+        },
+    )
+    assert act_new.status_code == 200
+    assert act_new.json()["access_token"]
+
+    login_new = await client.post(
+        "/api/v1/auth/pin/login",
+        json={"email": "brandnew.pin@example.com", "pin": "246810"},
+    )
+    assert login_new.status_code == 200
+
+    # 2. Existing registered account without PIN activates Quick PIN in one step
+    reg = await client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "existing.nopin@example.com",
+            "password": "StrongPassword123!",
+            "full_name": "Existing User",
+            "consent_data_processing": True,
+        },
+    )
+    assert reg.status_code == 201
+
+    # Enumeration protection: nonexistent vs no-PIN vs wrong-PIN all return identical 401 detail
+    e1 = await client.post("/api/v1/auth/pin/login", json={"email": "nobody@example.com", "pin": "111111"})
+    e2 = await client.post("/api/v1/auth/pin/login", json={"email": "existing.nopin@example.com", "pin": "111111"})
+    assert e1.status_code == 401
+    assert e2.status_code == 401
+    assert e1.json()["detail"] == e2.json()["detail"]
+
+    act_existing = await client.post(
+        "/api/v1/auth/pin/activate",
+        json={
+            "email": "existing.nopin@example.com",
+            "password": "StrongPassword123!",
+            "pin": "975310",
+        },
+    )
+    assert act_existing.status_code == 200
+    assert (
+        await client.post("/api/v1/auth/pin/login", json={"email": "existing.nopin@example.com", "pin": "975310"})
+    ).status_code == 200
+
+    # 3. Guest session can activate Quick PIN and also upgrade to a permanent account
+    guest = await client.post("/api/v1/auth/guest")
+    assert guest.status_code == 201
+    g_headers = {"Authorization": f"Bearer {guest.json()['access_token']}"}
+    g_me = await client.get("/api/v1/auth/me", headers=g_headers)
+    guest_email = g_me.json()["email"]
+
+    g_pin = await client.post("/api/v1/auth/pin/setup", headers=g_headers, json={"pin": "112233"})
+    assert g_pin.status_code == 200
+    assert g_pin.json()["enabled"] is True
+
+    g_login = await client.post("/api/v1/auth/pin/login", json={"email": guest_email, "pin": "112233"})
+    assert g_login.status_code == 200
+
+    upgraded = await client.post(
+        "/api/v1/auth/guest/upgrade",
+        headers=g_headers,
+        json={
+            "email": "upgraded.guest@example.com",
+            "password": "StrongPassword123!",
+            "full_name": "Upgraded Explorer",
+            "quick_pin": "332211",
+            "consent_data_processing": True,
+        },
+    )
+    assert upgraded.status_code == 200
+    assert (
+        await client.post("/api/v1/auth/pin/login", json={"email": "upgraded.guest@example.com", "pin": "332211"})
+    ).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_phone_verification_sms_otp_sessions_and_password_lifecycle(client: AsyncClient, monkeypatch):
+    reg = await client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "full.security@example.com",
+            "password": "StrongPassword123!",
+            "full_name": "Full Security User",
+            "consent_data_processing": True,
+        },
+    )
+    assert reg.status_code == 201
+    tok1 = reg.json()["access_token"]
+    h1 = {"Authorization": f"Bearer {tok1}"}
+
+    # Production guard: unconfigured SMS provider MUST return 503 (never simulate SMS)
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    monkeypatch.setattr(settings, "TWILIO_ACCOUNT_SID", None)
+    monkeypatch.setattr(settings, "TWILIO_AUTH_TOKEN", None)
+    monkeypatch.setattr(settings, "TWILIO_FROM_NUMBER", None)
+    prod_sms = await client.post("/api/v1/auth/sms/request", json={"phone": "+919876500123"})
+    assert prod_sms.status_code == 503
+    prod_link = await client.post("/api/v1/auth/phone/link/request", headers=h1, json={"phone": "+919876500123"})
+    assert prod_link.status_code == 503
+
+    # Switch back to test environment for full SMS lifecycle verification
+    monkeypatch.setattr(settings, "ENVIRONMENT", "test")
+    link_req = await client.post("/api/v1/auth/phone/link/request", headers=h1, json={"phone": "+919876500123"})
+    assert link_req.status_code == 200
+    dev_code = link_req.json()["dev_code"]
+
+    link_ver = await client.post(
+        "/api/v1/auth/phone/link/verify",
+        headers=h1,
+        json={"challenge_id": link_req.json()["challenge_id"], "code": dev_code},
+    )
+    assert link_ver.status_code == 200
+    assert link_ver.json()["verified"] is True
+
+    # Non-enumerating check for unlinked phone
+    unlinked = await client.post("/api/v1/auth/sms/request", json={"phone": "+919999999999"})
+    assert unlinked.status_code == 200
+    assert "dev_code" not in unlinked.json()
+
+    # SMS OTP login for verified phone
+    sms_req = await client.post("/api/v1/auth/sms/request", json={"phone": "+919876500123"})
+    assert sms_req.status_code == 200
+    sms_ver = await client.post(
+        "/api/v1/auth/sms/verify",
+        json={"challenge_id": sms_req.json()["challenge_id"], "code": sms_req.json()["dev_code"]},
+    )
+    assert sms_ver.status_code == 200
+    tok2 = sms_ver.json()["access_token"]
+    ref2 = sms_ver.json()["refresh_token"]
+    h2 = {"Authorization": f"Bearer {tok2}"}
+
+    # Sessions list & revoke: revoking session 2 immediately invalidates tok2 and ref2
+    sessions_resp = await client.get("/api/v1/auth/sessions", headers=h1)
+    assert sessions_resp.status_code == 200
+    items = sessions_resp.json()["items"]
+    assert len(items) >= 2
+    other = next(s for s in items if not s["is_current"])
+    rev = await client.delete(f"/api/v1/auth/sessions/{other['id']}", headers=h1)
+    assert rev.status_code == 200
+
+    assert (await client.get("/api/v1/auth/me", headers=h2)).status_code == 401
+    assert (await client.post("/api/v1/auth/refresh", json={"refresh_token": ref2})).status_code == 401
+
+    # Security overview reflects verified phone, sessions, passkeys
+    ov = await client.get("/api/v1/auth/security/overview", headers=h1)
+    assert ov.status_code == 200
+    assert ov.json()["phone_sms"]["verified"] is True
+    assert ov.json()["sessions"]["active_count"] >= 1
+    assert (await client.get("/api/v1/auth/passkeys", headers=h1)).status_code == 200
+
+    # Password change + Password reset
+    pw_chg = await client.post(
+        "/api/v1/auth/password/change",
+        headers=h1,
+        json={"current_password": "StrongPassword123!", "new_password": "NewStrongPassword456!"},
+    )
+    assert pw_chg.status_code == 200
+
+    rst_req = await client.post("/api/v1/auth/password/reset/request", json={"email": "full.security@example.com"})
+    assert rst_req.status_code == 200
+    rst_cfm = await client.post(
+        "/api/v1/auth/password/reset/confirm",
+        json={
+            "challenge_id": rst_req.json()["challenge_id"],
+            "code": rst_req.json()["dev_code"],
+            "new_password": "ResetPassword789!",
+        },
+    )
+    assert rst_cfm.status_code == 200
+    # Old session revoked on password reset
+    assert (await client.get("/api/v1/auth/me", headers=h1)).status_code == 401
+    # New password works
+    assert (
+        await client.post(
+            "/api/v1/auth/login",
+            json={"email": "full.security@example.com", "password": "ResetPassword789!"},
+        )
+    ).status_code == 200

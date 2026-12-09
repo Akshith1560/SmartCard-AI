@@ -107,14 +107,32 @@ function statusBadgeVariant(status: string): BadgeVariant {
   }
 }
 
-function providerStatusLabel(status: string): string {
+function providerStatusLabel(status: string, isLocalhostUnverified = false, isFallback = false): string {
+  if (isFallback) return 'Fallback Active'
+  if (isLocalhostUnverified && (status === 'CONFIGURED' || status === 'AVAILABLE')) {
+    return 'Configured (Localhost Only)'
+  }
   switch (status) {
+    case 'OPERATIONAL':
+    case 'CONNECTED':
+      return 'Operational'
+    case 'MODEL_AVAILABLE':
+      return 'Model Available'
+    case 'AUTHENTICATED':
+      return 'Authenticated'
+    case 'REACHABLE':
+      return 'Reachable'
+    case 'CONFIGURED':
+    case 'AVAILABLE':
+      return 'Configured (Unverified)'
     case 'MISSING_API_KEY':
-      return 'Configuration Required'
+      return 'Fallback Active · Key Missing'
     case 'AUTHENTICATION_FAILED':
       return 'Authentication Failed'
     case 'RATE_LIMITED':
       return 'Rate Limited'
+    case 'UNAVAILABLE':
+      return 'Unreachable · Fallback Active'
     default:
       return status
   }
@@ -518,13 +536,30 @@ export default function AIAgentsHubPage() {
         </div>
       </Card>
 
-      {/* 2. Provider Connectivity & Model Registry */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      {/* 2. Provider Connectivity & Model Registry (Adaptive Grid) */}
+      <div
+        className={cn(
+          'grid gap-4',
+          providers.length <= 1
+            ? 'grid-cols-1'
+            : providers.length === 2
+              ? 'grid-cols-1 sm:grid-cols-2'
+              : providers.length === 3
+                ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'
+                : 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-4'
+        )}
+      >
         {providers.map((p) => {
           const prov = String(p.provider)
           const st = String(p.status)
           const isFallback = Boolean(p.is_fallback_adapter)
           const availModels = (p.available_models as string[]) || []
+          const rawNotes = `${String(p.notes || '')} ${String(p.billing_mode || '')}`.toLowerCase()
+          const isLocalhostUnverified =
+            !isFallback &&
+            (rawNotes.includes('localhost') || rawNotes.includes('127.0.0.1')) &&
+            st !== 'OPERATIONAL' &&
+            st !== 'CONNECTED'
           return (
             <Card key={prov} className="space-y-2.5 flex flex-col justify-between min-w-0">
               <div className="space-y-2">
@@ -535,11 +570,18 @@ export default function AIAgentsHubPage() {
                       {isFallback ? 'Non-Generative Deterministic Fallback' : 'External Generative AI Adapter'}
                     </span>
                   </div>
-                  <Badge variant={statusBadgeVariant(st)}>{providerStatusLabel(st)}</Badge>
+                  <Badge variant={isLocalhostUnverified ? 'warning' : statusBadgeVariant(st)}>
+                    {providerStatusLabel(st, isLocalhostUnverified, isFallback)}
+                  </Badge>
                 </div>
                 {st === 'MISSING_API_KEY' && (
                   <p className="text-[11px] font-medium text-amber-700 dark:text-amber-300">
-                    Missing API key on backend server — deterministic fallback remains active.
+                    API key not configured on backend — deterministic fallback remains active.
+                  </p>
+                )}
+                {isLocalhostUnverified && (
+                  <p className="text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                    Localhost endpoint configured — not reachable from cloud unless hosted externally. Click Test Connection to verify live reachability.
                   </p>
                 )}
                 <p className="text-[11px] font-mono text-[rgb(var(--text-secondary))] break-all">{String(p.billing_mode)}</p>
@@ -580,20 +622,26 @@ export default function AIAgentsHubPage() {
               LOW uses deterministic tools directly; MEDIUM and HIGH route through configured LLMs with strict PII masking and INR verification.
             </p>
           </div>
-          <div className="overflow-x-auto no-scrollbar max-w-full">
+          <div className="flex flex-col items-start lg:items-end gap-1 shrink-0">
             <SegmentedControl
               layoutId="ai-router-tier"
               ariaLabel="Task complexity tier"
               size="sm"
-              wrap
               value={complexityTier}
               onChange={(tier) => void runPreview(tier)}
               options={[
-                { value: 'LOW', label: 'LOW (Deterministic)' },
-                { value: 'MEDIUM', label: 'MEDIUM (Balanced)' },
-                { value: 'HIGH', label: 'HIGH (Multi-Step)' },
+                { value: 'LOW', label: 'Low' },
+                { value: 'MEDIUM', label: 'Medium' },
+                { value: 'HIGH', label: 'High' },
               ]}
             />
+            <span className="text-[11px] text-[rgb(var(--text-tertiary))] px-2">
+              {complexityTier === 'LOW'
+                ? 'Deterministic tools only'
+                : complexityTier === 'MEDIUM'
+                  ? 'Balanced hybrid routing'
+                  : 'Multi-step reasoning + audit'}
+            </span>
           </div>
         </div>
 
@@ -702,7 +750,7 @@ export default function AIAgentsHubPage() {
             <Badge variant="neutral">{complexityTier} Tier</Badge>
           </div>
 
-          <div className="space-y-2 max-h-80 overflow-y-auto pr-1 overscroll-contain">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2">
             {agents.map((a) => (
               <button
                 key={a.name}
@@ -838,9 +886,47 @@ export default function AIAgentsHubPage() {
           )}
 
           {!agentResult ? (
-            <p className="text-footnote text-[rgb(var(--text-secondary))]">
-              Select any of the 10 agents, adjust query / complexity tier / provider preferences, and run Execute Selected Agent to inspect deterministic tool calls, grounding validation, and routing telemetry.
-            </p>
+            <div className="space-y-4">
+              <div className="rounded-[14px] hairline-border bg-[rgb(var(--bg-surface-sub))] p-4 space-y-2.5">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <p className="text-sm font-semibold text-[rgb(var(--text-primary))]">
+                    {currentAgentSpec ? currentAgentSpec.title : 'Ready to Execute Grounded Agent'}
+                  </p>
+                  <Badge variant="info">{complexityTier} Tier</Badge>
+                </div>
+                <p className="text-xs text-[rgb(var(--text-secondary))] leading-relaxed">
+                  {currentAgentSpec
+                    ? currentAgentSpec.purpose
+                    : 'Select any of the 10 agents on the left and run Execute Selected Agent to inspect deterministic tool calls, grounding validation, and routing telemetry.'}
+                </p>
+                {currentAgentSpec && (
+                  <div className="pt-2 border-t border-black/[0.06] dark:border-white/[0.08] space-y-1.5 text-[11px]">
+                    <p className="text-[rgb(var(--text-secondary))]">
+                      <strong className="text-[rgb(var(--text-primary))]">Controlled Tools:</strong>{' '}
+                      <span className="font-mono">{currentAgentSpec.controlled_tools.join(', ')}</span>
+                    </p>
+                    <p className="text-[rgb(var(--text-secondary))]">
+                      <strong className="text-[rgb(var(--text-primary))]">Output Contract:</strong>{' '}
+                      {currentAgentSpec.output_contract}
+                    </p>
+                  </div>
+                )}
+              </div>
+              <div className="grid sm:grid-cols-3 gap-3 text-xs">
+                <div className="rounded-[12px] hairline-border bg-[rgb(var(--bg-surface))] p-3 space-y-1">
+                  <p className="font-semibold text-[rgb(var(--text-primary))]">1. PII Redaction</p>
+                  <p className="text-[11px] text-[rgb(var(--text-secondary))]">Emails, phone numbers &amp; UTRs are masked before any external dispatch.</p>
+                </div>
+                <div className="rounded-[12px] hairline-border bg-[rgb(var(--bg-surface))] p-3 space-y-1">
+                  <p className="font-semibold text-[rgb(var(--text-primary))]">2. Decimal Math</p>
+                  <p className="text-[11px] text-[rgb(var(--text-secondary))]">All INR savings, caps &amp; GST are computed by deterministic backend tools.</p>
+                </div>
+                <div className="rounded-[12px] hairline-border bg-[rgb(var(--bg-surface))] p-3 space-y-1">
+                  <p className="font-semibold text-[rgb(var(--text-primary))]">3. Grounding Audit</p>
+                  <p className="text-[11px] text-[rgb(var(--text-secondary))]">Every run logs provider status, latency &amp; verification checks below.</p>
+                </div>
+              </div>
+            </div>
           ) : (
             <div className="space-y-4 text-xs">
               {/* Audit Badges */}

@@ -38,16 +38,18 @@ class Settings(BaseSettings):
     AI_GEMINI_MODEL: str = "gemini-3.5-flash-lite"
     AI_PII_REDACTION: bool = True
     AI_DAILY_BUDGET_INR: float = 0.0
-    ASSISTANT_ENABLE_GENERATIVE: bool = False  # explicit administrator opt-in; no guarantee of free provider usage
-    ASSISTANT_SHOPPING_SEARCH_ENABLED: bool = False
-    SERPAPI_API_KEY: Optional[str] = None
-    ASSISTANT_SHOPPING_DAILY_REQUESTS: int = 0
 
     # Optional Cloud Telemetry / Integrations (never mocked as active unless env configured)
     GOOGLE_CLOUD_PROJECT: Optional[str] = None
     FIREBASE_PROJECT_ID: Optional[str] = None
     RESEND_API_KEY: Optional[str] = None
     EMAIL_FROM: str = "SmartCard AI <noreply@smartcard.ai>"
+
+    # SMS OTP Provider (Twilio — never simulated in production unless explicitly configured)
+    SMS_PROVIDER: Optional[str] = None
+    TWILIO_ACCOUNT_SID: Optional[str] = None
+    TWILIO_AUTH_TOKEN: Optional[str] = None
+    TWILIO_FROM_NUMBER: Optional[str] = None
 
     # Social OAuth 2.0 / OIDC (auto-enabled when client ID & secret are set in Railway)
     FRONTEND_URL: str = "https://frontend-production-aaf3eef2.up.railway.app"
@@ -74,6 +76,12 @@ class Settings(BaseSettings):
 
     def resolved_gemini_key(self) -> Optional[str]:
         return self.GEMINI_API_KEY or self.GOOGLE_AI_API_KEY
+
+    def is_email_auth_configured(self) -> bool:
+        return bool(self.RESEND_API_KEY)
+
+    def is_sms_configured(self) -> bool:
+        return bool(self.TWILIO_ACCOUNT_SID and self.TWILIO_AUTH_TOKEN and self.TWILIO_FROM_NUMBER)
 
     @field_validator("ENVIRONMENT", mode="before")
     @classmethod

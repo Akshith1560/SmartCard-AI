@@ -1,25 +1,31 @@
+import time
 from datetime import datetime, timezone
+from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.config import settings
 from app.core.security import (
+    bearer_scheme,
     create_access_token,
     create_refresh_token,
+    create_user_session,
     decode_token,
+    decrypt_secret,
     get_current_user,
     get_password_hash,
     is_user_minor,
-    session_version_matches,
     verify_password,
 )
 from app.db.base import get_db
 from app.models.analytics import SavingsRecord, UserTransaction
 from app.models.audit import AuditLog
+from app.models.auth_methods import AuthChallenge, UserQuickPin, UserSession, UserTotp
 from app.models.nextgen import (
     CashExpenseRecord,
     HouseholdGroup,
@@ -66,6 +72,72 @@ def _serialize_user(user: User) -> UserResponse:
     )
 
 
+async def enforce_totp_if_enabled(
+    db: AsyncSession,
+    user: User,
+    totp_code: Optional[str],
+) -> bool:
+    """Enforce TOTP verification whenever 2FA is enabled on the account.
+
+    Returns True if TOTP was enabled and verified, False if TOTP is not enabled.
+    Raises HTTP 403 (with X-MFA-Required: totp) if enabled and code is omitted,
+    or HTTP 401 if code is invalid or replayed.
+    """
+    from app.api.v1.endpoints.auth_methods import _hash_token, verify_totp_code
+    import uuid as _uuid
+
+    totp_res = await db.execute(
+        select(UserTotp).where(UserTotp.user_id == user.id, UserTotp.enabled == True)  # noqa: E712
+    )
+    totp = totp_res.scalar_one_or_none()
+    if not totp:
+        return False
+
+    if not totp_code or not totp_code.strip():
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Two-factor authentication code required. Enter your 6-digit authenticator code or use a backup recovery code.",
+            headers={"X-MFA-Required": "totp"},
+        )
+
+    plaintext_secret = decrypt_secret(totp.secret_b32)
+    cleaned_code = totp_code.strip().replace(" ", "")
+    if not verify_totp_code(plaintext_secret, cleaned_code):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid authenticator code.",
+        )
+
+    now_ts = int(time.time())
+    replay_hash = _hash_token(f"{user.id}:{now_ts // 30}:{cleaned_code}")
+    replay_res = await db.execute(
+        select(AuthChallenge).where(
+            AuthChallenge.user_id == user.id,
+            AuthChallenge.method == "totp_step",
+            AuthChallenge.token_hash == replay_hash,
+            AuthChallenge.expires_at >= now_ts,
+        )
+    )
+    if replay_res.scalar_one_or_none() is not None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authenticator code already used.",
+        )
+
+    db.add(
+        AuthChallenge(
+            id=str(_uuid.uuid4()),
+            user_id=user.id,
+            method="totp_step",
+            token_hash=replay_hash,
+            expires_at=now_ts + 90,
+            consumed_at=now_ts,
+        )
+    )
+    await db.flush()
+    return True
+
+
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
 async def register(
     payload: UserRegisterRequest,
@@ -103,6 +175,18 @@ async def register(
         upi_only_mode=is_user_minor(dob_dt),
     )
     db.add(prefs)
+
+    if payload.quick_pin:
+        db.add(
+            UserQuickPin(
+                user_id=user.id,
+                pin_hash=get_password_hash(payload.quick_pin),
+                failed_attempts=0,
+                locked_until=None,
+                updated_at=int(time.time()),
+            )
+        )
+
     db.add(
         AuditLog(
             user_id=user.id,
@@ -112,9 +196,10 @@ async def register(
             ip_address=request.client.host if request.client else None,
         )
     )
+    sid = await create_user_session(db, user.id, "password", request)
     await db.flush()
 
-    token_data = {"sub": str(user.id), "email": user.email, "session_version": user.session_version}
+    token_data = {"sub": str(user.id), "email": user.email, "sid": sid}
     return TokenResponse(
         access_token=create_access_token(token_data),
         refresh_token=create_refresh_token(token_data),
@@ -141,10 +226,16 @@ async def login(
             detail="Account is deactivated.",
         )
 
+    totp_verified = await enforce_totp_if_enabled(db, user, payload.totp_code)
+    auth_method = "password_totp" if totp_verified else "password"
+
     await record_signin_event(
-        db, user, "password", request.client.host if request.client else None
+        db, user, auth_method, request.client.host if request.client else None
     )
-    token_data = {"sub": str(user.id), "email": user.email, "session_version": user.session_version}
+    sid = await create_user_session(db, user.id, auth_method, request)
+    await db.flush()
+
+    token_data = {"sub": str(user.id), "email": user.email, "sid": sid}
     return TokenResponse(
         access_token=create_access_token(token_data),
         refresh_token=create_refresh_token(token_data),
@@ -161,15 +252,35 @@ async def refresh_token(payload: RefreshTokenRequest, db: AsyncSession = Depends
         user_id = decoded.get("sub")
         if not user_id:
             raise HTTPException(status_code=401, detail="Invalid refresh token.")
+    except HTTPException:
+        raise
     except Exception:
         raise HTTPException(status_code=401, detail="Invalid or expired refresh token.")
 
+    sid = decoded.get("sid")
+    if sid:
+        sess_res = await db.execute(select(UserSession).where(UserSession.id == sid))
+        sess = sess_res.scalar_one_or_none()
+        if sess is not None:
+            if sess.revoked_at is not None:
+                raise HTTPException(status_code=401, detail="Session has been revoked.")
+            sess.last_seen_at = int(time.time())
+
     res = await db.execute(select(User).where(User.id == UUID(user_id)))
     user = res.scalar_one_or_none()
-    if not user or not user.is_active or not session_version_matches(decoded, user):
-        raise HTTPException(status_code=401, detail="Account not found, inactive, or session revoked.")
+    if not user or not user.is_active:
+        raise HTTPException(status_code=401, detail="Account not found or inactive.")
 
-    token_data = {"sub": str(user.id), "email": user.email, "session_version": user.session_version}
+    token_data: dict[str, object] = {"sub": str(user.id), "email": user.email}
+    if sid:
+        token_data["sid"] = sid
+    if decoded.get("amr"):
+        token_data["amr"] = decoded["amr"]
+    if decoded.get("is_guest"):
+        token_data["is_guest"] = True
+    if decoded.get("scope"):
+        token_data["scope"] = decoded["scope"]
+
     return TokenResponse(
         access_token=create_access_token(token_data),
         refresh_token=create_refresh_token(token_data),
@@ -178,7 +289,25 @@ async def refresh_token(payload: RefreshTokenRequest, db: AsyncSession = Depends
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
-async def logout(current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+async def logout(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    if credentials is not None:
+        try:
+            decoded = decode_token(credentials.credentials)
+            sid = decoded.get("sid")
+            if sid:
+                sess_res = await db.execute(
+                    select(UserSession).where(UserSession.id == sid, UserSession.user_id == current_user.id)
+                )
+                sess = sess_res.scalar_one_or_none()
+                if sess and sess.revoked_at is None:
+                    sess.revoked_at = int(time.time())
+        except Exception:
+            pass
+
     db.add(
         AuditLog(
             user_id=current_user.id,

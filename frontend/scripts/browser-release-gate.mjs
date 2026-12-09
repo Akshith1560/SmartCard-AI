@@ -118,6 +118,33 @@ function buildCiApiResponse(pathname) {
       },
     }
   }
+  if (pathname === '/api/v1/auth/security/overview') {
+    return json({
+      email: 'demo@smartcard.ai',
+      is_guest: false,
+      requires_strong_auth: false,
+      is_pin_session: false,
+      password: { configured: true },
+      quick_pin: { enabled: false, updated_at: null, failed_attempts: 0, max_attempts: 5, is_locked: false, lockout_remaining_seconds: 0 },
+      totp: { enabled: false, pending_setup: false, enforced_on_login: true, encrypted_at_rest: true },
+      passkeys: { count: 0 },
+      phone_sms: { phone: null, verified: false, provider_configured: false, sms_login_available: false, provider_name: null },
+      email_auth: { provider_configured: false, available: false, provider_name: null },
+      oauth: { google_configured: false, github_configured: false },
+      recovery_codes: { remaining: 0 },
+      sessions: { active_count: 1, current_session_id: 'stub-session' },
+      api_keys: { active_count: 0 },
+    })
+  }
+  if (pathname === '/api/v1/auth/sessions') {
+    return json({ items: [] })
+  }
+  if (pathname === '/api/v1/auth/passkeys') {
+    return json({ items: [] })
+  }
+  if (pathname === '/api/v1/auth/totp/status') {
+    return json({ enabled: false, pending_setup: false, enforced_on_login: true, encrypted_at_rest: true })
+  }
   if (pathname === '/api/v1/auth/pin/status') {
     return {
       status: 200,

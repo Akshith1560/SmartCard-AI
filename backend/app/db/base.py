@@ -1,6 +1,6 @@
 from typing import AsyncGenerator
 
-from sqlalchemy import MetaData
+from sqlalchemy import MetaData, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
 from sqlalchemy.pool import NullPool
@@ -70,3 +70,9 @@ async def create_all_tables() -> None:
     import app.db.models_registry  # noqa: F401
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        if not settings.DATABASE_URL.startswith("sqlite"):
+            try:
+                await conn.execute(text("ALTER TABLE user_totp ALTER COLUMN secret_b32 TYPE VARCHAR(255)"))
+                await conn.execute(text("ALTER TABLE auth_challenges ALTER COLUMN method TYPE VARCHAR(24)"))
+            except Exception:
+                pass

@@ -48,7 +48,7 @@ function formatUpdatedAt(unixSeconds: number | null): string | null {
   }
 }
 
-export function QuickPinManager() {
+export function QuickPinManager({ onStatusChange }: { onStatusChange?: () => void }) {
   const { user, isAuthenticated } = useAuthStore()
   const [status, setStatus] = useState<QuickPinStatus | null>(null)
   const [loadingStatus, setLoadingStatus] = useState(false)
@@ -63,6 +63,7 @@ export function QuickPinManager() {
   const [lockoutSeconds, setLockoutSeconds] = useState(0)
 
   const hasSession = Boolean(isAuthenticated && user && getStoredToken())
+  const isGuest = Boolean(status?.is_guest || user?.email?.endsWith('@guest.smartcard.ai'))
 
   const clearSensitiveFields = useCallback(() => {
     setNewPin('')
@@ -118,6 +119,8 @@ export function QuickPinManager() {
   }
 
   const elevateWithPassword = async (): Promise<boolean> => {
+    // Active guest sessions do not have a user-chosen password; allow direct PIN activation on the guest account.
+    if (isGuest) return true
     if (!user?.email) {
       setError('Sign in to your SmartCard AI account first.')
       return false
@@ -158,11 +161,14 @@ export function QuickPinManager() {
           ? 'Quick PIN reset and lockout cleared.'
           : mode === 'change'
             ? 'Quick PIN updated successfully.'
-            : '6-Digit Quick PIN is now enabled.'
+            : isGuest
+              ? `6-Digit Quick PIN is now enabled for your guest account (${user?.email}).`
+              : '6-Digit Quick PIN is now enabled.'
       clearSensitiveFields()
       setMode('idle')
       setSuccess(actionLabel)
       await fetchStatus()
+      onStatusChange?.()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to save Quick PIN. Check your password and try again.')
     } finally {
@@ -185,8 +191,9 @@ export function QuickPinManager() {
       await disableQuickPin()
       clearSensitiveFields()
       setMode('idle')
-      setSuccess('Quick PIN has been disabled. Sign in with your password or passkey.')
+      setSuccess('Quick PIN has been disabled.')
       await fetchStatus()
+      onStatusChange?.()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to disable Quick PIN. Verify your password and try again.')
     } finally {
@@ -196,8 +203,7 @@ export function QuickPinManager() {
 
   const isEnabled = Boolean(status?.enabled)
   const isLocked = Boolean(status?.is_locked && lockoutSeconds > 0)
-  const isGuest = Boolean(status?.is_guest || user?.email?.endsWith('@guest.smartcard.ai'))
-  const requiresStrongAuth = Boolean(status?.requires_strong_auth && !isGuest)
+  const requiresStrongAuth = Boolean(status?.requires_strong_auth)
   const updatedLabel = formatUpdatedAt(status?.updated_at ?? null)
 
   return (
@@ -218,12 +224,12 @@ export function QuickPinManager() {
               6-Digit Quick PIN
             </h2>
             <p className="text-footnote text-[rgb(var(--text-secondary))]">
-              Fast, bcrypt-protected sign-in with your email and a personal six-digit passcode.
+              Fast, bcrypt-protected sign-in with your email and a personal six-digit passcode — available for both registered and guest accounts.
             </p>
           </div>
 
           <div className="flex items-center gap-2">
-            {hasSession && !isGuest && (
+            {hasSession && (
               <span
                 className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold hairline-border ${
                   isLocked
@@ -284,37 +290,30 @@ export function QuickPinManager() {
           <div className="rounded-[14px] hairline-border bg-[rgb(var(--bg-surface-sub))] p-4 flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-1">
               <p className="text-sm font-semibold text-[rgb(var(--text-primary))]">
-                Sign in to set up your 6-Digit Quick PIN
+                Activate Quick PIN for any registered or new account
               </p>
               <p className="text-xs text-[rgb(var(--text-secondary))]">
-                Authenticate with your SmartCard AI password to enable, change, or remove your Quick PIN.
+                Open the Sign In page and choose Quick PIN → Activate Quick PIN to set up a 6-digit PIN whether you already have an account or not.
               </p>
             </div>
             <Link href="/auth?next=settings-pin">
               <Button type="button" leftIcon={<Lock className="w-4 h-4" aria-hidden="true" />}>
-                Sign In to Configure
+                Activate or Sign In
               </Button>
             </Link>
           </div>
-        ) : isGuest ? (
-          <div className="rounded-[14px] hairline-border bg-[rgb(var(--bg-surface-sub))] p-4 space-y-2">
-            <p className="text-sm font-semibold text-[rgb(var(--text-primary))]">
-              Unavailable in Guest Mode
-            </p>
-            <p className="text-xs text-[rgb(var(--text-secondary))]">
-              Create a free SmartCard AI account with your email and password to enable Quick PIN, Passkeys, and 2FA.
-            </p>
-            <div className="pt-1">
-              <Link href="/auth">
-                <Button type="button" variant="outline" size="sm">
-                  Create Account
-                </Button>
-              </Link>
-            </div>
-          </div>
         ) : (
           <div className="space-y-4">
-            {requiresStrongAuth && (
+            {isGuest && (
+              <div className="rounded-[12px] border border-primary-500/25 bg-primary-500/10 p-3 text-xs text-primary-800 dark:text-primary-200 flex items-start gap-2">
+                <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                <span>
+                  You&apos;re in a Guest session (<span className="font-mono">{user?.email}</span>). You can enable Quick PIN right now on this guest account, or upgrade to a permanent email account below to unlock TOTP 2FA and Passkeys.
+                </span>
+              </div>
+            )}
+
+            {requiresStrongAuth && !isGuest && (
               <div className="rounded-[12px] border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-200 flex items-start gap-2">
                 <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                 <span>
@@ -330,7 +329,7 @@ export function QuickPinManager() {
                     Quick PIN locked after {status?.failed_attempts ?? 5}/{status?.max_attempts ?? 5} failed attempts
                   </p>
                   <p className="tabular-nums">
-                    Unlocks automatically in <strong>{formatCountdown(lockoutSeconds)}</strong>, or reset immediately with your account password.
+                    Unlocks automatically in <strong>{formatCountdown(lockoutSeconds)}</strong>, or reset immediately.
                   </p>
                 </div>
                 {mode !== 'reset' && (
@@ -340,7 +339,7 @@ export function QuickPinManager() {
                     variant="outline"
                     onClick={() => openMode('reset')}
                   >
-                    Reset PIN with Password
+                    Reset PIN
                   </Button>
                 )}
               </div>
@@ -364,11 +363,6 @@ export function QuickPinManager() {
                       ? `Protected with bcrypt hashing, a ${status?.max_attempts ?? 5}-attempt lockout (15 min), and 30-minute PIN access tokens.`
                       : 'Sign in faster without typing your full password. Your PIN is never stored in plain text or browser storage.'}
                   </p>
-                  {isEnabled && (status?.failed_attempts ?? 0) > 0 && !isLocked && (
-                    <p className="text-[11px] font-medium text-amber-700 dark:text-amber-300">
-                      Recent failed attempts: {status?.failed_attempts}/{status?.max_attempts ?? 5}
-                    </p>
-                  )}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2.5">
@@ -422,12 +416,12 @@ export function QuickPinManager() {
                     {mode === 'setup'
                       ? 'Create your 6-digit Quick PIN'
                       : mode === 'reset'
-                        ? 'Reset your Quick PIN with password verification'
+                        ? 'Reset your Quick PIN'
                         : 'Change your 6-digit Quick PIN'}
                   </h3>
                   <p className="text-xs text-[rgb(var(--text-secondary))] mt-0.5">
-                    {mode === 'reset'
-                      ? 'Verifying your password clears any active PIN lockout and sets a fresh passcode.'
+                    {isGuest
+                      ? 'Choose and confirm a 6-digit PIN for this guest session.'
                       : 'Enter a 6-digit PIN, confirm it, and verify your account password to save.'}
                   </p>
                 </div>
@@ -460,23 +454,29 @@ export function QuickPinManager() {
                   }
                 />
 
-                <Input
-                  label="Verify Account Password"
-                  type="password"
-                  required
-                  minLength={8}
-                  autoComplete="current-password"
-                  value={verifyPassword}
-                  onChange={(e) => setVerifyPassword(e.target.value)}
-                  leftIcon={<Lock className="w-4 h-4" aria-hidden="true" />}
-                  hint="Strong authentication is required before enabling or changing Quick PIN."
-                />
+                {!isGuest && (
+                  <Input
+                    label="Verify Account Password"
+                    type="password"
+                    required
+                    minLength={8}
+                    autoComplete="current-password"
+                    value={verifyPassword}
+                    onChange={(e) => setVerifyPassword(e.target.value)}
+                    leftIcon={<Lock className="w-4 h-4" aria-hidden="true" />}
+                    hint="Strong authentication is required before enabling or changing Quick PIN."
+                  />
+                )}
 
                 <div className="flex flex-wrap items-center gap-2.5 pt-1">
                   <Button
                     type="submit"
                     isLoading={busy}
-                    disabled={newPin.length !== 6 || confirmPin.length !== 6 || verifyPassword.length < 8}
+                    disabled={
+                      newPin.length !== 6 ||
+                      confirmPin.length !== 6 ||
+                      (!isGuest && verifyPassword.length < 8)
+                    }
                   >
                     {mode === 'setup'
                       ? 'Enable Quick PIN'
@@ -508,26 +508,28 @@ export function QuickPinManager() {
                     Disable 6-Digit Quick PIN
                   </h3>
                   <p className="text-xs text-[rgb(var(--text-secondary))] mt-0.5">
-                    Your PIN hash will be permanently deleted from the server. You can still sign in with your password or passkey.
+                    Your PIN hash will be permanently deleted from the server.
                   </p>
                 </div>
 
-                <Input
-                  label="Verify Account Password"
-                  type="password"
-                  required
-                  minLength={8}
-                  autoComplete="current-password"
-                  value={verifyPassword}
-                  onChange={(e) => setVerifyPassword(e.target.value)}
-                  leftIcon={<Lock className="w-4 h-4" aria-hidden="true" />}
-                />
+                {!isGuest && (
+                  <Input
+                    label="Verify Account Password"
+                    type="password"
+                    required
+                    minLength={8}
+                    autoComplete="current-password"
+                    value={verifyPassword}
+                    onChange={(e) => setVerifyPassword(e.target.value)}
+                    leftIcon={<Lock className="w-4 h-4" aria-hidden="true" />}
+                  />
+                )}
 
                 <div className="flex flex-wrap items-center gap-2.5">
                   <Button
                     type="submit"
                     isLoading={busy}
-                    disabled={verifyPassword.length < 8}
+                    disabled={!isGuest && verifyPassword.length < 8}
                   >
                     Confirm &amp; Disable PIN
                   </Button>

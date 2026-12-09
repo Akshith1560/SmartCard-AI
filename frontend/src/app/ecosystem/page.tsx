@@ -35,6 +35,8 @@ export default function EcosystemInnovationsPage() {
   // Feature 102: Universal Payment Graph
   const [graphData, setGraphData] = useState<Record<string, unknown> | null>(null)
   const [nodeTypeFilter, setNodeTypeFilter] = useState<string>('ALL')
+  const [showAllNodes, setShowAllNodes] = useState(false)
+  const [showAllEdges, setShowAllEdges] = useState(false)
 
   // Feature 99: Universal Shopping Passport
   const [passportHandle, setPassportHandle] = useState('')
@@ -340,52 +342,77 @@ export default function EcosystemInnovationsPage() {
             ))}
           </div>
 
-          <div className="grid lg:grid-cols-2 gap-6 min-w-0">
-            <Card className="min-w-0 max-w-full overflow-hidden space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 min-w-0 max-w-full">
-                <h2 className="text-headline flex items-center gap-2">
-                  <Network className="w-4 h-4 text-primary-600 dark:text-primary-400" /> Graph Entities
-                </h2>
-                <div className="w-full sm:w-auto min-w-0 max-w-full">
-                  <SegmentedControl
-                    layoutId="eco-graph-filter"
-                    ariaLabel="Filter graph entity types"
-                    size="sm"
-                    wrap
-                    value={nodeTypeFilter}
-                    onChange={setNodeTypeFilter}
-                    className="max-w-full"
-                    options={['ALL', 'BANK', 'CARD_PRODUCT', 'USER_METHOD', 'MERCHANT', 'OFFER'].map((t) => ({
-                      value: t,
-                      label: t.replace('_', ' '),
-                    }))}
-                  />
+          <div className="grid lg:grid-cols-2 gap-6 items-start min-w-0">
+            <Card className="min-w-0 max-w-full space-y-3">
+              <div className="flex flex-col gap-2 min-w-0">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-headline flex items-center gap-2">
+                    <Network className="w-4 h-4 text-primary-600 dark:text-primary-400" /> Graph Entities ({graphNodes.length})
+                  </h2>
                 </div>
+                <SegmentedControl
+                  layoutId="eco-graph-filter"
+                  ariaLabel="Filter graph entity types"
+                  size="sm"
+                  value={nodeTypeFilter}
+                  onChange={(val) => {
+                    setNodeTypeFilter(val)
+                    setShowAllNodes(false)
+                  }}
+                  options={[
+                    { value: 'ALL', label: 'All' },
+                    { value: 'BANK', label: 'Banks' },
+                    { value: 'CARD_PRODUCT', label: 'Cards' },
+                    { value: 'USER_METHOD', label: 'Methods' },
+                    { value: 'MERCHANT', label: 'Merchants' },
+                    { value: 'OFFER', label: 'Offers' },
+                  ]}
+                />
               </div>
-              <div className="flex flex-wrap gap-2 max-h-80 overflow-y-auto pt-1 min-w-0 max-w-full">
-                {graphNodes.map((n) => (
+              <div className="flex flex-wrap gap-2 pt-1">
+                {(showAllNodes ? graphNodes : graphNodes.slice(0, 12)).map((n) => (
                   <div
                     key={n.id}
-                    className="rounded-xl border border-slate-200 dark:border-zinc-800 px-3 py-1.5 text-xs flex flex-wrap items-center gap-2 min-w-0 max-w-full"
+                    className="rounded-xl border border-slate-200 dark:border-zinc-800 px-3 py-1.5 text-xs flex items-center gap-2"
                   >
-                    <Badge variant="info" className="shrink-0">{n.type}</Badge>
-                    <span className="font-medium break-words min-w-0">{n.label}</span>
+                    <Badge variant="info">{n.type}</Badge>
+                    <span className="font-medium">{n.label}</span>
                   </div>
                 ))}
               </div>
+              {graphNodes.length > 12 && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setShowAllNodes((prev) => !prev)}
+                >
+                  {showAllNodes ? 'Show fewer entities' : `Show all ${graphNodes.length} entities`}
+                </Button>
+              )}
             </Card>
 
-            <Card className="min-w-0 max-w-full overflow-hidden space-y-3">
+            <Card className="space-y-3 min-w-0">
               <h2 className="text-base font-bold">Verified Ecosystem Edges ({graphEdges.length})</h2>
-              <div className="divide-y divide-slate-100 dark:divide-zinc-800 max-h-80 overflow-y-auto min-w-0">
-                {graphEdges.map((e, i) => (
-                  <div key={i} className="py-2 text-xs flex items-center justify-between gap-2 min-w-0">
-                    <span className="font-semibold truncate min-w-0">{graphNodeMap.get(e.from)?.label || e.from}</span>
-                    <Badge variant="neutral" className="shrink-0">{e.relation}</Badge>
-                    <span className="font-semibold truncate text-right min-w-0">{graphNodeMap.get(e.to)?.label || e.to}</span>
+              <div className="divide-y divide-slate-100 dark:divide-zinc-800">
+                {(showAllEdges ? graphEdges : graphEdges.slice(0, 12)).map((e, i) => (
+                  <div key={i} className="py-2.5 text-xs flex items-center justify-between gap-2">
+                    <span className="font-semibold truncate">{graphNodeMap.get(e.from)?.label || e.from}</span>
+                    <Badge variant="neutral">{e.relation}</Badge>
+                    <span className="font-semibold truncate text-right">{graphNodeMap.get(e.to)?.label || e.to}</span>
                   </div>
                 ))}
               </div>
+              {graphEdges.length > 12 && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setShowAllEdges((prev) => !prev)}
+                >
+                  {showAllEdges ? 'Show fewer edges' : `Show all ${graphEdges.length} edges`}
+                </Button>
+              )}
             </Card>
           </div>
         </div>

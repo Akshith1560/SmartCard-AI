@@ -33,9 +33,9 @@ type Drag<T> = {
 }
 
 /**
- * Slow, steady, viscous Apple iOS 26 Liquid Glass spring physics:
- * Matches Apple's segmented-control video side-by-side: lush full-size glass
- * bloom over the track, centered optical magnification, and crisp flush settle.
+ * Viscous Apple iOS 26 Liquid Glass spring physics:
+ * Lush glass bloom over a continuous track with centered optical magnification
+ * and crisp flush settle strictly within track bounds.
  */
 const LIQUID_GLIDE_SPRING = {
   type: 'spring' as const,
@@ -75,6 +75,7 @@ export function SegmentedControl<T extends string>({
   const [draggingSelected, setDraggingSelected] = React.useState(false)
   const [gliding, setGliding] = React.useState(false)
   const [trackSize, setTrackSize] = React.useState<{ width: number; height: number }>({ width: 0, height: 0 })
+  const [needsScroll, setNeedsScroll] = React.useState(false)
 
   const signature = options.map((o) => o.value + ':' + o.label).join('|')
 
@@ -97,17 +98,23 @@ export function SegmentedControl<T extends string>({
 
   React.useLayoutEffect(() => {
     const root = track.current
+    const scroller = scrollContainer.current
     if (!root) return
     const update = () => {
       setGeometry(measure(value))
       setTrackSize({ width: root.scrollWidth, height: root.scrollHeight })
+      if (scroller && !wrap) {
+        setNeedsScroll(scroller.scrollWidth > scroller.clientWidth + 2)
+      } else {
+        setNeedsScroll(false)
+      }
     }
     update()
     const observer = new ResizeObserver(update)
     observer.observe(root)
+    if (scroller) observer.observe(scroller)
     buttons.current.forEach((node) => observer.observe(node))
     const node = buttons.current.get(value)
-    const scroller = scrollContainer.current
     if (node && scroller && !wrap && scroller.scrollWidth > scroller.clientWidth + 2) {
       const targetLeft = Math.max(0, node.offsetLeft - (scroller.clientWidth - node.offsetWidth) / 2)
       scroller.scrollTo({
@@ -139,25 +146,29 @@ export function SegmentedControl<T extends string>({
 
   const lens = preview ?? geometry
   const isBloated = !reduceMotion && (draggingSelected || gliding || Boolean(preview))
-  const needsScroll = !wrap && trackSize.width > 0 && scrollContainer.current ? scrollContainer.current.scrollWidth > scrollContainer.current.clientWidth + 2 : false
 
-  // Full Apple iOS 26 Liquid Glass bloom: swells +8px vertically & horizontally above/below
-  // the track while moving or dragging, then settles flush to the track edges at rest.
-  const bloatX = isBloated ? 8 : 0
-  const bloatY = isBloated ? 8 : 0
-  const lensX = lens ? lens.x - bloatX : 0
+  // Apple iOS 26 Liquid Glass bloom: swells while moving or dragging,
+  // then settles flush inside the continuous track edges at rest.
+  const bloatX = isBloated ? 6 : 0
+  const bloatY = isBloated ? 6 : 0
+  const maxLensX = trackSize.width > 0 && lens ? Math.max(0, trackSize.width - lens.width) : Infinity
+  const rawLensX = lens ? lens.x - bloatX : 0
+  const lensX = lens ? Math.max(-bloatX, Math.min(maxLensX + bloatX, rawLensX)) : 0
   const lensY = lens ? lens.y - bloatY : 0
   const lensW = lens ? lens.width + bloatX * 2 : 0
   const lensH = lens ? lens.height + bloatY * 2 : 0
 
-  const tabPadding = size === 'sm' ? 'min-h-[36px] md:min-h-[38px] px-3 md:px-4 text-xs' : 'min-h-[36px] md:min-h-[42px] px-3 md:px-4 text-xs md:text-sm'
+  const tabPadding =
+    size === 'sm'
+      ? 'min-h-[34px] md:min-h-[36px] px-3 md:px-3.5 text-xs'
+      : 'min-h-[36px] md:min-h-[40px] px-3.5 md:px-4 text-xs md:text-sm'
 
   return (
     <div
       ref={scrollContainer}
       className={cn(
-        'flex w-full max-w-full py-3.5 px-3 max-md:overflow-x-auto max-md:no-scrollbar max-md:scroll-smooth',
-        needsScroll ? 'overflow-x-auto no-scrollbar justify-start md:justify-center' : 'max-md:justify-start md:justify-center md:overflow-visible',
+        'flex w-full max-w-full py-2.5 px-2 overflow-x-auto no-scrollbar scroll-smooth',
+        needsScroll ? 'justify-start' : 'justify-start sm:justify-center',
         className
       )}
     >
@@ -168,8 +179,8 @@ export function SegmentedControl<T extends string>({
         data-layout-id={layoutId}
         data-moving={isBloated || undefined}
         className={cn(
-          'segment-track smart-segment-track relative inline-flex max-w-full items-center gap-0.5 rounded-full p-[3px] overflow-visible',
-          wrap ? 'flex-wrap rounded-[24px]' : 'flex-nowrap'
+          'segment-track smart-segment-track relative inline-flex shrink-0 items-center gap-0.5 rounded-full p-[3px] overflow-visible',
+          wrap ? 'flex-wrap max-w-full rounded-[22px]' : 'flex-nowrap w-max'
         )}
         onKeyDown={(e) => {
           if (!options.length) return
@@ -247,7 +258,6 @@ export function SegmentedControl<T extends string>({
                   }
                 })
                 const target = measure(d.target) ?? geometry
-                // Clamp drag travel strictly to the track's first/last tab bounds (no dragging off-track)
                 const clampedX = Math.max(3, Math.min(root.scrollWidth - target.width - 3, cx - target.width / 2))
                 const clampedY = wrap
                   ? Math.max(3, Math.min(root.scrollHeight - target.height - 3, cy - target.height / 2))
@@ -292,7 +302,7 @@ export function SegmentedControl<T extends string>({
           )
         })}
 
-        {/* Floating Apple iOS 26 Liquid Glass Magnifying Lens Bubble (full-size Apple bloom) */}
+        {/* Floating Apple iOS 26 Liquid Glass Magnifying Lens Bubble */}
         {lens && (
           <motion.div
             aria-hidden="true"
@@ -322,18 +332,18 @@ export function SegmentedControl<T extends string>({
                     }
             }
           >
-            {/* Center-anchored optical magnifier: scales strictly around the live bubble center */}
+            {/* Center-anchored optical magnifier */}
             <motion.div
               className="w-full h-full"
               style={{ transformOrigin: 'center center' }}
-              animate={{ scale: isBloated ? 1.11 : 1 }}
+              animate={{ scale: isBloated ? 1.08 : 1 }}
               transition={reduceMotion ? { duration: 0 } : LIQUID_BLOAT_SPRING}
             >
               {/* Inverse-translated mirror layer clipped strictly inside the glass bubble */}
               <motion.div
                 className={cn(
                   'pointer-events-none inline-flex items-center gap-0.5 p-[3px]',
-                  wrap ? 'flex-wrap' : 'flex-nowrap'
+                  wrap ? 'flex-wrap' : 'flex-nowrap w-max'
                 )}
                 style={{
                   width: trackSize.width || 'max-content',

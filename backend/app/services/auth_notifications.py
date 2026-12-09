@@ -9,10 +9,17 @@ from app.models.users import User
 
 METHOD_LABELS = {
     "password": "Email & Password",
+    "password_totp": "Email, Password & Authenticator (2FA)",
     "passkey": "Passkey (WebAuthn)",
     "email_otp": "Email One-Time Code",
     "magic_link": "Magic Sign-In Link",
+    "sms_otp": "Mobile SMS One-Time Code",
     "totp": "Authenticator App (TOTP)",
+    "quick_pin": "6-Digit Quick PIN",
+    "recovery_code": "2FA Backup Recovery Code",
+    "oauth_google": "Google OAuth",
+    "oauth_github": "GitHub OAuth",
+    "guest": "Guest Exploration Session",
 }
 
 

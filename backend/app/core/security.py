@@ -1,11 +1,14 @@
+import base64
 import hashlib
 import time
+import uuid
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Optional
 from uuid import UUID
 
 import bcrypt
-from fastapi import Depends, HTTPException, status
+from cryptography.fernet import Fernet, InvalidToken
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import APIKeyHeader, HTTPAuthorizationCredentials, HTTPBearer
 from jose import JWTError, jwt
 from sqlalchemy import select
@@ -16,6 +19,31 @@ from app.db.base import get_db
 
 bearer_scheme = HTTPBearer(auto_error=False)
 api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
+
+ENCRYPTED_SECRET_PREFIX = "enc:v1:"
+
+
+def _get_fernet() -> Fernet:
+    """Derive a stable 32-byte Fernet key from SECRET_KEY for encrypting TOTP secrets at rest."""
+    digest = hashlib.sha256(f"smartcard-ai:totp-at-rest:{settings.SECRET_KEY}".encode("utf-8")).digest()
+    return Fernet(base64.urlsafe_b64encode(digest))
+
+
+def encrypt_secret(plaintext: str) -> str:
+    """Encrypt a sensitive secret (such as a TOTP base32 key) for at-rest storage."""
+    token = _get_fernet().encrypt(plaintext.encode("utf-8")).decode("ascii")
+    return f"{ENCRYPTED_SECRET_PREFIX}{token}"
+
+
+def decrypt_secret(stored: str) -> str:
+    """Decrypt an at-rest secret; supports legacy unprefixed secrets for zero-downtime migration."""
+    if not stored.startswith(ENCRYPTED_SECRET_PREFIX):
+        return stored
+    raw_token = stored[len(ENCRYPTED_SECRET_PREFIX) :]
+    try:
+        return _get_fernet().decrypt(raw_token.encode("ascii")).decode("utf-8")
+    except InvalidToken as exc:
+        raise ValueError("Unable to decrypt stored secret.") from exc
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
@@ -57,10 +85,35 @@ def decode_token(token: str) -> dict[str, Any]:
     return jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
 
 
-def session_version_matches(payload: dict[str, Any], user: Any) -> bool:
-    """Legacy JWTs are valid until this particular account resets its password."""
-    version = payload.get("session_version", 0)
-    return type(version) is int and version == user.session_version
+async def create_user_session(
+    db: AsyncSession,
+    user_id: UUID,
+    auth_method: str,
+    request: Optional[Request] = None,
+    expires_minutes: Optional[int] = None,
+) -> str:
+    """Persist an active device session and return its session ID (`sid`) for JWT binding."""
+    from app.models.auth_methods import UserSession
+
+    now_ts = int(time.time())
+    sid = str(uuid.uuid4())
+    ip_address = request.client.host if (request and request.client) else None
+    user_agent = (request.headers.get("user-agent") or "")[:255] if request else None
+    ttl_seconds = (expires_minutes or settings.REFRESH_TOKEN_EXPIRE_DAYS * 1440) * 60
+    db.add(
+        UserSession(
+            id=sid,
+            user_id=user_id,
+            auth_method=auth_method[:32],
+            ip_address=ip_address,
+            user_agent=user_agent or None,
+            created_at=now_ts,
+            last_seen_at=now_ts,
+            expires_at=now_ts + ttl_seconds,
+        )
+    )
+    await db.flush()
+    return sid
 
 
 def is_user_minor(date_of_birth: Optional[datetime | date]) -> bool:
@@ -102,6 +155,20 @@ async def _resolve_user_from_api_key(raw_key: str, db: AsyncSession):
     return user
 
 
+async def _validate_session_not_revoked(sid: Optional[str], db: AsyncSession) -> bool:
+    if not sid:
+        return True
+    from app.models.auth_methods import UserSession
+
+    res = await db.execute(select(UserSession).where(UserSession.id == sid))
+    session_row = res.scalar_one_or_none()
+    if session_row is None:
+        return True
+    if session_row.revoked_at is not None:
+        return False
+    return True
+
+
 async def get_current_user(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
     x_api_key: Optional[str] = Depends(api_key_header),
@@ -124,12 +191,20 @@ async def get_current_user(
             user_id: Optional[str] = payload.get("sub")
             if user_id is None:
                 raise credentials_exception
+            sid: Optional[str] = payload.get("sid")
         except JWTError:
             raise credentials_exception
 
+        if not await _validate_session_not_revoked(sid, db):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Session has been revoked. Please sign in again.",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+
         result = await db.execute(select(User).where(User.id == UUID(user_id)))
         user = result.scalar_one_or_none()
-        if user is None or not user.is_active or not session_version_matches(payload, user):
+        if user is None or not user.is_active:
             raise credentials_exception
         return user
 
@@ -169,9 +244,11 @@ async def get_optional_current_user(
             user_id = payload.get("sub")
             if user_id is None:
                 return None
+            if not await _validate_session_not_revoked(payload.get("sid"), db):
+                return None
             result = await db.execute(select(User).where(User.id == UUID(user_id)))
             user = result.scalar_one_or_none()
-            return user if (user and user.is_active and session_version_matches(payload, user)) else None
+            return user if (user and user.is_active) else None
         except Exception:
             return None
 
@@ -201,6 +278,24 @@ async def require_strong_authenticated_user(
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
                     detail="Full account authentication is required for this security action.",
+                )
+        except JWTError:
+            pass
+    return current_user
+
+
+async def require_non_pin_authenticated_user(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
+    current_user=Depends(get_current_user),
+):
+    """Allow registered full-auth users and active guest sessions, while blocking PIN-only sessions."""
+    if credentials is not None:
+        try:
+            payload = decode_token(credentials.credentials)
+            if payload.get("amr") == ["pin"]:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Full account authentication is required to change or remove your Quick PIN.",
                 )
         except JWTError:
             pass

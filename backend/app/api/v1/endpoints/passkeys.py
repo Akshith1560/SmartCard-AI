@@ -16,7 +16,7 @@ from webauthn import (
     verify_authentication_response,
     verify_registration_response,
 )
-from webauthn.helpers import base64url_to_bytes
+from webauthn.helpers import base64url_to_bytes, bytes_to_base64url
 from webauthn.helpers.structs import (
     AuthenticatorSelectionCriteria,
     PublicKeyCredentialDescriptor,
@@ -28,7 +28,9 @@ from app.core.config import settings
 from app.core.security import (
     create_access_token,
     create_refresh_token,
+    create_user_session,
     get_current_user,
+    require_strong_authenticated_user,
     verify_password,
 )
 from app.db.base import get_db
@@ -106,11 +108,52 @@ async def _consume_challenge(
     return row
 
 
+@router.get("")
+async def list_passkeys(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    res = await db.execute(select(Passkey).where(Passkey.user_id == current_user.id))
+    rows = res.scalars().all()
+    return {
+        "items": [
+            {
+                "id": bytes_to_base64url(row.credential_id),
+                "rp_id": row.rp_id,
+                "sign_count": row.sign_count,
+            }
+            for row in rows
+        ]
+    }
+
+
+@router.delete("/{credential_id_b64}")
+async def delete_passkey(
+    credential_id_b64: str,
+    current_user: User = Depends(require_strong_authenticated_user),
+    db: AsyncSession = Depends(get_db),
+):
+    try:
+        cred_bytes = base64url_to_bytes(credential_id_b64)
+    except Exception as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid passkey identifier.") from exc
+
+    res = await db.execute(
+        select(Passkey).where(Passkey.credential_id == cred_bytes, Passkey.user_id == current_user.id)
+    )
+    row = res.scalar_one_or_none()
+    if not row:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Passkey not found.")
+    await db.delete(row)
+    await db.flush()
+    return {"deleted": True, "id": credential_id_b64}
+
+
 @router.post("/register/options")
 async def register_options(
     payload: PasskeyRegisterOptionsRequest,
     request: Request,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_strong_authenticated_user),
     db: AsyncSession = Depends(get_db),
 ):
     if not verify_password(payload.password, current_user.hashed_password):
@@ -161,7 +204,7 @@ async def register_options(
 @router.post("/register/verify")
 async def register_verify(
     payload: PasskeyVerifyRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_strong_authenticated_user),
     db: AsyncSession = Depends(get_db),
 ):
     challenge_row = await _consume_challenge(
@@ -282,9 +325,10 @@ async def login_verify(
     await record_signin_event(
         db, user, "passkey", request.client.host if request.client else None
     )
+    sid = await create_user_session(db, user.id, "passkey", request)
     await db.flush()
 
-    token_data = {"sub": str(user.id), "email": user.email, "session_version": user.session_version}
+    token_data = {"sub": str(user.id), "email": user.email, "sid": sid}
     return TokenResponse(
         access_token=create_access_token(token_data),
         refresh_token=create_refresh_token(token_data),
