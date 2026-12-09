@@ -46,19 +46,37 @@ const ROUTES = [
   '/auth',
 ]
 
-function buildCorsHeaders(requestOrigin, allowedOrigin) {
+function buildCorsHeaders(requestHeaders, allowedOrigin) {
+  const requestOrigin = requestHeaders?.['origin']
   const origin = requestOrigin === allowedOrigin ? requestOrigin : allowedOrigin
+  const requestedHeaders = requestHeaders?.['access-control-request-headers']
+  const allowHeaders = requestedHeaders
+    ? `Authorization, Content-Type, Accept, Cache-Control, Pragma, ${requestedHeaders}`
+    : 'Authorization, Content-Type, Accept, Cache-Control, Pragma'
+
   return {
     'access-control-allow-origin': origin,
     'access-control-allow-credentials': 'true',
     'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
-    'access-control-allow-headers': 'Authorization, Content-Type, Accept',
-    vary: 'Origin',
+    'access-control-allow-headers': allowHeaders,
+    'access-control-max-age': '600',
+    vary: 'Origin, Access-Control-Request-Headers',
     'cache-control': 'private, no-store, max-age=0, must-revalidate',
   }
 }
 
 function buildCiApiResponse(pathname) {
+  if (pathname === '/health' || pathname === '/health/ready' || pathname === '/api/v1/health') {
+    return {
+      status: 200,
+      body: {
+        status: pathname === '/health/ready' ? 'ready' : 'healthy',
+        service: 'SmartCard AI',
+        database: 'connected',
+        version: '2.0.0',
+      },
+    }
+  }
   if (pathname === '/api/v1/nextgen/platform/integration-health') {
     return {
       status: 200,
@@ -115,10 +133,10 @@ async function main() {
         }, theme)
 
         // Fulfill local CI backend requests with strict CORS + privacy headers so WebKit
-        // evaluates real cross-origin responses without connection-refused access-control errors.
+        // evaluates real cross-origin responses (including cache: 'no-store' preflights) cleanly.
         await context.route(`${API_URL}/**`, async (route) => {
           const req = route.request()
-          const headers = buildCorsHeaders(req.headers()['origin'], allowedOrigin)
+          const headers = buildCorsHeaders(req.headers(), allowedOrigin)
           if (req.method() === 'OPTIONS') {
             await route.fulfill({ status: 204, headers })
             return
