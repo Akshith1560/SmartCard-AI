@@ -87,6 +87,15 @@ function buildCiApiResponse(pathname) {
       },
     }
   }
+  if (pathname === '/api/v1/ecosystem-ai/parse-query') {
+    return {
+      status: 200,
+      body: {
+        intent: 'optimize',
+        parsed: { merchant: 'Amazon', amount: 5000, category: 'shopping' },
+      },
+    }
+  }
   if (pathname === '/api/v1/banks' || pathname === '/api/v1/card-products') {
     return { status: 200, body: [] }
   }
@@ -151,8 +160,10 @@ async function main() {
           })
         })
 
-        const page = await context.newPage()
         for (const route of ROUTES) {
+          // Use a fresh isolated Page per route so background RSC prefetches and API calls
+          // from route N-1 are never aborted mid-flight into route N's WebKit pageerror channel.
+          const page = await context.newPage()
           const errors = []
           const onPageError = (err) => errors.push(`pageerror: ${err.message}`)
           const onConsole = (msg) => {
@@ -167,8 +178,9 @@ async function main() {
           page.on('console', onConsole)
 
           try {
-            await page.goto(`${BASE_URL}${route}`, { waitUntil: 'domcontentloaded', timeout: 20_000 })
-            await page.waitForTimeout(350)
+            await page.goto(`${BASE_URL}${route}`, { waitUntil: 'load', timeout: 20_000 })
+            await page.waitForLoadState('networkidle', { timeout: 1_500 }).catch(() => {})
+            await page.waitForTimeout(200)
 
             const audit = await page.evaluate(() => {
               const docOverflow = document.documentElement.scrollWidth - window.innerWidth
@@ -244,6 +256,7 @@ async function main() {
           } finally {
             page.off('pageerror', onPageError)
             page.off('console', onConsole)
+            await page.close()
           }
         }
         await context.close()
