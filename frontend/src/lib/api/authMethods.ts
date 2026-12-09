@@ -10,13 +10,24 @@ export interface AuthCapabilities {
   passkeys_enabled: boolean
   totp_enabled: boolean
   email_auth_enabled: boolean
-  password_reset_enabled?: boolean
   google_oauth_enabled?: boolean
   github_oauth_enabled?: boolean
   recovery_codes_enabled?: boolean
   quick_pin_enabled?: boolean
   api_keys_enabled?: boolean
   guest_mode_enabled?: boolean
+}
+
+export interface QuickPinStatus {
+  enabled: boolean
+  updated_at: number | null
+  failed_attempts: number
+  max_attempts: number
+  is_locked: boolean
+  locked_until: number | null
+  lockout_remaining_seconds: number
+  requires_strong_auth: boolean
+  is_guest: boolean
 }
 
 export function getAuthCapabilities() {
@@ -72,6 +83,31 @@ export function loginWithQuickPin(email: string, pin: string) {
   })
 }
 
+export function getQuickPinStatus() {
+  return apiRequest<QuickPinStatus>('/auth/pin/status')
+}
+
+export function setupQuickPin(pin: string) {
+  return apiRequest<{
+    enabled: boolean
+    updated_at?: number | null
+    failed_attempts?: number
+    max_attempts?: number
+    is_locked?: boolean
+    locked_until?: number | null
+    lockout_remaining_seconds?: number
+  }>('/auth/pin/setup', {
+    method: 'POST',
+    body: JSON.stringify({ pin }),
+  })
+}
+
+export function disableQuickPin() {
+  return apiRequest<{ enabled: boolean }>('/auth/pin', {
+    method: 'DELETE',
+  })
+}
+
 export function startOAuth(provider: 'google' | 'github') {
   return apiRequest<{ authorize_url: string; state: string }>(`/auth/oauth/${provider}/start`)
 }
@@ -95,13 +131,6 @@ export function generateRecoveryCodes() {
   })
 }
 
-export function setupQuickPin(pin: string) {
-  return apiRequest<{ enabled: boolean }>('/auth/pin/setup', {
-    method: 'POST',
-    body: JSON.stringify({ pin }),
-  })
-}
-
 export function createApiKey(name: string) {
   return apiRequest<{ id: string; name: string; key_prefix: string; api_key: string; created_at: number }>('/auth/api-keys', {
     method: 'POST',
@@ -116,19 +145,5 @@ export function listApiKeys() {
 export function revokeApiKey(keyId: string) {
   return apiRequest<{ revoked: boolean; id: string }>(`/auth/api-keys/${keyId}`, {
     method: 'DELETE',
-  })
-}
-
-export function requestPasswordReset(email: string) {
-  return apiRequest<{ message: string }>('/auth/password-reset/request', {
-    method: 'POST',
-    body: JSON.stringify({ email }),
-  })
-}
-
-export function confirmPasswordReset(token: string, password: string) {
-  return apiRequest<{ message: string }>('/auth/password-reset/confirm', {
-    method: 'POST',
-    body: JSON.stringify({ token, password }),
   })
 }

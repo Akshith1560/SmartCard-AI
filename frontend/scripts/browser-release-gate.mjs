@@ -102,6 +102,38 @@ function buildCiApiResponse(pathname) {
   if (pathname === '/api/v1/offers') {
     return { status: 200, body: { items: [], total: 0, page: 1, page_size: 20 } }
   }
+  if (pathname === '/api/v1/auth/capabilities') {
+    return {
+      status: 200,
+      body: {
+        passkeys_enabled: true,
+        totp_enabled: true,
+        email_auth_enabled: false,
+        google_oauth_enabled: false,
+        github_oauth_enabled: false,
+        recovery_codes_enabled: true,
+        quick_pin_enabled: true,
+        api_keys_enabled: true,
+        guest_mode_enabled: true,
+      },
+    }
+  }
+  if (pathname === '/api/v1/auth/pin/status') {
+    return {
+      status: 200,
+      body: {
+        enabled: false,
+        updated_at: null,
+        failed_attempts: 0,
+        max_attempts: 5,
+        is_locked: false,
+        locked_until: null,
+        lockout_remaining_seconds: 0,
+        requires_strong_auth: false,
+        is_guest: false,
+      },
+    }
+  }
   return {
     status: 503,
     body: { detail: 'CI release-gate offline API stub' },

@@ -11,6 +11,7 @@ from urllib.parse import quote, urlencode
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi.security import HTTPAuthorizationCredentials
 from jose import JWTError, jwt
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import delete, select
@@ -18,8 +19,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.security import (
+    bearer_scheme,
     create_access_token,
     create_refresh_token,
+    decode_token,
     get_current_user,
     require_strong_authenticated_user,
     get_password_hash,
@@ -92,7 +95,7 @@ async def _send_auth_email(to_email: str, subject: str, html_body: str) -> bool:
 
 
 def _issue_tokens(user: User, expires_minutes: Optional[int] = None, extra_claims: Optional[dict] = None) -> TokenResponse:
-    token_data: dict[str, object] = {"sub": str(user.id), "email": user.email, "session_version": user.session_version}
+    token_data: dict[str, object] = {"sub": str(user.id), "email": user.email}
     if extra_claims:
         token_data.update(extra_claims)
     ttl = expires_minutes or settings.ACCESS_TOKEN_EXPIRE_MINUTES
@@ -204,7 +207,6 @@ async def auth_capabilities():
         "passkeys_enabled": True,
         "totp_enabled": True,
         "email_auth_enabled": bool(settings.RESEND_API_KEY) or settings.ENVIRONMENT != "production",
-        "password_reset_enabled": bool(settings.RESEND_API_KEY and settings.EMAIL_FROM.strip()),
         "google_oauth_enabled": bool(settings.GOOGLE_CLIENT_ID and settings.GOOGLE_CLIENT_SECRET),
         "github_oauth_enabled": bool(settings.GITHUB_CLIENT_ID and settings.GITHUB_CLIENT_SECRET),
         "recovery_codes_enabled": True,
@@ -220,7 +222,7 @@ async def request_email_otp(
     db: AsyncSession = Depends(get_db),
 ):
     now_ts = int(time.time())
-    await db.execute(delete(AuthChallenge).where(AuthChallenge.expires_at < now_ts, AuthChallenge.method != "password_reset"))
+    await db.execute(delete(AuthChallenge).where(AuthChallenge.expires_at < now_ts))
 
     res = await db.execute(select(User).where(User.email == payload.email.lower()))
     user = res.scalar_one_or_none()
@@ -303,7 +305,7 @@ async def request_magic_link(
     db: AsyncSession = Depends(get_db),
 ):
     now_ts = int(time.time())
-    await db.execute(delete(AuthChallenge).where(AuthChallenge.expires_at < now_ts, AuthChallenge.method != "password_reset"))
+    await db.execute(delete(AuthChallenge).where(AuthChallenge.expires_at < now_ts))
 
     if not settings.RESEND_API_KEY and settings.ENVIRONMENT == "production":
         raise HTTPException(
@@ -555,6 +557,53 @@ async def login_with_recovery_code(
 # --- Quick PIN / Passcode Unlock ---
 
 
+@router.get("/pin/status")
+async def get_quick_pin_status(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    now_ts = int(time.time())
+    is_guest = current_user.email.endswith("@guest.smartcard.ai")
+    requires_strong_auth = is_guest
+    if not requires_strong_auth and credentials is not None:
+        try:
+            payload = decode_token(credentials.credentials)
+            if payload.get("is_guest") or payload.get("amr") == ["pin"]:
+                requires_strong_auth = True
+        except JWTError:
+            pass
+
+    res = await db.execute(select(UserQuickPin).where(UserQuickPin.user_id == current_user.id))
+    pin_row = res.scalar_one_or_none()
+    if not pin_row:
+        return {
+            "enabled": False,
+            "updated_at": None,
+            "failed_attempts": 0,
+            "max_attempts": MAX_PIN_ATTEMPTS,
+            "is_locked": False,
+            "locked_until": None,
+            "lockout_remaining_seconds": 0,
+            "requires_strong_auth": requires_strong_auth,
+            "is_guest": is_guest,
+        }
+
+    is_locked = bool(pin_row.locked_until and pin_row.locked_until > now_ts)
+    remaining = max(0, pin_row.locked_until - now_ts) if is_locked and pin_row.locked_until else 0
+    return {
+        "enabled": True,
+        "updated_at": pin_row.updated_at,
+        "failed_attempts": pin_row.failed_attempts,
+        "max_attempts": MAX_PIN_ATTEMPTS,
+        "is_locked": is_locked,
+        "locked_until": pin_row.locked_until if is_locked else None,
+        "lockout_remaining_seconds": remaining,
+        "requires_strong_auth": requires_strong_auth,
+        "is_guest": is_guest,
+    }
+
+
 @router.post("/pin/setup")
 async def setup_quick_pin(
     payload: QuickPinSetupRequest,
@@ -581,7 +630,15 @@ async def setup_quick_pin(
             )
         )
     await db.flush()
-    return {"enabled": True}
+    return {
+        "enabled": True,
+        "updated_at": now_ts,
+        "failed_attempts": 0,
+        "max_attempts": MAX_PIN_ATTEMPTS,
+        "is_locked": False,
+        "locked_until": None,
+        "lockout_remaining_seconds": 0,
+    }
 
 
 @router.delete("/pin")

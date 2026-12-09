@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/Input'
 import { SegmentedControl } from '@/components/ui/SegmentedControl'
 import { Select } from '@/components/ui/Select'
 import { Switch } from '@/components/ui/Switch'
+import { QuickPinManager } from '@/components/security/QuickPinManager'
 import { authApi, nextgenApi } from '@/lib/api/endpoints'
 import { getStoredToken } from '@/lib/api/client'
 import { useAuthStore } from '@/lib/stores/authStore'
@@ -158,6 +159,8 @@ export default function SettingsPage() {
       subtitle="Customise recommendation priorities, student-safe mode, languages, accessibility & dashboard widgets."
     >
       <div className="max-w-3xl space-y-6">
+        <QuickPinManager />
+
         <Card className="space-y-4">
           <div>
             <h2 className="text-headline">Appearance</h2>

@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { Input } from '@/components/ui/Input'
 import { SegmentedControl } from '@/components/ui/SegmentedControl'
+import { PinCodeInput } from '@/components/security/PinCodeInput'
 import { isDemoModeEnabled, useAuthStore } from '@/lib/stores/authStore'
 import { addPasskey, signInWithPasskey } from '@/lib/api/passkeys'
 import {
@@ -27,7 +28,9 @@ import {
   completeOAuthCallback,
   createGuestSession,
   getAuthCapabilities,
+  getQuickPinStatus,
   loginWithQuickPin,
+  setupQuickPin,
   loginWithRecoveryCode,
   loginWithTotp,
   requestEmailOtp,
@@ -71,12 +74,26 @@ export default function AuthPage() {
   })
   const [infoMessage, setInfoMessage] = useState<string | null>(null)
   const [localError, setLocalError] = useState<string | null>(null)
+  const [showPostLoginPinPrompt, setShowPostLoginPinPrompt] = useState(false)
+  const [setupPin, setSetupPin] = useState('')
+  const [setupPinConfirm, setSetupPinConfirm] = useState('')
+  const [pinSetupBusy, setPinSetupBusy] = useState(false)
 
   const passwordStrength =
     password.length >= 12 ? 'Strong' : password.length >= 8 ? 'Moderate' : 'Weak'
 
-  const finishSignIn = () =>
-    router.push(new URLSearchParams(window.location.search).get('next') === 'wallet' ? '/wallet/add' : '/dashboard')
+  const finishSignIn = () => {
+    const nextParam = new URLSearchParams(window.location.search).get('next')
+    if (nextParam === 'wallet') {
+      router.push('/wallet/add')
+      return
+    }
+    if (nextParam === 'settings-pin') {
+      router.push('/settings#security-quick-pin')
+      return
+    }
+    router.push('/dashboard')
+  }
 
   const completeTokenSignIn = async (tokens: { access_token: string; refresh_token: string }) => {
     setStoredTokens(tokens.access_token, tokens.refresh_token)
@@ -204,7 +221,34 @@ export default function AuthPage() {
     if (tab === 'login') {
       if (loginMethod === 'password') {
         const ok = await login(email, password)
-        if (ok) finishSignIn()
+        if (ok) {
+          const nextParam = new URLSearchParams(window.location.search).get('next')
+          const currentUser = useAuthStore.getState().user
+          const skipped =
+            typeof window !== 'undefined' &&
+            window.sessionStorage.getItem('smartcard_skip_pin_prompt') === '1'
+          if (
+            !skipped &&
+            nextParam !== 'wallet' &&
+            nextParam !== 'settings-pin' &&
+            currentUser &&
+            !currentUser.email.endsWith('@guest.smartcard.ai') &&
+            currentUser.email !== 'demo@smartcard.ai'
+          ) {
+            try {
+              const pinStatus = await getQuickPinStatus()
+              if (!pinStatus.enabled && !pinStatus.requires_strong_auth) {
+                setSetupPin('')
+                setSetupPinConfirm('')
+                setShowPostLoginPinPrompt(true)
+                return
+              }
+            } catch {
+              // Proceed straight to dashboard if status check is unavailable
+            }
+          }
+          finishSignIn()
+        }
         return
       }
       setMethodBusy(true)
@@ -262,6 +306,43 @@ export default function AuthPage() {
     }
   }
 
+  const handlePostLoginPinSetup = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setLocalError(null)
+    if (!/^\d{6}$/.test(setupPin)) {
+      setLocalError('Enter a complete 6-digit numeric PIN.')
+      return
+    }
+    if (setupPin !== setupPinConfirm) {
+      setLocalError('PIN entries do not match. Please re-enter to confirm.')
+      return
+    }
+    setPinSetupBusy(true)
+    try {
+      await setupQuickPin(setupPin)
+      setSetupPin('')
+      setSetupPinConfirm('')
+      setShowPostLoginPinPrompt(false)
+      finishSignIn()
+    } catch (err) {
+      setLocalError(err instanceof Error ? err.message : 'Unable to save Quick PIN right now.')
+    } finally {
+      setPinSetupBusy(false)
+    }
+  }
+
+  const handleSkipPinPrompt = () => {
+    try {
+      window.sessionStorage.setItem('smartcard_skip_pin_prompt', '1')
+    } catch {
+      // Ignore storage errors
+    }
+    setSetupPin('')
+    setSetupPinConfirm('')
+    setShowPostLoginPinPrompt(false)
+    finishSignIn()
+  }
+
   const methodOptions: Array<{ value: LoginMethod; label: string }> = [
     { value: 'password', label: 'Password' },
     { value: 'pin', label: 'Quick PIN' },
@@ -300,6 +381,74 @@ export default function AuthPage() {
         </div>
 
         <Card variant="elevated" className="space-y-5 backdrop-blur-xl">
+          {showPostLoginPinPrompt ? (
+            <form onSubmit={handlePostLoginPinSetup} className="space-y-4">
+              <div className="space-y-1">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-primary-600 dark:text-primary-400">
+                  Optional Fast Unlock
+                </p>
+                <h2 className="text-lg font-bold text-[rgb(var(--text-primary))] flex items-center gap-2">
+                  <Hash className="w-4 h-4 text-primary-600 dark:text-primary-400" aria-hidden="true" />
+                  Set up your 6-Digit Quick PIN?
+                </h2>
+                <p className="text-xs text-[rgb(var(--text-secondary))]">
+                  Unlock SmartCard AI faster next time with a personal 6-digit PIN. You can skip now and enable it anytime under Settings → Security.
+                </p>
+              </div>
+
+              {localError && (
+                <div
+                  role="alert"
+                  className="rounded-[12px] border border-danger-500/30 bg-danger-500/10 p-3 text-xs text-danger-700 dark:text-red-300"
+                >
+                  {localError}
+                </div>
+              )}
+
+              <PinCodeInput
+                idPrefix="post-login-pin"
+                label="Create 6-Digit PIN"
+                value={setupPin}
+                onChange={setSetupPin}
+                disabled={pinSetupBusy}
+                autoFocus
+              />
+
+              <PinCodeInput
+                idPrefix="post-login-pin-confirm"
+                label="Confirm 6-Digit PIN"
+                value={setupPinConfirm}
+                onChange={setSetupPinConfirm}
+                disabled={pinSetupBusy}
+                error={
+                  setupPinConfirm.length === 6 && setupPin.length === 6 && setupPinConfirm !== setupPin
+                    ? 'PIN entries do not match.'
+                    : null
+                }
+              />
+
+              <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
+                <Button
+                  type="submit"
+                  className="w-full"
+                  isLoading={pinSetupBusy}
+                  disabled={setupPin.length !== 6 || setupPinConfirm.length !== 6}
+                >
+                  Enable Quick PIN &amp; Continue
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full"
+                  disabled={pinSetupBusy}
+                  onClick={handleSkipPinPrompt}
+                >
+                  Skip for Now
+                </Button>
+              </div>
+            </form>
+          ) : (
+            <>
           <SegmentedControl
             layoutId="auth-mode"
             className="w-full justify-center"
@@ -410,18 +559,35 @@ export default function AuthPage() {
             )}
 
             {tab === 'login' && loginMethod === 'pin' && (
-              <Input
-                label="6-Digit Quick PIN"
-                type="password"
-                inputMode="numeric"
-                required
-                minLength={6}
-                maxLength={6}
-                value={pinCode}
-                onChange={(e) => setPinCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                leftIcon={<Hash className="w-4 h-4" aria-hidden="true" />}
-                hint="Protected with bcrypt hashing and automatic lockout after 5 failed attempts."
-              />
+              <div className="space-y-2">
+                <PinCodeInput
+                  idPrefix="auth-quick-pin"
+                  label="6-Digit Quick PIN"
+                  value={pinCode}
+                  onChange={(next) => {
+                    setPinCode(next)
+                    if (localError) setLocalError(null)
+                  }}
+                  disabled={methodBusy || isLoading}
+                  hint="Protected with bcrypt hashing and automatic 15-minute lockout after 5 failed attempts."
+                />
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLoginMethod('password')
+                      setPinCode('')
+                      setLocalError(null)
+                      setInfoMessage(
+                        'Sign in with your password, then open Settings → Security → Quick PIN to create or reset your 6-digit PIN.',
+                      )
+                    }}
+                    className="font-medium text-primary-600 dark:text-primary-400 hover:underline focus-ring rounded"
+                  >
+                    Forgot PIN or haven&apos;t set one yet? Sign in with password
+                  </button>
+                </div>
+              </div>
             )}
 
             {tab === 'login' && loginMethod === 'otp' && otpChallengeId && (
@@ -576,6 +742,8 @@ export default function AuthPage() {
               </Button>
             )}
           </div>
+            </>
+          )}
         </Card>
 
         <p className="text-center text-xs text-[rgb(var(--text-secondary))] flex items-center justify-center gap-1.5">

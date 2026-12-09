@@ -214,3 +214,107 @@ async def test_cors_allows_railway_frontend_and_blocks_unknown_origin(client: As
         },
     )
     assert blocked.headers.get("access-control-allow-origin") is None
+
+
+@pytest.mark.asyncio
+async def test_quick_pin_full_lifecycle_status_lockout_change_and_removal(client: AsyncClient):
+    reg = await client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "quickpin.lifecycle@example.com",
+            "password": "StrongPassword123!",
+            "full_name": "Quick PIN User",
+            "consent_data_processing": True,
+        },
+    )
+    assert reg.status_code == 201
+    full_headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
+
+    # 1. Initial status is disabled and strongly authenticated
+    st0 = await client.get("/api/v1/auth/pin/status", headers=full_headers)
+    assert st0.status_code == 200
+    body0 = st0.json()
+    assert body0["enabled"] is False
+    assert body0["is_locked"] is False
+    assert body0["requires_strong_auth"] is False
+    assert body0["is_guest"] is False
+
+    # 2. Setup initial 6-digit PIN
+    setup1 = await client.post("/api/v1/auth/pin/setup", headers=full_headers, json={"pin": "482916"})
+    assert setup1.status_code == 200
+    assert setup1.json()["enabled"] is True
+    assert setup1.json()["updated_at"] is not None
+
+    st1 = await client.get("/api/v1/auth/pin/status", headers=full_headers)
+    assert st1.status_code == 200
+    assert st1.json()["enabled"] is True
+    assert st1.json()["failed_attempts"] == 0
+    assert st1.json()["is_locked"] is False
+
+    # 3. Valid PIN login issues a 30-min PIN-only session
+    ok_login = await client.post(
+        "/api/v1/auth/pin/login",
+        json={"email": "quickpin.lifecycle@example.com", "pin": "482916"},
+    )
+    assert ok_login.status_code == 200
+    assert ok_login.json()["expires_in"] == 1800
+    pin_headers = {"Authorization": f"Bearer {ok_login.json()['access_token']}"}
+
+    # 4. PIN-only session sees requires_strong_auth=True and cannot change or remove PIN
+    st_pin_session = await client.get("/api/v1/auth/pin/status", headers=pin_headers)
+    assert st_pin_session.status_code == 200
+    assert st_pin_session.json()["requires_strong_auth"] is True
+    assert (await client.post("/api/v1/auth/pin/setup", headers=pin_headers, json={"pin": "918273"})).status_code == 403
+    assert (await client.delete("/api/v1/auth/pin", headers=pin_headers)).status_code == 403
+
+    # 5. Five consecutive invalid attempts trigger lockout (429 on 6th attempt)
+    for _ in range(5):
+        bad = await client.post(
+            "/api/v1/auth/pin/login",
+            json={"email": "quickpin.lifecycle@example.com", "pin": "000000"},
+        )
+        assert bad.status_code == 401
+
+    locked = await client.post(
+        "/api/v1/auth/pin/login",
+        json={"email": "quickpin.lifecycle@example.com", "pin": "482916"},
+    )
+    assert locked.status_code == 429
+
+    st_locked = await client.get("/api/v1/auth/pin/status", headers=full_headers)
+    assert st_locked.status_code == 200
+    assert st_locked.json()["is_locked"] is True
+    assert st_locked.json()["failed_attempts"] == 5
+    assert st_locked.json()["lockout_remaining_seconds"] > 0
+
+    # 6. Password-authenticated reset/change clears lockout and rotates PIN
+    reset = await client.post("/api/v1/auth/pin/setup", headers=full_headers, json={"pin": "739154"})
+    assert reset.status_code == 200
+    assert reset.json()["is_locked"] is False
+
+    old_pin_attempt = await client.post(
+        "/api/v1/auth/pin/login",
+        json={"email": "quickpin.lifecycle@example.com", "pin": "482916"},
+    )
+    assert old_pin_attempt.status_code == 401
+
+    new_pin_login = await client.post(
+        "/api/v1/auth/pin/login",
+        json={"email": "quickpin.lifecycle@example.com", "pin": "739154"},
+    )
+    assert new_pin_login.status_code == 200
+
+    # 7. Remove PIN and confirm status + login rejection
+    removed = await client.delete("/api/v1/auth/pin", headers=full_headers)
+    assert removed.status_code == 200
+    assert removed.json()["enabled"] is False
+
+    st_after = await client.get("/api/v1/auth/pin/status", headers=full_headers)
+    assert st_after.status_code == 200
+    assert st_after.json()["enabled"] is False
+
+    after_remove_login = await client.post(
+        "/api/v1/auth/pin/login",
+        json={"email": "quickpin.lifecycle@example.com", "pin": "739154"},
+    )
+    assert after_remove_login.status_code == 401
