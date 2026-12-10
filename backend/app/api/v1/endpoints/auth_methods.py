@@ -181,7 +181,7 @@ async def _issue_session_tokens(
         request=request,
         expires_minutes=expires_minutes,
     )
-    token_data: dict[str, object] = {"sub": str(user.id), "email": user.email, "sid": sid}
+    token_data: dict[str, object] = {"sub": str(user.id), "email": user.email, "sid": sid, "session_version": user.session_version}
     if extra_claims:
         token_data.update(extra_claims)
     ttl = expires_minutes or settings.ACCESS_TOKEN_EXPIRE_MINUTES
@@ -493,7 +493,7 @@ async def request_email_otp(
     db: AsyncSession = Depends(get_db),
 ):
     now_ts = int(time.time())
-    await db.execute(delete(AuthChallenge).where(AuthChallenge.expires_at < now_ts))
+    await db.execute(delete(AuthChallenge).where(AuthChallenge.expires_at < now_ts, AuthChallenge.method != "password_reset"))
 
     if not settings.RESEND_API_KEY and settings.ENVIRONMENT == "production":
         raise HTTPException(
@@ -581,7 +581,7 @@ async def request_magic_link(
     db: AsyncSession = Depends(get_db),
 ):
     now_ts = int(time.time())
-    await db.execute(delete(AuthChallenge).where(AuthChallenge.expires_at < now_ts))
+    await db.execute(delete(AuthChallenge).where(AuthChallenge.expires_at < now_ts, AuthChallenge.method != "password_reset"))
 
     if not settings.RESEND_API_KEY and settings.ENVIRONMENT == "production":
         raise HTTPException(
@@ -663,7 +663,7 @@ async def request_phone_link(
     db: AsyncSession = Depends(get_db),
 ):
     now_ts = int(time.time())
-    await db.execute(delete(AuthChallenge).where(AuthChallenge.expires_at < now_ts))
+    await db.execute(delete(AuthChallenge).where(AuthChallenge.expires_at < now_ts, AuthChallenge.method != "password_reset"))
 
     if not settings.is_sms_configured() and settings.ENVIRONMENT == "production":
         raise HTTPException(
@@ -822,7 +822,7 @@ async def request_sms_otp(
     db: AsyncSession = Depends(get_db),
 ):
     now_ts = int(time.time())
-    await db.execute(delete(AuthChallenge).where(AuthChallenge.expires_at < now_ts))
+    await db.execute(delete(AuthChallenge).where(AuthChallenge.expires_at < now_ts, AuthChallenge.method != "password_reset"))
 
     if not settings.is_sms_configured() and settings.ENVIRONMENT == "production":
         raise HTTPException(
@@ -1430,7 +1430,7 @@ async def request_password_reset(
     db: AsyncSession = Depends(get_db),
 ):
     now_ts = int(time.time())
-    await db.execute(delete(AuthChallenge).where(AuthChallenge.expires_at < now_ts))
+    await db.execute(delete(AuthChallenge).where(AuthChallenge.expires_at < now_ts, AuthChallenge.method != "password_reset"))
 
     if not settings.RESEND_API_KEY and settings.ENVIRONMENT == "production":
         raise HTTPException(
@@ -1503,6 +1503,7 @@ async def confirm_password_reset(
 
     row.consumed_at = now_ts
     user.hashed_password = get_password_hash(payload.new_password)
+    user.session_version += 1
 
     # Revoke all active sessions after password reset
     sessions = (

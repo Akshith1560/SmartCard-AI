@@ -308,13 +308,27 @@ export function changePassword(currentPassword: string, newPassword: string) {
 }
 
 export function requestPasswordReset(email: string) {
+  return apiRequest<{ message: string }>('/auth/password-reset/request', {
+    method: 'POST',
+    body: JSON.stringify({ email }),
+  })
+}
+
+export function confirmPasswordReset(token: string, password: string) {
+  return apiRequest<{ message: string }>('/auth/password-reset/confirm', {
+    method: 'POST',
+    body: JSON.stringify({ token, password }),
+  })
+}
+
+export function requestPasswordResetOtp(email: string) {
   return apiRequest<{ challenge_id: string; expires_in: number; dev_code?: string }>('/auth/password/reset/request', {
     method: 'POST',
     body: JSON.stringify({ email }),
   })
 }
 
-export function confirmPasswordReset(challengeId: string, code: string, newPassword: string) {
+export function confirmPasswordResetOtp(challengeId: string, code: string, newPassword: string) {
   return apiRequest<{ reset: boolean }>('/auth/password/reset/confirm', {
     method: 'POST',
     body: JSON.stringify({ challenge_id: challengeId, code, new_password: newPassword }),

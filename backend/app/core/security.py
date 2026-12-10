@@ -85,6 +85,12 @@ def decode_token(token: str) -> dict[str, Any]:
     return jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
 
 
+def session_version_matches(payload: dict[str, Any], user: Any) -> bool:
+    """Legacy JWTs are valid until this particular account resets its password."""
+    version = payload.get("session_version", 0)
+    return type(version) is int and version == user.session_version
+
+
 async def create_user_session(
     db: AsyncSession,
     user_id: UUID,
@@ -204,7 +210,7 @@ async def get_current_user(
 
         result = await db.execute(select(User).where(User.id == UUID(user_id)))
         user = result.scalar_one_or_none()
-        if user is None or not user.is_active:
+        if user is None or not user.is_active or not session_version_matches(payload, user):
             raise credentials_exception
         return user
 
@@ -248,7 +254,7 @@ async def get_optional_current_user(
                 return None
             result = await db.execute(select(User).where(User.id == UUID(user_id)))
             user = result.scalar_one_or_none()
-            return user if (user and user.is_active) else None
+            return user if (user and user.is_active and session_version_matches(payload, user)) else None
         except Exception:
             return None
 

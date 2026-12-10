@@ -28,7 +28,7 @@ import {
   type AuthCapabilities,
   activateQuickPin,
   completeOAuthCallback,
-  confirmPasswordReset,
+  confirmPasswordResetOtp,
   createGuestSession,
   getAuthCapabilities,
   getQuickPinStatus,
@@ -38,7 +38,7 @@ import {
   loginWithTotp,
   requestEmailOtp,
   requestMagicLink,
-  requestPasswordReset,
+  requestPasswordResetOtp,
   requestSmsOtp,
   setupQuickPin,
   startOAuth,
@@ -264,7 +264,7 @@ export default function AuthPage() {
     setMethodBusy(true)
     try {
       if (!resetChallengeId) {
-        const res = await requestPasswordReset(email)
+        const res = await requestPasswordResetOtp(email)
         setResetChallengeId(res.challenge_id)
         setInfoMessage(
           res.dev_code
@@ -272,7 +272,7 @@ export default function AuthPage() {
             : 'If an account matches this email, a 6-digit password reset code has been sent.',
         )
       } else {
-        await confirmPasswordReset(resetChallengeId, resetCode.trim(), resetNewPassword)
+        await confirmPasswordResetOtp(resetChallengeId, resetCode.trim(), resetNewPassword)
         setShowPasswordReset(false)
         setResetChallengeId(null)
         setResetCode('')

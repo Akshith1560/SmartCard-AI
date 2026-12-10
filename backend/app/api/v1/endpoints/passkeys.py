@@ -328,7 +328,7 @@ async def login_verify(
     sid = await create_user_session(db, user.id, "passkey", request)
     await db.flush()
 
-    token_data = {"sub": str(user.id), "email": user.email, "sid": sid}
+    token_data = {"sub": str(user.id), "email": user.email, "sid": sid, "session_version": user.session_version}
     return TokenResponse(
         access_token=create_access_token(token_data),
         refresh_token=create_refresh_token(token_data),

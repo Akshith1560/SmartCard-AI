@@ -536,8 +536,8 @@ async def test_transaction_atomicity_and_alembic_single_head(db_session: AsyncSe
     alembic_cfg.set_main_option("script_location", str(backend_root / "alembic"))
     script = ScriptDirectory.from_config(alembic_cfg)
     heads = script.get_heads()
-    assert heads == ["51a7c0de2026"]
-    assert script.get_revision(heads[0]).down_revision == "e4b9a1c7d204"
+    assert heads == ["62b8d1ef3027"]
+    assert script.get_revision(heads[0]).down_revision == "51a7c0de2026"
 
     # 2. Transaction atomicity via savepoint rollback
     sentinel_name = f"AtomicRollbackBank-{uuid.uuid4().hex[:8]}"
@@ -600,4 +600,4 @@ def test_password_recovery_migration_preserves_existing_user(tmp_path, monkeypat
             (user_id,),
         ).fetchone()
         assert row == ("migration.fixture@example.com", "synthetic-fixture-hash", "Existing Fixture", 1, 0)
-        assert conn.execute("SELECT version_num FROM alembic_version").fetchall() == [("51a7c0de2026",)]
+        assert conn.execute("SELECT version_num FROM alembic_version").fetchall() == [("62b8d1ef3027",)]

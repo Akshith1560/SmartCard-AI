@@ -19,6 +19,7 @@ from app.core.security import (
     decrypt_secret,
     get_current_user,
     get_password_hash,
+    session_version_matches,
     is_user_minor,
     verify_password,
 )
@@ -199,7 +200,7 @@ async def register(
     sid = await create_user_session(db, user.id, "password", request)
     await db.flush()
 
-    token_data = {"sub": str(user.id), "email": user.email, "sid": sid}
+    token_data = {"sub": str(user.id), "email": user.email, "sid": sid, "session_version": user.session_version}
     return TokenResponse(
         access_token=create_access_token(token_data),
         refresh_token=create_refresh_token(token_data),
@@ -235,7 +236,7 @@ async def login(
     sid = await create_user_session(db, user.id, auth_method, request)
     await db.flush()
 
-    token_data = {"sub": str(user.id), "email": user.email, "sid": sid}
+    token_data = {"sub": str(user.id), "email": user.email, "sid": sid, "session_version": user.session_version}
     return TokenResponse(
         access_token=create_access_token(token_data),
         refresh_token=create_refresh_token(token_data),
@@ -268,10 +269,10 @@ async def refresh_token(payload: RefreshTokenRequest, db: AsyncSession = Depends
 
     res = await db.execute(select(User).where(User.id == UUID(user_id)))
     user = res.scalar_one_or_none()
-    if not user or not user.is_active:
+    if not user or not user.is_active or not session_version_matches(decoded, user):
         raise HTTPException(status_code=401, detail="Account not found or inactive.")
 
-    token_data: dict[str, object] = {"sub": str(user.id), "email": user.email}
+    token_data: dict[str, object] = {"sub": str(user.id), "email": user.email, "session_version": user.session_version}
     if sid:
         token_data["sid"] = sid
     if decoded.get("amr"):
