@@ -33,6 +33,28 @@ export class ApiError extends Error {
   }
 }
 
+export type ConnectionState = 'online' | 'waking' | 'offline'
+
+let connectionState: ConnectionState = 'online'
+const connectionListeners = new Set<(state: ConnectionState) => void>()
+
+export function getConnectionState(): ConnectionState {
+  return connectionState
+}
+
+export function setConnectionState(next: ConnectionState) {
+  if (connectionState === next) return
+  connectionState = next
+  connectionListeners.forEach((listener) => listener(next))
+}
+
+export function subscribeConnectionState(listener: (state: ConnectionState) => void): () => void {
+  connectionListeners.add(listener)
+  return () => {
+    connectionListeners.delete(listener)
+  }
+}
+
 export function getStoredToken(): string | null {
   if (typeof window === 'undefined') return null
   return localStorage.getItem('smartcard_access_token')
@@ -52,6 +74,33 @@ export function clearStoredTokens() {
 
 // Bound connection waits without discarding a valid session on transient network failures.
 const REQUEST_TIMEOUT_MS = 15000
+const COLD_START_RETRY_STATUSES = new Set([502, 503, 504])
+const COLD_START_BACKOFF_MS = [600, 1200]
+
+function isIdempotentMethod(method?: string): boolean {
+  const normalized = (method || 'GET').toUpperCase()
+  return normalized === 'GET' || normalized === 'HEAD'
+}
+
+function waitWithAbort(ms: number, signal?: AbortSignal | null): Promise<void> {
+  if (ms <= 0) return Promise.resolve()
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(signal.reason)
+      return
+    }
+    const onAbort = () => {
+      clearTimeout(timer)
+      reject(signal?.reason)
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+    signal?.addEventListener('abort', onAbort, { once: true })
+  })
+}
+
 async function boundedFetch(url: string, options: RequestInit): Promise<Response> {
   const controller = new AbortController()
   const upstream = options.signal
@@ -63,13 +112,41 @@ async function boundedFetch(url: string, options: RequestInit): Promise<Response
   try {
     return await fetch(url, { ...options, signal: controller.signal })
   } catch (error) {
-    if (timedOut) throw new ApiError(408, 'The service took too long to respond. Please retry.')
+    if (timedOut) {
+      setConnectionState('offline')
+      throw new ApiError(408, 'The service took too long to respond. Please retry.')
+    }
     if (upstream?.aborted) throw error
+    setConnectionState('offline')
     throw new ApiError(0, 'Unable to reach the SmartCard service. Check your connection and retry.')
   } finally {
     clearTimeout(timer)
     upstream?.removeEventListener('abort', forwardAbort)
   }
+}
+
+/**
+ * Executes `boundedFetch` with bounded cold-start retries ONLY for idempotent GET/HEAD requests
+ * receiving transient Railway wake-up gateway responses (502/503/504).
+ */
+async function resilientFetch(url: string, options: RequestInit): Promise<Response> {
+  const allowRetry = isIdempotentMethod(options.method)
+  let response = await boundedFetch(url, options)
+
+  if (allowRetry && COLD_START_RETRY_STATUSES.has(response.status)) {
+    setConnectionState('waking')
+    for (let attempt = 0; attempt < COLD_START_BACKOFF_MS.length; attempt += 1) {
+      if (options.signal?.aborted) break
+      await waitWithAbort(COLD_START_BACKOFF_MS[attempt], options.signal)
+      response = await boundedFetch(url, options)
+      if (!COLD_START_RETRY_STATUSES.has(response.status)) break
+    }
+  }
+
+  if (response.ok || response.status < 500) {
+    setConnectionState('online')
+  }
+  return response
 }
 
 /** Reads the account id (`sub`) from a JWT without verifying it; used only to compare two of our own tokens. */
@@ -128,7 +205,7 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
   }
   if (token) headers.set('Authorization', 'Bearer ' + token)
   const url = buildApiUrl(path)
-  let response = await boundedFetch(url, { ...options, headers })
+  let response = await resilientFetch(url, { ...options, headers })
   if (response.status === 401 && initialRefresh && typeof window !== 'undefined' &&
       !/^\/auth\/(login|register|refresh|passkeys\/login)(?:$|[/?])/.test(path)) {
     const currentRefresh = localStorage.getItem('smartcard_refresh_token')
@@ -142,7 +219,7 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
       : (rotated && isSameAccount(token, latest) ? latest : null)
     if (renewed && !options.signal?.aborted) {
       headers.set('Authorization', 'Bearer ' + renewed)
-      response = await boundedFetch(url, { ...options, headers })
+      response = await resilientFetch(url, { ...options, headers })
     }
   }
   if (!response.ok) {

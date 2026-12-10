@@ -80,3 +80,45 @@ describe('isSameAccount', () => {
     expect(isSameAccount(jwt(undefined), jwt(undefined))).toBe(false)
   })
 })
+
+
+describe('cold-start retry & connection state', () => {
+  it('retries idempotent GET requests on transient 503 wake-up responses and recovers to online', async () => {
+    const { getConnectionState, setConnectionState, subscribeConnectionState } = await import('./client')
+    setConnectionState('online')
+    const states: string[] = []
+    const unsub = subscribeConnectionState((s) => states.push(s))
+
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response('Waking up', { status: 503 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      )
+
+    const result = await apiRequest<{ ok: boolean }>('/offers')
+    unsub()
+
+    expect(result).toEqual({ ok: true })
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(states).toContain('waking')
+    expect(getConnectionState()).toBe('online')
+  })
+
+  it('does not retry non-idempotent POST requests on 503 to avoid duplicate mutations', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ detail: 'Service waking' }), {
+        status: 503,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    )
+
+    await expect(
+      apiRequest('/recommendations/emi-compare', {
+        method: 'POST',
+        body: JSON.stringify({ amount: 5000 }),
+      })
+    ).rejects.toMatchObject({ status: 503 })
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+})

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import time
 import uuid
 from collections import defaultdict, deque
@@ -24,6 +25,19 @@ try:
     import redis.asyncio as aioredis  # type: ignore[import-not-found]
 except ImportError:
     aioredis = None
+
+
+
+def build_hsts_header() -> str:
+    """Build a domain-compatible HSTS header (exact host by default for shared domains like *.up.railway.app)."""
+    parts = ["max-age=63072000"]
+    include_sub = os.getenv("HSTS_INCLUDE_SUBDOMAINS", "").lower() == "true"
+    preload = os.getenv("HSTS_PRELOAD", "").lower() == "true"
+    if include_sub:
+        parts.append("includeSubDomains")
+    if preload and include_sub:
+        parts.append("preload")
+    return "; ".join(parts)
 
 
 class SecurityAndRateLimitMiddleware(BaseHTTPMiddleware):
@@ -151,7 +165,7 @@ class SecurityAndRateLimitMiddleware(BaseHTTPMiddleware):
         if path not in ("/docs", "/redoc", "/openapi.json"):
             response.headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
         if settings.ENVIRONMENT == "production":
-            response.headers["Strict-Transport-Security"] = "max-age=63072000; includeSubDomains; preload"
+            response.headers["Strict-Transport-Security"] = build_hsts_header()
         sensitive_financial_prefixes = (
             "/api/v1/auth/",
             "/api/v1/wallet",

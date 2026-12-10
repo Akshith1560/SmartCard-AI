@@ -1,3 +1,5 @@
+import asyncio
+import logging
 import os
 from contextlib import asynccontextmanager
 
@@ -25,6 +27,21 @@ def _should_bootstrap_db() -> bool:
     return bool(settings.AUTO_BOOTSTRAP_DB)
 
 
+logger = logging.getLogger(__name__)
+
+
+async def _run_background_offer_sync() -> None:
+    """Sync verified live offers after startup so cold wakes serve /health immediately."""
+    try:
+        async with AsyncSessionLocal() as session:
+            await sync_live_verified_offers(session)
+            await session.commit()
+    except asyncio.CancelledError:
+        raise
+    except Exception as exc:  # pragma: no cover - defensive background guard
+        logger.warning("Background live-offer sync skipped: %s", exc)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings.validate_production_safety()
@@ -33,13 +50,16 @@ async def lifespan(app: FastAPI):
         async with AsyncSessionLocal() as session:
             await seed_if_empty(session)
             await session.commit()
+    sync_task = asyncio.create_task(_run_background_offer_sync())
     try:
-        async with AsyncSessionLocal() as session:
-            await sync_live_verified_offers(session)
-            await session.commit()
-    except Exception:
-        pass
-    yield
+        yield
+    finally:
+        if not sync_task.done():
+            sync_task.cancel()
+            try:
+                await sync_task
+            except asyncio.CancelledError:
+                pass
 
 
 app = FastAPI(

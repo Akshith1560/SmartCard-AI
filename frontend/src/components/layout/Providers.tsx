@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { ThemeProvider as NextThemesProvider } from 'next-themes'
 import { MotionConfig } from 'framer-motion'
 import { LiquidGlassDefinitions } from '@/components/ui/LiquidSurface'
+import { ConnectionStatusBanner } from '@/components/layout/ConnectionStatusBanner'
 import { useSpatialQualityStore } from '@/lib/stores/spatialQualityStore'
 import { startAdaptiveRenderingEngine } from '@/lib/performance/adaptiveRendering'
 import { startInstantNavigationEngine } from '@/lib/performance/instantNavigation'
@@ -41,6 +42,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
         <PerformanceEngines />
         <LiquidGlassDefinitions />
         {children}
+        <ConnectionStatusBanner />
       </MotionConfig>
     </NextThemesProvider>
   )

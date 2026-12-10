@@ -16,6 +16,20 @@ function resolveGitSha() {
   }
 }
 
+/**
+ * Builds a domain-compatible Strict-Transport-Security header.
+ * Defaults to exact-host `max-age=63072000` (safe on shared platform domains like `*.up.railway.app`).
+ * Enable `HSTS_INCLUDE_SUBDOMAINS=true` / `HSTS_PRELOAD=true` only after attaching a dedicated custom domain.
+ */
+function resolveHstsHeader() {
+  const parts = ['max-age=63072000']
+  if (process.env.HSTS_INCLUDE_SUBDOMAINS === 'true') parts.push('includeSubDomains')
+  if (process.env.HSTS_PRELOAD === 'true' && process.env.HSTS_INCLUDE_SUBDOMAINS === 'true') {
+    parts.push('preload')
+  }
+  return parts.join('; ')
+}
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: 'standalone',
@@ -57,12 +71,14 @@ const nextConfig = {
         source: '/((?!_next/static|_next/image|card-art|favicon.ico).*)',
         headers: [
           { key: 'Cache-Control', value: 'private, no-cache, must-revalidate' },
-          { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' },
+          { key: 'Strict-Transport-Security', value: resolveHstsHeader() },
           { key: 'X-Frame-Options', value: 'DENY' },
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=()' },
           { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
+          { key: 'Cross-Origin-Resource-Policy', value: 'same-site' },
+          { key: 'X-Permitted-Cross-Domain-Policies', value: 'none' },
         ],
       },
       {
