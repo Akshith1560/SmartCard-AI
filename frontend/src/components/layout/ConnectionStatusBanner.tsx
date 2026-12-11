@@ -8,9 +8,10 @@ import {
 } from '@/lib/api/client'
 
 /**
- * Non-blocking Liquid Glass status pill shown only when the backend is waking from
- * Railway App Sleeping or experiencing a transient connection interruption.
- * Renders null during normal online operation (zero DOM/layout impact).
+ * Transient, non-blocking Liquid Glass status pill shown ONLY while an active
+ * Railway cold-start retry (HTTP 502/503/504) is in flight.
+ * Uses pointer-events-none so it never obscures interactive controls or triggers
+ * overlap regressions in cross-device browser checks.
  */
 export function ConnectionStatusBanner() {
   const [state, setState] = useState<ConnectionState>('online')
@@ -20,27 +21,20 @@ export function ConnectionStatusBanner() {
     return subscribeConnectionState(setState)
   }, [])
 
-  if (state === 'online') return null
+  if (state !== 'waking') return null
 
-  const isWaking = state === 'waking'
   return (
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 pointer-events-none px-4"
+      className="fixed top-20 left-1/2 z-40 -translate-x-1/2 pointer-events-none px-4"
     >
-      <div className="liquid-surface pointer-events-auto flex items-center gap-2.5 rounded-full border border-white/25 bg-white/80 px-4 py-2 text-xs font-medium text-neutral-900 shadow-lg backdrop-blur-xl dark:border-white/15 dark:bg-neutral-900/80 dark:text-neutral-100">
+      <div className="liquid-surface pointer-events-none flex items-center gap-2.5 rounded-full border border-white/25 bg-white/80 px-4 py-2 text-xs font-medium text-neutral-900 shadow-lg backdrop-blur-xl dark:border-white/15 dark:bg-neutral-900/80 dark:text-neutral-100">
         <span
           aria-hidden="true"
-          className={`h-2 w-2 rounded-full ${
-            isWaking ? 'bg-amber-500 animate-pulse' : 'bg-rose-500'
-          }`}
+          className="h-2 w-2 rounded-full bg-amber-500 animate-pulse"
         />
-        <span>
-          {isWaking
-            ? 'Waking SmartCard service…'
-            : 'Connection interrupted — please retry in a moment.'}
-        </span>
+        <span>Waking SmartCard service…</span>
       </div>
     </div>
   )

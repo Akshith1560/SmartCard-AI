@@ -113,11 +113,9 @@ async function boundedFetch(url: string, options: RequestInit): Promise<Response
     return await fetch(url, { ...options, signal: controller.signal })
   } catch (error) {
     if (timedOut) {
-      setConnectionState('offline')
       throw new ApiError(408, 'The service took too long to respond. Please retry.')
     }
     if (upstream?.aborted) throw error
-    setConnectionState('offline')
     throw new ApiError(0, 'Unable to reach the SmartCard service. Check your connection and retry.')
   } finally {
     clearTimeout(timer)
@@ -135,15 +133,17 @@ async function resilientFetch(url: string, options: RequestInit): Promise<Respon
 
   if (allowRetry && COLD_START_RETRY_STATUSES.has(response.status)) {
     setConnectionState('waking')
-    for (let attempt = 0; attempt < COLD_START_BACKOFF_MS.length; attempt += 1) {
-      if (options.signal?.aborted) break
-      await waitWithAbort(COLD_START_BACKOFF_MS[attempt], options.signal)
-      response = await boundedFetch(url, options)
-      if (!COLD_START_RETRY_STATUSES.has(response.status)) break
+    try {
+      for (let attempt = 0; attempt < COLD_START_BACKOFF_MS.length; attempt += 1) {
+        if (options.signal?.aborted) break
+        await waitWithAbort(COLD_START_BACKOFF_MS[attempt], options.signal)
+        response = await boundedFetch(url, options)
+        if (!COLD_START_RETRY_STATUSES.has(response.status)) break
+      }
+    } finally {
+      setConnectionState('online')
     }
-  }
-
-  if (response.ok || response.status < 500) {
+  } else if (response.ok || response.status < 500) {
     setConnectionState('online')
   }
   return response
