@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import {
   BadgeCheck,
@@ -17,6 +17,7 @@ import {
   ShieldAlert,
   ShoppingBag,
   Tag,
+  Trash2,
   Users,
   Wallet,
 } from 'lucide-react'
@@ -30,11 +31,19 @@ import { Select } from '@/components/ui/Select'
 import { Slider } from '@/components/ui/Slider'
 import { PanelStatus, usePanelRequests } from '@/components/ui/PanelStatus'
 import { Symbol } from '@/components/ui/Symbol'
-import { trackActivity } from '@/lib/stores/activityStore'
+import { useActivityStore } from '@/lib/stores/activityStore'
 import { useAuthStore } from '@/lib/stores/authStore'
 import { Switch } from '@/components/ui/Switch'
+import { ApiError } from '@/lib/api/client'
 import { nextgenApi } from '@/lib/api/endpoints'
 import { formatDate, formatINR } from '@/lib/utils'
+import {
+  makeIdempotencyKey,
+  parseNonNegativeNumber,
+  parseOptionalNonNegativeNumber,
+  parseOptionalPositiveNumber,
+  parsePositiveNumber,
+} from './priceIntelHelpers'
 
 type PriceTab = 'unit_promo' | 'bundle_tax' | 'sku_region' | 'cash_bridge' | 'household'
 
@@ -50,7 +59,41 @@ function useLiveRecalc(enabled: boolean, deps: unknown[], fn: () => void) {
   }, deps)
 }
 
+async function trackStrict<T>(
+  kind: string,
+  fn: () => Promise<T>,
+  opts?: { detail?: string; successDetail?: (r: T) => string | undefined; warn?: (r: T) => boolean }
+): Promise<T> {
+  const { start, finish, dismiss } = useActivityStore.getState()
+  const id = start(kind, opts?.detail)
+  try {
+    const r = await fn()
+    finish(id, opts?.warn?.(r) ? 'warning' : 'success', opts?.successDetail?.(r))
+    return r
+  } catch (e) {
+    if (e && typeof e === 'object' && (e as { name?: string }).name === 'AbortError') {
+      dismiss(id)
+    } else {
+      finish(id, 'error', e instanceof Error ? e.message : 'Request failed')
+    }
+    throw e
+  }
+}
+
 const GST_SLABS = [0, 5, 12, 18, 28]
+
+function describeActionError(error: unknown, fallback: string): { message: string; auth: boolean } {
+  if (error instanceof ApiError) {
+    if (error.status === 401 || error.status === 403) {
+      return { message: 'Sign in or check your access to perform this action.', auth: true }
+    }
+    if (error.status === 429) {
+      return { message: 'Too many requests right now. Please wait a moment and try again.', auth: false }
+    }
+    return { message: error.detail || fallback, auth: false }
+  }
+  return { message: fallback, auth: false }
+}
 
 export default function PriceHouseholdPage() {
   const [tab, setTab] = useState<PriceTab>('unit_promo')
@@ -67,12 +110,14 @@ export default function PriceHouseholdPage() {
   const [unitBQty, setUnitBQty] = useState('5')
   const [unitBUnit, setUnitBUnit] = useState('kg')
   const [unitRes, setUnitRes] = useState<Record<string, unknown> | null>(null)
+  const [unitRan, setUnitRan] = useState(false)
 
   // 118 Promo Price Authenticity
   const [paQuery, setPaQuery] = useState('Samsung 990 PRO')
   const [paListed, setPaListed] = useState('9499')
   const [paMrp, setPaMrp] = useState('15999')
   const [paRes, setPaRes] = useState<Record<string, unknown> | null>(null)
+  const [paRan, setPaRan] = useState(false)
 
   // 119 Bundle Value + 120 Tax & Fee Breakdown
   const [bunName, setBunName] = useState('Work-From-Home Tech Combo')
@@ -81,13 +126,16 @@ export default function PriceHouseholdPage() {
   const [comp2Price, setComp2Price] = useState('4500')
   const [comp2Need, setComp2Need] = useState(false)
   const [bunRes, setBunRes] = useState<Record<string, unknown> | null>(null)
+  const [bunRan, setBunRan] = useState(false)
 
   const [txListed, setTxListed] = useState('4999')
   const [txGst, setTxGst] = useState('18')
   const [txIncl, setTxIncl] = useState(true)
   const [txFee, setTxFee] = useState('99')
+  const [txApplyFeeGst, setTxApplyFeeGst] = useState(true)
   const [txDisc, setTxDisc] = useState('250')
   const [txRes, setTxRes] = useState<Record<string, unknown> | null>(null)
+  const [txRan, setTxRan] = useState(false)
 
   // 121 Product Match + 122 Regional Price
   const [skuSearch, setSkuSearch] = useState('')
@@ -99,22 +147,52 @@ export default function PriceHouseholdPage() {
   const [cashMerch, setCashMerch] = useState('Local Kirana')
   const [cashCat, setCashCat] = useState('GROCERIES')
   const [cashAmt, setCashAmt] = useState('350')
+  const [cashIdempotencyKey, setCashIdempotencyKey] = useState(() => makeIdempotencyKey('cash'))
+  const [cashSubmitting, setCashSubmitting] = useState(false)
+  const [cashFeedback, setCashFeedback] = useState<{ tone: 'error' | 'warning' | 'success'; text: string } | null>(null)
 
   // 125 Shared Household Purchase Planner
   const [hhData, setHhData] = useState<Record<string, unknown> | null>(null)
   const [memName, setMemName] = useState('')
   const [memRails, setMemRails] = useState('RuPay UPI / Debit')
+  const [memConsent, setMemConsent] = useState(false)
+  const [memSubmitting, setMemSubmitting] = useState(false)
+  const [memFeedback, setMemFeedback] = useState<{ tone: 'error' | 'success'; text: string } | null>(null)
+
   const [planItem, setPlanItem] = useState('')
   const [planMerch, setPlanMerch] = useState('Amazon India')
   const [planAmt, setPlanAmt] = useState('12000')
-  const [planMember, setPlanMember] = useState('Aarav Mehta')
+  const [planMember, setPlanMember] = useState('')
+  const [planEstSavings, setPlanEstSavings] = useState('')
+  const [planSubmitting, setPlanSubmitting] = useState(false)
+  const [planFeedback, setPlanFeedback] = useState<{ tone: 'error' | 'success'; text: string } | null>(null)
   const [authNeeded, setAuthNeeded] = useState(false)
 
-  const { states, run } = usePanelRequests()
+  const { states, run, setValidationError, reset } = usePanelRequests()
   const visited = React.useRef(new Set<PriceTab>())
-  const loadProducts = (q = skuSearch, reg = regionFilter) => run('products', () => nextgenApi.productMatch(q || undefined, reg || undefined), setSkuRes, () => setSkuRes(null))
-  const loadBridge = () => run('bridge', () => nextgenApi.cashDigitalBridge(), setBridgeData, () => setBridgeData(null))
-  const loadHousehold = () => run('household', () => nextgenApi.getHousehold(), setHhData, () => setHhData(null))
+
+  const householdMembers = useMemo(
+    () => ((hhData?.members as Record<string, unknown>[]) || []),
+    [hhData]
+  )
+
+  useEffect(() => {
+    if (!householdMembers.length) return
+    const names = householdMembers.map((m) => String(m.display_name))
+    if (!planMember || !names.includes(planMember)) {
+      setPlanMember(names[0])
+    }
+  }, [householdMembers, planMember])
+
+  const loadProducts = (q = skuSearch, reg = regionFilter) =>
+    run('products', (signal) => nextgenApi.productMatch(q.trim() || undefined, reg.trim() || undefined, signal), setSkuRes, () => setSkuRes(null))
+
+  const loadBridge = () =>
+    run('bridge', (signal) => nextgenApi.cashDigitalBridge(signal), setBridgeData, () => setBridgeData(null))
+
+  const loadHousehold = () =>
+    run('household', (signal) => nextgenApi.getHousehold(signal), setHhData, () => setHhData(null))
+
   useEffect(() => {
     if (visited.current.has(tab)) return
     visited.current.add(tab)
@@ -125,133 +203,327 @@ export default function PriceHouseholdPage() {
   }, [tab])
 
   const runUnitCompare = async () => {
-    try {
-      const r = await trackActivity('Price comparison', () =>
-        nextgenApi.compareUnitPrices([
-          { label: unitAName, total_price: Number(unitAPrice) || 1, quantity: Number(unitAQty) || 1, unit: unitAUnit },
-          { label: unitBName, total_price: Number(unitBPrice) || 1, quantity: Number(unitBQty) || 1, unit: unitBUnit },
-        ]),
-        { successDetail: (x) => `Winner saves ${String((x as Record<string, unknown>).savings_vs_worst_pct)}% per unit` }
-      )
-      if (r) setUnitRes(r)
-    } catch {
-      // ignore
+    setUnitRan(true)
+    if (!unitAName.trim() || !unitBName.trim()) {
+      setUnitRes(null)
+      setValidationError('unit', 'Enter names for both Pack A and Pack B.')
+      return
     }
+    const pA = parsePositiveNumber(unitAPrice, 'Pack A price')
+    const qA = parsePositiveNumber(unitAQty, 'Pack A quantity')
+    const pB = parsePositiveNumber(unitBPrice, 'Pack B price')
+    const qB = parsePositiveNumber(unitBQty, 'Pack B quantity')
+    const err = !pA.ok ? pA.error : !qA.ok ? qA.error : !pB.ok ? pB.error : !qB.ok ? qB.error : null
+    if (err) {
+      setUnitRes(null)
+      setValidationError('unit', err)
+      return
+    }
+    if (!pA.ok || !qA.ok || !pB.ok || !qB.ok) return
+
+    await run(
+      'unit',
+      (signal) =>
+        trackStrict(
+          'Price comparison',
+          () =>
+            nextgenApi.compareUnitPrices(
+              [
+                { label: unitAName.trim(), total_price: pA.value, quantity: qA.value, unit: unitAUnit },
+                { label: unitBName.trim(), total_price: pB.value, quantity: qB.value, unit: unitBUnit },
+              ],
+              signal
+            ),
+          {
+            successDetail: (x) => {
+              const rec = x as Record<string, unknown>
+              return rec.comparable_same_dimension
+                ? `Winner saves ${String(rec.savings_vs_worst_pct)}% per unit`
+                : 'Incompatible units compared'
+            },
+          }
+        ),
+      setUnitRes
+    )
   }
 
   const runPromoAuth = async () => {
-    try {
-      const r = await trackActivity(
-        'Historical price analysis',
-        () =>
-          nextgenApi.promoAuthenticity({
-            product_query: paQuery,
-            listed_price: Number(paListed) || 1000,
-            stated_mrp: paMrp ? Number(paMrp) : undefined,
-          }),
-        {
-          successDetail: (x) => String((x as Record<string, unknown>).authenticity_verdict).replace(/_/g, ' ').toLowerCase(),
-          warn: (x) => String((x as Record<string, unknown>).authenticity_verdict).startsWith('MISLEADING') || String((x as Record<string, unknown>).authenticity_verdict) === 'INSUFFICIENT_HISTORY',
-        }
-      )
-      if (r) setPaRes(r)
-    } catch {
-      // ignore
+    setPaRan(true)
+    if (!paQuery.trim()) {
+      setPaRes(null)
+      setValidationError('promo', 'Enter a product name or SKU to audit.')
+      return
     }
+    const listed = parsePositiveNumber(paListed, 'Listed price')
+    const mrp = parseOptionalPositiveNumber(paMrp, 'Banner MRP')
+    if (!listed.ok) {
+      setPaRes(null)
+      setValidationError('promo', listed.error)
+      return
+    }
+    if (!mrp.ok) {
+      setPaRes(null)
+      setValidationError('promo', mrp.error)
+      return
+    }
+
+    await run(
+      'promo',
+      (signal) =>
+        trackStrict(
+          'Historical price analysis',
+          () =>
+            nextgenApi.promoAuthenticity(
+              {
+                product_query: paQuery.trim(),
+                listed_price: listed.value,
+                stated_mrp: mrp.value,
+              },
+              signal
+            ),
+          {
+            successDetail: (x) => String((x as Record<string, unknown>).authenticity_verdict).replace(/_/g, ' ').toLowerCase(),
+            warn: (x) =>
+              String((x as Record<string, unknown>).authenticity_verdict).startsWith('MISLEADING') ||
+              String((x as Record<string, unknown>).authenticity_verdict) === 'INSUFFICIENT_HISTORY',
+          }
+        ),
+      setPaRes
+    )
   }
 
   const runBundle = async () => {
-    try {
-      const r = await trackActivity('Bundle analysis', () =>
-        nextgenApi.bundleValue({
-          bundle_name: bunName,
-          bundle_price: Number(bunPrice) || 1000,
-          components: [
-            { name: 'Primary Product', standalone_price: Number(comp1Price) || 0, needed_by_user: true },
-            { name: 'Bundled Extra Accessory', standalone_price: Number(comp2Price) || 0, needed_by_user: comp2Need },
-          ],
-        })
-      )
-      if (r) setBunRes(r)
-    } catch {
-      // ignore
+    setBunRan(true)
+    if (!bunName.trim()) {
+      setBunRes(null)
+      setValidationError('bundle', 'Enter a bundle offer title.')
+      return
     }
+    const bp = parsePositiveNumber(bunPrice, 'Bundle price')
+    const c1 = parseNonNegativeNumber(comp1Price, 'Item 1 standalone price')
+    const c2 = parseNonNegativeNumber(comp2Price, 'Item 2 standalone price')
+    const err = !bp.ok ? bp.error : !c1.ok ? c1.error : !c2.ok ? c2.error : null
+    if (err) {
+      setBunRes(null)
+      setValidationError('bundle', err)
+      return
+    }
+    if (!bp.ok || !c1.ok || !c2.ok) return
+
+    await run(
+      'bundle',
+      (signal) =>
+        trackStrict('Bundle analysis', () =>
+          nextgenApi.bundleValue(
+            {
+              bundle_name: bunName.trim(),
+              bundle_price: bp.value,
+              components: [
+                { name: 'Primary Product', standalone_price: c1.value, needed_by_user: true },
+                { name: 'Bundled Extra Accessory', standalone_price: c2.value, needed_by_user: comp2Need },
+              ],
+            },
+            signal
+          )
+        ),
+      setBunRes
+    )
   }
 
   const runTaxFee = async () => {
-    try {
-      const r = await trackActivity('GST decomposition', () =>
-        nextgenApi.taxFeeBreakdown({
-          listed_price: Number(txListed) || 1000,
-          gst_rate_pct: Number(txGst) || 0,
-          gst_inclusive: txIncl,
-          platform_or_convenience_fee: Number(txFee) || 0,
-          discount_applied: Number(txDisc) || 0,
-        })
-      )
-      if (r) setTxRes(r)
-    } catch {
-      // ignore
+    setTxRan(true)
+    const listed = parsePositiveNumber(txListed, 'Listed price')
+    const gst = parseNonNegativeNumber(txGst, 'GST slab', { max: 28 })
+    const fee = parseNonNegativeNumber(txFee, 'Convenience / platform fee')
+    const disc = parseNonNegativeNumber(txDisc, 'Discount applied')
+    const err = !listed.ok ? listed.error : !gst.ok ? gst.error : !fee.ok ? fee.error : !disc.ok ? disc.error : null
+    if (err) {
+      setTxRes(null)
+      setValidationError('tax', err)
+      return
     }
+    if (!listed.ok || !gst.ok || !fee.ok || !disc.ok) return
+
+    await run(
+      'tax',
+      (signal) =>
+        trackStrict('GST decomposition', () =>
+          nextgenApi.taxFeeBreakdown(
+            {
+              listed_price: listed.value,
+              gst_rate_pct: gst.value,
+              gst_inclusive: txIncl,
+              platform_or_convenience_fee: fee.value,
+              discount_applied: disc.value,
+              apply_fee_gst: txApplyFeeGst,
+              fee_gst_rate_pct: txApplyFeeGst ? 18 : 0,
+            },
+            signal
+          )
+        ),
+      setTxRes
+    )
   }
 
   const addCash = async () => {
+    if (cashSubmitting) return
+    setCashFeedback(null)
+    if (!cashMerch.trim()) {
+      setCashFeedback({ tone: 'error', text: 'Merchant / store name is required.' })
+      return
+    }
+    const amt = parsePositiveNumber(cashAmt, 'Cash paid')
+    if (!amt.ok) {
+      setCashFeedback({ tone: 'error', text: amt.error })
+      return
+    }
+
+    setCashSubmitting(true)
     try {
-      const ok = await trackActivity('Cash entry', async () => {
-        await nextgenApi.addCashExpense({ merchant_name: cashMerch, category: cashCat, amount: Number(cashAmt) || 100 })
-        return nextgenApi.cashDigitalBridge()
-      })
-      if (ok) setBridgeData(ok)
-    } catch {
-      // ignore
+      await trackStrict('Cash entry', () =>
+        nextgenApi.addCashExpense(
+          {
+            merchant_name: cashMerch.trim(),
+            category: cashCat.trim() || 'GROCERIES',
+            amount: amt.value,
+            client_request_id: cashIdempotencyKey,
+          },
+          cashIdempotencyKey
+        )
+      )
+      // Rotate key only after confirmed write so retries of an interrupted request deduplicate cleanly.
+      setCashIdempotencyKey(makeIdempotencyKey('cash'))
+      try {
+        const refreshed = await nextgenApi.cashDigitalBridge()
+        setBridgeData(refreshed)
+        setCashFeedback({ tone: 'success', text: `Saved ${formatINR(amt.value)} cash spend at ${cashMerch.trim()}.` })
+      } catch {
+        setCashFeedback({
+          tone: 'warning',
+          text: 'Cash entry was saved, but the summary could not refresh right now. Click Retry to reload.',
+        })
+      }
+    } catch (error) {
+      const info = describeActionError(error, 'Could not save cash entry. Please try again.')
+      if (info.auth) setAuthNeeded(true)
+      setCashFeedback({ tone: 'error', text: info.message })
+    } finally {
+      setCashSubmitting(false)
+    }
+  }
+
+  const deleteCash = async (id: string) => {
+    setCashFeedback(null)
+    try {
+      await nextgenApi.deleteCashExpense(id)
+      const refreshed = await nextgenApi.cashDigitalBridge()
+      setBridgeData(refreshed)
+      setCashFeedback({ tone: 'success', text: 'Cash spend entry removed.' })
+    } catch (error) {
+      const info = describeActionError(error, 'Could not remove cash entry. Please try again.')
+      if (info.auth) setAuthNeeded(true)
+      setCashFeedback({ tone: 'error', text: info.message })
     }
   }
 
   const addMember = async () => {
-    if (!memName.trim()) return
+    if (memSubmitting) return
+    setMemFeedback(null)
+    if (!memName.trim()) {
+      setMemFeedback({ tone: 'error', text: 'Enter the family member’s name.' })
+      return
+    }
+    if (!memConsent) {
+      setMemFeedback({ tone: 'error', text: 'Confirm explicit consent before adding a household member.' })
+      return
+    }
+    setMemSubmitting(true)
     try {
       await nextgenApi.addHouseholdMember({
-        display_name: memName,
-        preferred_payment_summary: memRails,
+        display_name: memName.trim(),
+        preferred_payment_summary: memRails.trim() || 'UPI / Debit Card',
         consent_share_plans: true,
       })
       setMemName('')
+      setMemConsent(false)
       setHhData(await nextgenApi.getHousehold())
-    } catch {
-      // ignore
+      setMemFeedback({ tone: 'success', text: 'Consenting member added to household.' })
+    } catch (error) {
+      const info = describeActionError(error, 'Could not add household member. Please try again.')
+      if (info.auth) setAuthNeeded(true)
+      setMemFeedback({ tone: 'error', text: info.message })
+    } finally {
+      setMemSubmitting(false)
     }
   }
 
   const addPurchase = async () => {
-    if (!planItem.trim()) return
+    if (planSubmitting) return
+    setPlanFeedback(null)
+    if (!planItem.trim()) {
+      setPlanFeedback({ tone: 'error', text: 'Enter a planned item name.' })
+      return
+    }
+    if (!planMerch.trim()) {
+      setPlanFeedback({ tone: 'error', text: 'Enter a target merchant.' })
+      return
+    }
+    const amt = parsePositiveNumber(planAmt, 'Estimated amount')
+    if (!amt.ok) {
+      setPlanFeedback({ tone: 'error', text: amt.error })
+      return
+    }
+    const estSav = parseOptionalNonNegativeNumber(planEstSavings, 'Expected offer saving')
+    if (!estSav.ok) {
+      setPlanFeedback({ tone: 'error', text: estSav.error })
+      return
+    }
+    if (!planMember.trim()) {
+      setPlanFeedback({ tone: 'error', text: 'Select an assigned household member.' })
+      return
+    }
+
+    const matchedMember = householdMembers.find((m) => String(m.display_name) === planMember)
+    const memberId = matchedMember?.id ? String(matchedMember.id) : undefined
+
+    setPlanSubmitting(true)
     try {
-      const hh = await trackActivity('Household planning', async () => {
+      const hh = await trackStrict('Household planning', async () => {
         await nextgenApi.addHouseholdPurchase({
-          item_name: planItem,
-          target_merchant: planMerch,
-          estimated_amount: Number(planAmt) || 1000,
+          item_name: planItem.trim(),
+          target_merchant: planMerch.trim(),
+          estimated_amount: amt.value,
           assigned_member_name: planMember,
-          recommended_rail: 'Optimal Member Card / UPI',
-          estimated_savings: Number(planAmt) * 0.05,
+          assigned_member_id: memberId,
+          recommended_rail: matchedMember?.preferred_payment_summary
+            ? String(matchedMember.preferred_payment_summary)
+            : 'Best Household Card / UPI',
+          estimated_savings: estSav.value,
         })
         return nextgenApi.getHousehold()
       })
       if (hh) {
         setPlanItem('')
+        setPlanEstSavings('')
         setHhData(hh)
+        setPlanFeedback({ tone: 'success', text: 'Planned purchase added to household.' })
       }
-    } catch {
-      // ignore
+    } catch (error) {
+      const info = describeActionError(error, 'Could not add planned purchase. Please try again.')
+      if (info.auth) setAuthNeeded(true)
+      setPlanFeedback({ tone: 'error', text: info.message })
+    } finally {
+      setPlanSubmitting(false)
     }
   }
 
-  useLiveRecalc(!!unitRes, [unitAName, unitAPrice, unitAQty, unitAUnit, unitBName, unitBPrice, unitBQty, unitBUnit], runUnitCompare)
-  useLiveRecalc(!!paRes, [paQuery, paListed, paMrp], runPromoAuth)
-  useLiveRecalc(!!txRes, [txListed, txGst, txFee, txDisc, txIncl], runTaxFee)
-  useLiveRecalc(!!bunRes, [bunPrice, comp1Price, comp2Price, comp2Need], runBundle)
+  useLiveRecalc(unitRan, [unitAName, unitAPrice, unitAQty, unitAUnit, unitBName, unitBPrice, unitBQty, unitBUnit], runUnitCompare)
+  useLiveRecalc(paRan, [paQuery, paListed, paMrp], runPromoAuth)
+  useLiveRecalc(txRan, [txListed, txGst, txFee, txApplyFeeGst, txDisc, txIncl], runTaxFee)
+  useLiveRecalc(bunRan, [bunName, bunPrice, comp1Price, comp2Price, comp2Need], runBundle)
 
-  const num = (v: string, d = 0) => (Number.isFinite(Number(v)) && v !== '' ? Number(v) : d)
-  const slabIdx = Math.max(0, GST_SLABS.indexOf(num(txGst, 18)))
+  const sliderNum = (v: string, d = 0) => (Number.isFinite(Number(v)) && v.trim() !== '' ? Number(v) : d)
+  const slabIdx = Math.max(0, GST_SLABS.indexOf(sliderNum(txGst, 18)))
 
   return (
     <AppShell
@@ -269,7 +541,24 @@ export default function PriceHouseholdPage() {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label="Price Intelligence actions">
-          <Button size="sm" variant="outline" onClick={() => { setUnitRes(null); setPaRes(null); setBunRes(null); setTxRes(null) }}>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              setUnitRes(null)
+              setUnitRan(false)
+              setPaRes(null)
+              setPaRan(false)
+              setBunRes(null)
+              setBunRan(false)
+              setTxRes(null)
+              setTxRan(false)
+              reset('unit')
+              reset('promo')
+              reset('bundle')
+              reset('tax')
+            }}
+          >
             <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" /> Reset results
           </Button>
         </div>
@@ -286,7 +575,7 @@ export default function PriceHouseholdPage() {
         </span>
       </div>
 
-      {(authNeeded || Object.values(states).some(s => s.auth)) && (
+      {(authNeeded || Object.values(states).some((s) => s.auth)) && (
         <Card className="border-amber-200 dark:border-amber-900/40 bg-amber-50/70 dark:bg-amber-950/20 flex items-center justify-between gap-2 text-xs text-amber-800 dark:text-amber-200">
           <span>Sign in to save offline cash entries or coordinate Shared Household plans.</span>
           <Link href="/auth"><Button size="sm" variant="outline">Sign In</Button></Link>
@@ -319,11 +608,11 @@ export default function PriceHouseholdPage() {
               <div className="sm:col-span-2">
                 <Input label="Pack A Name" value={unitAName} onChange={(e) => setUnitAName(e.target.value)} />
               </div>
-              <Input label="Price (₹)" type="number" value={unitAPrice} onChange={(e) => setUnitAPrice(e.target.value)} />
+              <Input label="Price (₹)" type="number" min="0.01" step="any" value={unitAPrice} onChange={(e) => setUnitAPrice(e.target.value)} />
               <div className="grid grid-cols-2 gap-1.5">
-                <Input label="Qty" type="number" value={unitAQty} onChange={(e) => setUnitAQty(e.target.value)} />
+                <Input label="Qty" type="number" min="0.01" step="any" value={unitAQty} onChange={(e) => setUnitAQty(e.target.value)} />
                 <Select label="Unit" value={unitAUnit} onChange={(e) => setUnitAUnit(e.target.value)}>
-                  {['g', 'kg', 'ml', 'l', 'pcs', 'pack'].map((u) => <option key={u} value={u}>{u}</option>)}
+                  {['mg', 'g', 'kg', 'ml', 'l', 'pcs', 'unit', 'pack'].map((u) => <option key={u} value={u}>{u}</option>)}
                 </Select>
               </div>
             </div>
@@ -331,38 +620,49 @@ export default function PriceHouseholdPage() {
               <div className="sm:col-span-2">
                 <Input label="Pack B Name" value={unitBName} onChange={(e) => setUnitBName(e.target.value)} />
               </div>
-              <Input label="Price (₹)" type="number" value={unitBPrice} onChange={(e) => setUnitBPrice(e.target.value)} />
+              <Input label="Price (₹)" type="number" min="0.01" step="any" value={unitBPrice} onChange={(e) => setUnitBPrice(e.target.value)} />
               <div className="grid grid-cols-2 gap-1.5">
-                <Input label="Qty" type="number" value={unitBQty} onChange={(e) => setUnitBQty(e.target.value)} />
+                <Input label="Qty" type="number" min="0.01" step="any" value={unitBQty} onChange={(e) => setUnitBQty(e.target.value)} />
                 <Select label="Unit" value={unitBUnit} onChange={(e) => setUnitBUnit(e.target.value)}>
-                  {['g', 'kg', 'ml', 'l', 'pcs', 'pack'].map((u) => <option key={u} value={u}>{u}</option>)}
+                  {['mg', 'g', 'kg', 'ml', 'l', 'pcs', 'unit', 'pack'].map((u) => <option key={u} value={u}>{u}</option>)}
                 </Select>
               </div>
             </div>
             <div className="grid sm:grid-cols-2 gap-x-6 gap-y-2 pt-1">
-              <Slider label="Pack A price" value={num(unitAPrice, 1)} min={1} max={2000} step={1} format={(v) => formatINR(v)} onChange={(v) => setUnitAPrice(String(v))} />
-              <Slider label="Pack B price" value={num(unitBPrice, 1)} min={1} max={2000} step={1} format={(v) => formatINR(v)} onChange={(v) => setUnitBPrice(String(v))} />
-              <Slider label="Pack A quantity" value={num(unitAQty, 1)} min={1} max={25} step={1} format={(v) => `${v} ${unitAUnit}`} onChange={(v) => setUnitAQty(String(v))} />
-              <Slider label="Pack B quantity" value={num(unitBQty, 1)} min={1} max={25} step={1} format={(v) => `${v} ${unitBUnit}`} onChange={(v) => setUnitBQty(String(v))} />
+              <Slider label="Pack A price" value={Math.max(1, sliderNum(unitAPrice, 1))} min={1} max={2000} step={1} format={(v) => formatINR(v)} onChange={(v) => setUnitAPrice(String(v))} />
+              <Slider label="Pack B price" value={Math.max(1, sliderNum(unitBPrice, 1))} min={1} max={2000} step={1} format={(v) => formatINR(v)} onChange={(v) => setUnitBPrice(String(v))} />
+              <Slider label="Pack A quantity" value={Math.max(1, sliderNum(unitAQty, 1))} min={1} max={25} step={1} format={(v) => `${v} ${unitAUnit}`} onChange={(v) => setUnitAQty(String(v))} />
+              <Slider label="Pack B quantity" value={Math.max(1, sliderNum(unitBQty, 1))} min={1} max={25} step={1} format={(v) => `${v} ${unitBUnit}`} onChange={(v) => setUnitBQty(String(v))} />
             </div>
-            <Button onClick={runUnitCompare} className="w-full">Compare Normalised Cost</Button>
-            {unitRes && (
-              <div className="rounded-xl inset-panel p-4 text-xs space-y-2">
-                {Boolean(unitRes.warning) && <p className="text-amber-600">{String(unitRes.warning)}</p>}
+            <Button onClick={runUnitCompare} disabled={states.unit?.phase === 'loading'} className="w-full">
+              {states.unit?.phase === 'loading' ? 'Comparing…' : 'Compare Normalised Cost'}
+            </Button>
+            {states.unit?.phase === 'error' && (
+              <PanelStatus state={states.unit} onRetry={runUnitCompare} />
+            )}
+            {unitRes && states.unit?.phase !== 'error' && (
+              <div className="rounded-xl inset-panel p-4 text-xs space-y-2" aria-live="polite">
+                {Boolean(unitRes.warning) && <p className="text-amber-600 font-medium">{String(unitRes.warning)}</p>}
                 {((unitRes.ranked_options as Record<string, unknown>[]) || []).map((r, i) => (
-                  <div key={i} className="flex justify-between">
-                    <span className="font-semibold">#{i + 1} {String(r.label)}</span>
+                  <div key={i} className="flex justify-between gap-2">
+                    <span className="font-semibold">
+                      {unitRes.comparable_same_dimension ? `#${i + 1} ` : ''}{String(r.label)}
+                    </span>
                     <span className="font-bold text-emerald-600 tabular-nums">
                       {formatINR(Number(r.normalized_unit_price_inr))} ({String(r.normalized_unit_label)})
                     </span>
                   </div>
                 ))}
-                <p className="text-[rgb(var(--text-secondary))]">Winner saves <strong>{String(unitRes.savings_vs_worst_pct)}%</strong> per unit.</p>
-                {((unitRes.ranked_options as Record<string, unknown>[]) || [])[0] && (
-                  <p className="flex items-center gap-1.5 font-semibold text-[rgb(var(--accent-green))]">
-                    <Symbol icon={BadgeCheck} mode="hierarchical" tone="green" size={14} effect="scale" effectKey={String(unitRes.savings_vs_worst_pct)} />
-                    Recommended: {String((((unitRes.ranked_options as Record<string, unknown>[]) || [])[0]).label)}
-                  </p>
+                {Boolean(unitRes.comparable_same_dimension) && Boolean(unitRes.best_value_option) ? (
+                  <>
+                    <p className="text-[rgb(var(--text-secondary))]">Winner saves <strong>{String(unitRes.savings_vs_worst_pct)}%</strong> per unit.</p>
+                    <p className="flex items-center gap-1.5 font-semibold text-[rgb(var(--accent-green))]">
+                      <Symbol icon={BadgeCheck} mode="hierarchical" tone="green" size={14} effect="scale" effectKey={String(unitRes.savings_vs_worst_pct)} />
+                      Recommended: {String((unitRes.best_value_option as Record<string, unknown>).label)}
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-[rgb(var(--text-secondary))]">No single winner can be recommended across different measurement dimensions.</p>
                 )}
               </div>
             )}
@@ -370,25 +670,30 @@ export default function PriceHouseholdPage() {
 
           <Card variant="glass" className="space-y-4">
             <h2 className="text-headline flex items-center gap-2">
-              <Symbol icon={BadgeCheck} mode="multicolor" tone="green" weight="semibold" effect={paRes ? "scale" : "none"} effectKey={paRes ? String(paRes.authenticity_verdict) : undefined} /> Promotional Price Authenticity
+              <Symbol icon={BadgeCheck} mode="multicolor" tone="green" weight="semibold" effect={paRes ? 'scale' : 'none'} effectKey={paRes ? String(paRes.authenticity_verdict) : undefined} /> Promotional Price Authenticity
             </h2>
             <Input label="Product / SKU Search (Try: Samsung 990 PRO or Sony WH-1000XM5)" value={paQuery} onChange={(e) => setPaQuery(e.target.value)} />
             <div className="grid grid-cols-2 gap-3">
-              <Input label="Current Listed Price (₹)" type="number" value={paListed} onChange={(e) => setPaListed(e.target.value)} />
-              <Input label="Banner MRP (₹)" type="number" value={paMrp} onChange={(e) => setPaMrp(e.target.value)} />
+              <Input label="Current Listed Price (₹)" type="number" min="0.01" step="any" value={paListed} onChange={(e) => setPaListed(e.target.value)} />
+              <Input label="Banner MRP (₹, optional)" type="number" min="0.01" step="any" value={paMrp} onChange={(e) => setPaMrp(e.target.value)} />
             </div>
             <Slider
               label="Listed price"
-              value={Math.min(num(paListed, 1), Math.max(num(paMrp, 20000) * 1.2, 1000))}
+              value={Math.min(Math.max(100, sliderNum(paListed, 100)), Math.max(sliderNum(paMrp, 20000) * 1.2, 1000))}
               min={100}
-              max={Math.max(Math.round((num(paMrp, 20000) * 1.2) / 100) * 100, 1000)}
+              max={Math.max(Math.round((sliderNum(paMrp, 20000) * 1.2) / 100) * 100, 1000)}
               step={50}
               format={(v) => formatINR(v)}
               onChange={(v) => setPaListed(String(v))}
               hint="Drag to test how the verdict changes at other prices."
             />
-            <Button onClick={runPromoAuth} variant="outline" className="w-full">Audit Against 30d / 90d Price History</Button>
-            {paRes && (() => {
+            <Button onClick={runPromoAuth} disabled={states.promo?.phase === 'loading'} variant="outline" className="w-full">
+              {states.promo?.phase === 'loading' ? 'Auditing…' : 'Audit Against 30d / 90d Price History'}
+            </Button>
+            {states.promo?.phase === 'error' && (
+              <PanelStatus state={states.promo} onRetry={runPromoAuth} />
+            )}
+            {paRes && states.promo?.phase !== 'error' && (() => {
               const verdict = String(paRes.authenticity_verdict)
               const good = verdict.startsWith('GENUINE')
               const none = verdict === 'INSUFFICIENT_HISTORY'
@@ -432,6 +737,7 @@ export default function PriceHouseholdPage() {
                   <p className="text-[rgb(var(--text-secondary))] border-t inset-border pt-2">
                     <strong>Source:</strong> {String(paRes.history_source)}
                     {paRes.matched_sku ? <> · SKU {String(paRes.matched_sku)}</> : <> · No catalogue SKU matched</>}
+                    {paRes.history_as_of ? <> · Recorded {formatDate(String(paRes.history_as_of))}</> : null}
                     {none && ' · Price history is not available for this product, so no movement is shown.'}
                   </p>
                 </div>
@@ -450,14 +756,14 @@ export default function PriceHouseholdPage() {
             </h2>
             <Input label="Bundle Offer Title" value={bunName} onChange={(e) => setBunName(e.target.value)} />
             <div className="grid grid-cols-3 gap-2">
-              <Input label="Bundle Price (₹)" type="number" value={bunPrice} onChange={(e) => setBunPrice(e.target.value)} />
-              <Input label="Item 1 Standalone (₹)" type="number" value={comp1Price} onChange={(e) => setComp1Price(e.target.value)} />
-              <Input label="Item 2 Extra (₹)" type="number" value={comp2Price} onChange={(e) => setComp2Price(e.target.value)} />
+              <Input label="Bundle Price (₹)" type="number" min="0.01" step="any" value={bunPrice} onChange={(e) => setBunPrice(e.target.value)} />
+              <Input label="Item 1 Standalone (₹)" type="number" min="0" step="any" value={comp1Price} onChange={(e) => setComp1Price(e.target.value)} />
+              <Input label="Item 2 Extra (₹)" type="number" min="0" step="any" value={comp2Price} onChange={(e) => setComp2Price(e.target.value)} />
             </div>
             <div className="grid sm:grid-cols-2 gap-x-6 gap-y-2">
-              <Slider label="Bundle price" value={Math.min(num(bunPrice), 100000)} min={100} max={100000} step={100} format={(v) => formatINR(v)} onChange={(v) => setBunPrice(String(v))} />
-              <Slider label="Item 1 standalone" value={Math.min(num(comp1Price), 100000)} min={0} max={100000} step={100} format={(v) => formatINR(v)} onChange={(v) => setComp1Price(String(v))} />
-              <Slider label="Item 2 standalone" value={Math.min(num(comp2Price), 100000)} min={0} max={100000} step={100} format={(v) => formatINR(v)} onChange={(v) => setComp2Price(String(v))} />
+              <Slider label="Bundle price" value={Math.min(Math.max(100, sliderNum(bunPrice, 100)), 100000)} min={100} max={100000} step={100} format={(v) => formatINR(v)} onChange={(v) => setBunPrice(String(v))} />
+              <Slider label="Item 1 standalone" value={Math.min(Math.max(0, sliderNum(comp1Price, 0)), 100000)} min={0} max={100000} step={100} format={(v) => formatINR(v)} onChange={(v) => setComp1Price(String(v))} />
+              <Slider label="Item 2 standalone" value={Math.min(Math.max(0, sliderNum(comp2Price, 0)), 100000)} min={0} max={100000} step={100} format={(v) => formatINR(v)} onChange={(v) => setComp2Price(String(v))} />
             </div>
             <div className="rounded-[12px] inset-panel px-3.5 py-1">
               <Switch
@@ -466,10 +772,25 @@ export default function PriceHouseholdPage() {
                 onCheckedChange={setComp2Need}
               />
             </div>
-            <Button onClick={runBundle} className="w-full">Check Bundle vs Standalone Value</Button>
-            {bunRes && (
-              <div className="rounded-[14px] inset-panel p-4 text-xs space-y-1.5">
-                <Badge variant={bunRes.verdict === 'WORTH_BUYING_BUNDLE' ? 'success' : 'warning'}>{String(bunRes.verdict)}</Badge>
+            <Button onClick={runBundle} disabled={states.bundle?.phase === 'loading'} className="w-full">
+              {states.bundle?.phase === 'loading' ? 'Checking…' : 'Check Bundle vs Standalone Value'}
+            </Button>
+            {states.bundle?.phase === 'error' && (
+              <PanelStatus state={states.bundle} onRetry={runBundle} />
+            )}
+            {bunRes && states.bundle?.phase !== 'error' && (
+              <div className="rounded-[14px] inset-panel p-4 text-xs space-y-1.5" aria-live="polite">
+                <Badge
+                  variant={
+                    bunRes.verdict === 'WORTH_BUYING_BUNDLE'
+                      ? 'success'
+                      : bunRes.verdict === 'BREAK_EVEN_BUNDLE'
+                      ? 'info'
+                      : 'warning'
+                  }
+                >
+                  {String(bunRes.verdict).replace(/_/g, ' ')}
+                </Badge>
                 <p>True Personal Net Value: <strong>{formatINR(Number(bunRes.true_personal_net_value_inr))}</strong></p>
                 <p className="text-[rgb(var(--text-secondary))]">{String(bunRes.explanation)}</p>
               </div>
@@ -479,10 +800,10 @@ export default function PriceHouseholdPage() {
           <Card variant="glass" className="space-y-4">
             <h2 className="text-headline flex items-center gap-2"><Symbol icon={Receipt} mode="multicolor" tone="teal" weight="semibold" /> Tax &amp; Fee Breakdown</h2>
             <div className="grid grid-cols-2 gap-3">
-              <Input label="Listed Price (₹)" type="number" value={txListed} onChange={(e) => setTxListed(e.target.value)} />
-              <Input label="GST Slab (%)" type="number" value={txGst} onChange={(e) => setTxGst(e.target.value)} />
-              <Input label="Convenience / Platform Fee (₹)" type="number" value={txFee} onChange={(e) => setTxFee(e.target.value)} />
-              <Input label="Discount Applied (₹)" type="number" value={txDisc} onChange={(e) => setTxDisc(e.target.value)} />
+              <Input label="Listed Price (₹)" type="number" min="0.01" step="any" value={txListed} onChange={(e) => setTxListed(e.target.value)} />
+              <Input label="GST Slab (%)" type="number" min="0" max="28" step="any" value={txGst} onChange={(e) => setTxGst(e.target.value)} />
+              <Input label="Convenience / Platform Fee (₹)" type="number" min="0" step="any" value={txFee} onChange={(e) => setTxFee(e.target.value)} />
+              <Input label="Discount Applied (₹)" type="number" min="0" step="any" value={txDisc} onChange={(e) => setTxDisc(e.target.value)} />
             </div>
             <Slider
               label="GST slab"
@@ -493,20 +814,35 @@ export default function PriceHouseholdPage() {
               format={(i) => `${GST_SLABS[i]}%`}
               onChange={(i) => setTxGst(String(GST_SLABS[i]))}
             />
-            <Slider label="Discount applied" value={Math.min(num(txDisc), 5000)} min={0} max={5000} step={50} format={(v) => formatINR(v)} onChange={(v) => setTxDisc(String(v))} />
-            <div className="rounded-[12px] inset-panel px-3.5 py-1">
+            <Slider label="Discount applied" value={Math.min(Math.max(0, sliderNum(txDisc, 0)), 5000)} min={0} max={5000} step={50} format={(v) => formatINR(v)} onChange={(v) => setTxDisc(String(v))} />
+            <div className="rounded-[12px] inset-panel px-3.5 py-1 space-y-1">
               <Switch
                 label="Listed price already includes GST (MRP-inclusive India norm)"
                 checked={txIncl}
                 onCheckedChange={setTxIncl}
               />
+              <Switch
+                label="Apply 18% GST on convenience / platform fee"
+                checked={txApplyFeeGst}
+                onCheckedChange={setTxApplyFeeGst}
+              />
             </div>
-            <Button onClick={runTaxFee} variant="outline" className="w-full">Deconstruct Taxes &amp; Fees</Button>
-            {txRes && (
-              <div className="rounded-xl inset-panel p-4 text-xs grid grid-cols-2 gap-2 tabular-nums">
+            <Button onClick={runTaxFee} disabled={states.tax?.phase === 'loading'} variant="outline" className="w-full">
+              {states.tax?.phase === 'loading' ? 'Calculating…' : 'Deconstruct Taxes & Fees'}
+            </Button>
+            {states.tax?.phase === 'error' && (
+              <PanelStatus state={states.tax} onRetry={runTaxFee} />
+            )}
+            {txRes && states.tax?.phase !== 'error' && (
+              <div className="rounded-xl inset-panel p-4 text-xs grid grid-cols-2 gap-2 tabular-nums" aria-live="polite">
                 <div><span className="text-[rgb(var(--text-secondary))]">Base Pre-Tax:</span> <strong>{formatINR(Number(txRes.base_pre_tax_inr))}</strong></div>
                 <div><span className="text-[rgb(var(--text-secondary))]">Product GST:</span> <strong>{formatINR(Number(txRes.product_gst_inr))}</strong></div>
-                <div><span className="text-[rgb(var(--text-secondary))]">Fee + 18% GST:</span> <strong>{formatINR(Number(txRes.platform_convenience_fee_inr) + Number(txRes.gst_on_fee_18pct_inr))}</strong></div>
+                <div>
+                  <span className="text-[rgb(var(--text-secondary))]">
+                    Fee{txRes.apply_fee_gst ? ` + ${String(txRes.fee_gst_rate_pct)}% GST` : ' (no fee GST)'}:
+                  </span>{' '}
+                  <strong>{formatINR(Number(txRes.platform_convenience_fee_inr) + Number(txRes.gst_on_fee_inr ?? txRes.gst_on_fee_18pct_inr))}</strong>
+                </div>
                 <div><span className="text-[rgb(var(--text-secondary))]">Final Payable:</span> <strong className="text-emerald-600">{formatINR(Number(txRes.final_payable_inr))}</strong></div>
               </div>
             )}
@@ -524,11 +860,22 @@ export default function PriceHouseholdPage() {
             <div className="flex-1 min-w-[160px]">
               <Input label="Region Filter" value={regionFilter} onChange={(e) => setRegionFilter(e.target.value)} placeholder="Bengaluru, Jaipur, Delhi…" />
             </div>
-            <Button onClick={() => loadProducts()}>Match Exact SKUs &amp; Regions</Button>
+            <Button onClick={() => loadProducts()} disabled={states.products?.phase === 'loading'}>
+              {states.products?.phase === 'loading' ? 'Matching…' : 'Match Exact SKUs & Regions'}
+            </Button>
           </Card>
 
           <div className="space-y-4">
-            <PanelStatus state={states.products} empty={!((skuRes?.products as unknown[]) || []).length} onRetry={() => loadProducts()} />
+            <PanelStatus
+              state={states.products}
+              empty={!((skuRes?.products as unknown[]) || []).length}
+              emptyMessage={
+                skuRes?.requested_region
+                  ? `No catalogue listings matched region "${String(skuRes.requested_region)}". Try clearing the region filter.`
+                  : 'No matching products in the catalogue.'
+              }
+              onRetry={() => loadProducts()}
+            />
             {((skuRes?.products as Record<string, unknown>[]) || []).map((p) => (
               <Card key={String(p.sku)} variant="glass" className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -564,13 +911,65 @@ export default function PriceHouseholdPage() {
             <h2 className="text-headline flex items-center gap-2">
               <Symbol icon={Wallet} mode="multicolor" tone="green" weight="semibold" /> Log Offline Cash Purchase
             </h2>
-            <Input label="Merchant / Store" value={cashMerch} onChange={(e) => setCashMerch(e.target.value)} />
+            <Input
+              label="Merchant / Store"
+              value={cashMerch}
+              onChange={(e) => {
+                setCashMerch(e.target.value)
+                setCashIdempotencyKey(makeIdempotencyKey('cash'))
+              }}
+            />
             <div className="grid grid-cols-2 gap-3">
-              <Input label="Category" value={cashCat} onChange={(e) => setCashCat(e.target.value)} />
-              <Input label="Cash Paid (₹)" type="number" value={cashAmt} onChange={(e) => setCashAmt(e.target.value)} />
+              <Input
+                label="Category"
+                value={cashCat}
+                onChange={(e) => {
+                  setCashCat(e.target.value)
+                  setCashIdempotencyKey(makeIdempotencyKey('cash'))
+                }}
+              />
+              <Input
+                label="Cash Paid (₹)"
+                type="number"
+                min="0.01"
+                step="any"
+                value={cashAmt}
+                onChange={(e) => {
+                  setCashAmt(e.target.value)
+                  setCashIdempotencyKey(makeIdempotencyKey('cash'))
+                }}
+              />
             </div>
-            <Slider label="Cash paid" value={Math.min(num(cashAmt, 100), 5000)} min={10} max={5000} step={10} format={(v) => formatINR(v)} onChange={(v) => setCashAmt(String(v))} />
-            <Button onClick={addCash} className="w-full">Add Cash Spend Entry</Button>
+            <Slider
+              label="Cash paid"
+              value={Math.min(Math.max(10, sliderNum(cashAmt, 100)), 5000)}
+              min={10}
+              max={5000}
+              step={10}
+              format={(v) => formatINR(v)}
+              onChange={(v) => {
+                setCashAmt(String(v))
+                setCashIdempotencyKey(makeIdempotencyKey('cash'))
+              }}
+            />
+            <Button onClick={addCash} disabled={cashSubmitting} className="w-full">
+              {cashSubmitting ? 'Saving…' : 'Add Cash Spend Entry'}
+            </Button>
+            {cashFeedback && (
+              <p
+                role={cashFeedback.tone === 'error' ? 'alert' : 'status'}
+                className={
+                  'text-xs rounded-xl px-3 py-2 inset-panel ' +
+                  (cashFeedback.tone === 'error'
+                    ? 'text-red-600 dark:text-red-400'
+                    : cashFeedback.tone === 'warning'
+                    ? 'text-amber-600 dark:text-amber-300'
+                    : 'text-emerald-600 dark:text-emerald-400')
+                }
+              >
+                {cashFeedback.text}
+              </p>
+            )}
           </Card>
 
           <Card variant="glass" className="space-y-3">
@@ -596,9 +995,19 @@ export default function PriceHouseholdPage() {
                 <div className="divide-y divide-slate-100 dark:divide-zinc-800 max-h-60 overflow-y-auto text-xs">
                   {((bridgeData.cash_entries as Record<string, unknown>[]) || []).map((c) => (
                     <div key={String(c.id)} className="py-2 space-y-0.5">
-                      <div className="flex justify-between font-bold">
+                      <div className="flex justify-between items-center gap-2 font-bold">
                         <span>{String(c.merchant_name)} ({String(c.category)})</span>
-                        <span className="tabular-nums">{formatINR(Number(c.amount))}</span>
+                        <div className="flex items-center gap-2">
+                          <span className="tabular-nums">{formatINR(Number(c.amount))}</span>
+                          <button
+                            type="button"
+                            aria-label={`Delete cash entry for ${String(c.merchant_name)}`}
+                            onClick={() => void deleteCash(String(c.id))}
+                            className="p-1 rounded-md text-[rgb(var(--text-secondary))] hover:text-red-600 focus-ring"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
                       </div>
                       <p className="text-[rgb(var(--text-secondary))]">{String(c.missed_digital_benefit_hint)} · {formatDate(String(c.spent_at))}</p>
                     </div>
@@ -628,8 +1037,8 @@ export default function PriceHouseholdPage() {
 
                 <div className="space-y-2 text-xs">
                   <p className="font-bold uppercase text-[rgb(var(--text-secondary))]">Consenting Household Members</p>
-                  {((hhData.members as Record<string, unknown>[]) || []).map((m) => (
-                    <div key={String(m.id)} className="flex items-center justify-between rounded-xl inset-panel p-2.5">
+                  {householdMembers.map((m, idx) => (
+                    <div key={String(m.id ?? `owner-${idx}`)} className="flex items-center justify-between rounded-xl inset-panel p-2.5">
                       <div>
                         <p className="font-bold">{String(m.display_name)} <Badge variant="info">{String(m.role)}</Badge></p>
                         <p className="text-[rgb(var(--text-secondary))]">{String(m.preferred_payment_summary)}</p>
@@ -639,13 +1048,33 @@ export default function PriceHouseholdPage() {
                   ))}
                 </div>
 
-                <div className="pt-2 border-t inset-border space-y-2">
+                <div className="pt-2 border-t inset-border space-y-2.5">
                   <p className="text-xs font-bold">Add Consenting Family Member</p>
-                  <div className="flex gap-2">
+                  <div className="grid sm:grid-cols-2 gap-2">
                     <Input placeholder="Name" value={memName} onChange={(e) => setMemName(e.target.value)} />
                     <Input placeholder="Best Card/UPI Summary" value={memRails} onChange={(e) => setMemRails(e.target.value)} />
-                    <Button onClick={addMember} variant="outline">Add</Button>
                   </div>
+                  <div className="rounded-[12px] inset-panel px-3 py-1">
+                    <Switch
+                      label="Member explicitly consents to sharing planned purchases"
+                      checked={memConsent}
+                      onCheckedChange={setMemConsent}
+                    />
+                  </div>
+                  <Button onClick={addMember} disabled={memSubmitting || !memConsent} variant="outline" className="w-full">
+                    {memSubmitting ? 'Adding…' : 'Add Member'}
+                  </Button>
+                  {memFeedback && (
+                    <p
+                      role={memFeedback.tone === 'error' ? 'alert' : 'status'}
+                      className={
+                        'text-xs rounded-xl px-3 py-2 inset-panel ' +
+                        (memFeedback.tone === 'error' ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400')
+                      }
+                    >
+                      {memFeedback.text}
+                    </p>
+                  )}
                 </div>
               </Card>
 
@@ -653,7 +1082,7 @@ export default function PriceHouseholdPage() {
                 <div className="flex items-center justify-between">
                   <h3 className="text-base font-bold flex items-center gap-2"><Symbol icon={ShoppingBag} mode="multicolor" tone="orange" weight="semibold" /> Planned Purchases</h3>
                   <Badge variant="success">
-                    Projected Savings: {formatINR(Number((hhData.summary as Record<string, unknown>)?.projected_household_savings_inr || 0))}
+                    Entered Savings: {formatINR(Number((hhData.summary as Record<string, unknown>)?.projected_household_savings_inr || 0))}
                   </Badge>
                 </div>
                 <div className="space-y-2 max-h-64 overflow-y-auto text-xs">
@@ -664,19 +1093,53 @@ export default function PriceHouseholdPage() {
                         <span className="tabular-nums">{formatINR(Number(p.estimated_amount))}</span>
                       </div>
                       <p className="text-[rgb(var(--text-secondary))]">Assigned: <strong>{String(p.assigned_member_name)}</strong> · Rail: {String(p.recommended_rail)}</p>
-                      <p className="text-emerald-600 font-semibold">Est. Household Saving: {formatINR(Number(p.estimated_savings))}</p>
+                      <p className={Number(p.estimated_savings) > 0 ? 'text-emerald-600 font-semibold' : 'text-[rgb(var(--text-secondary))]'}>
+                        {Number(p.estimated_savings) > 0
+                          ? `Expected Saving: ${formatINR(Number(p.estimated_savings))}`
+                          : 'Expected Saving: Not set (no verified offer linked)'}
+                      </p>
                     </div>
                   ))}
                 </div>
                 <div className="pt-2 border-t inset-border grid grid-cols-2 gap-2">
                   <Input placeholder="Planned Item" value={planItem} onChange={(e) => setPlanItem(e.target.value)} />
                   <Input placeholder="Merchant" value={planMerch} onChange={(e) => setPlanMerch(e.target.value)} />
-                  <Input placeholder="Amount (₹)" type="number" value={planAmt} onChange={(e) => setPlanAmt(e.target.value)} />
-                  <Input placeholder="Assigned Member" value={planMember} onChange={(e) => setPlanMember(e.target.value)} />
+                  <Input placeholder="Amount (₹)" type="number" min="0.01" step="any" value={planAmt} onChange={(e) => setPlanAmt(e.target.value)} />
+                  <Select label="Assigned Member" value={planMember} onChange={(e) => setPlanMember(e.target.value)}>
+                    {householdMembers.map((m, idx) => (
+                      <option key={String(m.id ?? `opt-${idx}`)} value={String(m.display_name)}>
+                        {String(m.display_name)} ({String(m.role)})
+                      </option>
+                    ))}
+                  </Select>
                   <div className="col-span-2">
-                    <Slider label="Estimated amount" value={Math.min(num(planAmt, 1000), 100000)} min={500} max={100000} step={500} format={(v) => formatINR(v)} onChange={(v) => setPlanAmt(String(v))} />
+                    <Input
+                      label="Expected Offer Saving (₹, optional — leave blank if unknown)"
+                      type="number"
+                      min="0"
+                      step="any"
+                      placeholder="0"
+                      value={planEstSavings}
+                      onChange={(e) => setPlanEstSavings(e.target.value)}
+                    />
                   </div>
-                  <Button onClick={addPurchase} className="col-span-2">Add Shared Planned Purchase</Button>
+                  <div className="col-span-2">
+                    <Slider label="Estimated amount" value={Math.min(Math.max(500, sliderNum(planAmt, 1000)), 100000)} min={500} max={100000} step={500} format={(v) => formatINR(v)} onChange={(v) => setPlanAmt(String(v))} />
+                  </div>
+                  <Button onClick={addPurchase} disabled={planSubmitting} className="col-span-2">
+                    {planSubmitting ? 'Saving…' : 'Add Shared Planned Purchase'}
+                  </Button>
+                  {planFeedback && (
+                    <p
+                      role={planFeedback.tone === 'error' ? 'alert' : 'status'}
+                      className={
+                        'col-span-2 text-xs rounded-xl px-3 py-2 inset-panel ' +
+                        (planFeedback.tone === 'error' ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400')
+                      }
+                    >
+                      {planFeedback.text}
+                    </p>
+                  )}
                 </div>
               </Card>
             </div>
