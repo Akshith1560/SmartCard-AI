@@ -33,6 +33,11 @@ export class ApiError extends Error {
   }
 }
 
+export type ApiRequestOptions = RequestInit & {
+  /** Opt-in cold-start retry for read-only idempotent POST calculation endpoints (502/503/504). */
+  retryOnColdStart?: boolean
+}
+
 export type ConnectionState = 'online' | 'waking' | 'offline'
 
 let connectionState: ConnectionState = 'online'
@@ -124,20 +129,22 @@ async function boundedFetch(url: string, options: RequestInit): Promise<Response
 }
 
 /**
- * Executes `boundedFetch` with bounded cold-start retries ONLY for idempotent GET/HEAD requests
- * receiving transient Railway wake-up gateway responses (502/503/504).
+ * Executes `boundedFetch` with bounded cold-start retries for idempotent GET/HEAD requests
+ * or explicitly opted-in read-only calculation POST requests receiving transient Railway
+ * wake-up gateway responses (502/503/504).
  */
-async function resilientFetch(url: string, options: RequestInit): Promise<Response> {
-  const allowRetry = isIdempotentMethod(options.method)
-  let response = await boundedFetch(url, options)
+async function resilientFetch(url: string, options: ApiRequestOptions): Promise<Response> {
+  const { retryOnColdStart, ...fetchOptions } = options
+  const allowRetry = isIdempotentMethod(fetchOptions.method) || retryOnColdStart === true
+  let response = await boundedFetch(url, fetchOptions)
 
   if (allowRetry && COLD_START_RETRY_STATUSES.has(response.status)) {
     setConnectionState('waking')
     try {
       for (let attempt = 0; attempt < COLD_START_BACKOFF_MS.length; attempt += 1) {
-        if (options.signal?.aborted) break
-        await waitWithAbort(COLD_START_BACKOFF_MS[attempt], options.signal)
-        response = await boundedFetch(url, options)
+        if (fetchOptions.signal?.aborted) break
+        await waitWithAbort(COLD_START_BACKOFF_MS[attempt], fetchOptions.signal)
+        response = await boundedFetch(url, fetchOptions)
         if (!COLD_START_RETRY_STATUSES.has(response.status)) break
       }
     } finally {
@@ -195,7 +202,7 @@ function refreshAccess(key: string): Promise<string | null> {
   return promise
 }
 
-export async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
+export async function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
   const token = getStoredToken()
   const initialRefresh = typeof window !== 'undefined' ? localStorage.getItem('smartcard_refresh_token') : null
   const headers = new Headers(options.headers)

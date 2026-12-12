@@ -380,7 +380,8 @@ class AgentOrchestrator:
         freshness_issues = []
         source_refs: list[dict[str, Any]] = []
         for off in matching_offers:
-            ls = off.last_verified_at
+            verified_at = getattr(off, "verified_at", None) or getattr(off, "updated_at", None)
+            ls = verified_at
             if ls and ls.tzinfo is None:
                 ls = ls.replace(tzinfo=timezone.utc)
             stale = (ls is None) or ((now - ls).days > 14)
@@ -390,7 +391,7 @@ class AgentOrchestrator:
                 source_refs.append({
                     "label": off.title,
                     "url": off.source_url,
-                    "verified_at": off.last_verified_at.isoformat() if off.last_verified_at else None,
+                    "verified_at": verified_at.isoformat() if verified_at else None,
                 })
 
         tool_trace.append({

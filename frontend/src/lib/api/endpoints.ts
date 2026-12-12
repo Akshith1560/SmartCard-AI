@@ -324,42 +324,53 @@ export const nextgenApi = {
       body: JSON.stringify({ scenario_id, selected_index }),
     }),
 
-  compareUnitPrices: (items: Record<string, unknown>[]) =>
+  compareUnitPrices: (items: Record<string, unknown>[], signal?: AbortSignal) =>
     apiRequest<Record<string, unknown>>('/nextgen/price/unit-compare', {
       method: 'POST',
       body: JSON.stringify({ items }),
+      signal,
+      retryOnColdStart: true,
     }),
-  promoAuthenticity: (body: Record<string, unknown>) =>
+  promoAuthenticity: (body: Record<string, unknown>, signal?: AbortSignal) =>
     apiRequest<Record<string, unknown>>('/nextgen/price/promo-authenticity', {
       method: 'POST',
       body: JSON.stringify(body),
+      signal,
+      retryOnColdStart: true,
     }),
-  bundleValue: (body: Record<string, unknown>) =>
+  bundleValue: (body: Record<string, unknown>, signal?: AbortSignal) =>
     apiRequest<Record<string, unknown>>('/nextgen/price/bundle-value', {
       method: 'POST',
       body: JSON.stringify(body),
+      signal,
+      retryOnColdStart: true,
     }),
-  taxFeeBreakdown: (body: Record<string, unknown>) =>
+  taxFeeBreakdown: (body: Record<string, unknown>, signal?: AbortSignal) =>
     apiRequest<Record<string, unknown>>('/nextgen/price/tax-fee-breakdown', {
       method: 'POST',
       body: JSON.stringify(body),
+      signal,
+      retryOnColdStart: true,
     }),
-  productMatch: (query?: string, region?: string) => {
+  productMatch: (query?: string, region?: string, signal?: AbortSignal) => {
     const p = new URLSearchParams()
     if (query) p.set('query', query)
     if (region) p.set('region', region)
     const qs = p.toString()
-    return apiRequest<Record<string, unknown>>(qs ? `/nextgen/price/product-match?${qs}` : '/nextgen/price/product-match')
+    return apiRequest<Record<string, unknown>>(qs ? `/nextgen/price/product-match?${qs}` : '/nextgen/price/product-match', { signal })
   },
 
   studentMode: (budget = 8000) => apiRequest<Record<string, unknown>>(`/nextgen/experience/student-mode?monthly_budget=${budget}`),
-  cashDigitalBridge: () => apiRequest<Record<string, unknown>>('/nextgen/experience/cash-digital-bridge'),
-  addCashExpense: (body: Record<string, unknown>) =>
+  cashDigitalBridge: (signal?: AbortSignal) => apiRequest<Record<string, unknown>>('/nextgen/experience/cash-digital-bridge', { signal }),
+  addCashExpense: (body: Record<string, unknown>, idempotencyKey?: string) =>
     apiRequest<Record<string, unknown>>('/nextgen/experience/cash-digital-bridge', {
       method: 'POST',
+      headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
       body: JSON.stringify(body),
     }),
-  getHousehold: () => apiRequest<Record<string, unknown>>('/nextgen/experience/household'),
+  deleteCashExpense: (id: string) =>
+    apiRequest<void>(`/nextgen/experience/cash-digital-bridge/${id}`, { method: 'DELETE' }),
+  getHousehold: (signal?: AbortSignal) => apiRequest<Record<string, unknown>>('/nextgen/experience/household', { signal }),
   addHouseholdMember: (body: Record<string, unknown>) =>
     apiRequest<Record<string, unknown>>('/nextgen/experience/household/members', {
       method: 'POST',

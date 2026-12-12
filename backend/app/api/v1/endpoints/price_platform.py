@@ -1,9 +1,11 @@
 """API endpoints for Features 117–134 (Price Intel, Personalised Experiences & Platform Studio)."""
+from collections import OrderedDict
 from decimal import Decimal
+import time
 from typing import Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -29,12 +31,26 @@ from app.services.intelligence.price_intel import PriceIntelligenceService
 
 router = APIRouter(prefix="/nextgen", tags=["Price, Experience & Platform Intelligence (117–134)"])
 
+# Bounded in-process idempotency cache for duplicate cash-expense retry protection
+_CASH_IDEMPOTENCY_TTL_SEC = 600.0
+_CASH_IDEMPOTENCY_MAX = 512
+_cash_idempotency_cache: OrderedDict[tuple[str, str], tuple[float, UUID]] = OrderedDict()
+
+
+def _prune_cash_idempotency_cache(now: float) -> None:
+    expired = [k for k, (ts, _) in _cash_idempotency_cache.items() if now - ts > _CASH_IDEMPOTENCY_TTL_SEC]
+    for k in expired:
+        _cash_idempotency_cache.pop(k, None)
+    while len(_cash_idempotency_cache) > _CASH_IDEMPOTENCY_MAX:
+        _cash_idempotency_cache.popitem(last=False)
+
 
 class UnitItemInput(BaseModel):
     label: str = Field(min_length=1, max_length=120)
     total_price: Decimal = Field(gt=Decimal("0"))
     quantity: Decimal = Field(gt=Decimal("0"))
     unit: str = Field(default="unit", max_length=20)
+    pack_size: Decimal = Field(default=Decimal("1"), gt=Decimal("0"))
 
 
 class UnitPriceCompareRequest(BaseModel):
@@ -53,6 +69,7 @@ class BundleComponentInput(BaseModel):
     name: str
     standalone_price: Decimal = Field(ge=Decimal("0"))
     needed_by_user: bool = True
+    quantity: Decimal = Field(default=Decimal("1"), gt=Decimal("0"))
 
 
 class BundleEvalRequest(BaseModel):
@@ -68,6 +85,8 @@ class TaxFeeBreakdownRequest(BaseModel):
     platform_or_convenience_fee: Decimal = Field(default=Decimal("0.00"), ge=Decimal("0"))
     delivery_fee: Decimal = Field(default=Decimal("0.00"), ge=Decimal("0"))
     discount_applied: Decimal = Field(default=Decimal("0.00"), ge=Decimal("0"))
+    apply_fee_gst: bool = True
+    fee_gst_rate_pct: Decimal = Field(default=Decimal("18.0"), ge=Decimal("0"), le=Decimal("28"))
 
 
 class CashExpenseCreateRequest(BaseModel):
@@ -75,12 +94,13 @@ class CashExpenseCreateRequest(BaseModel):
     category: str = Field(default="GROCERIES", max_length=80)
     amount: Decimal = Field(gt=Decimal("0"))
     notes: Optional[str] = None
+    client_request_id: Optional[str] = Field(default=None, max_length=128)
 
 
 class HouseholdMemberAddRequest(BaseModel):
     display_name: str = Field(min_length=1, max_length=120)
     preferred_payment_summary: str = Field(default="UPI / Debit Card", max_length=255)
-    consent_share_plans: bool = True
+    consent_share_plans: bool = False
 
 
 class HouseholdPurchaseAddRequest(BaseModel):
@@ -88,16 +108,16 @@ class HouseholdPurchaseAddRequest(BaseModel):
     target_merchant: str = Field(min_length=1, max_length=255)
     category: str = "ECOMMERCE"
     estimated_amount: Decimal = Field(gt=Decimal("0"))
-    assigned_member_name: str = Field(min_length=1, max_length=120)
+    assigned_member_name: Optional[str] = Field(default=None, min_length=1, max_length=120)
+    assigned_member_id: Optional[UUID] = None
     recommended_rail: Optional[str] = None
-    estimated_savings: Optional[Decimal] = None
+    estimated_savings: Optional[Decimal] = Field(default=None, ge=Decimal("0"))
     notes: Optional[str] = None
 
 
 class RuleSimulationRequest(BaseModel):
     amount: Decimal = Field(gt=Decimal("0"))
     merchant_name: str = Field(min_length=1, max_length=255)
-    simulated_cap_inr: Optional[Decimal] = Field(default=None, ge=Decimal("0"))
     simulated_cap_inr: Optional[Decimal] = Field(default=None, ge=Decimal("0"))
     per_txn_cap_inr: Optional[Decimal] = Field(default=None, ge=Decimal("0"))
     monthly_cap_inr: Optional[Decimal] = Field(default=None, ge=Decimal("0"))
@@ -151,7 +171,10 @@ async def _load_methods(db: AsyncSession, user: Optional[User]) -> list[PaymentM
 
 @router.post("/price/unit-compare")
 async def compare_unit_prices(payload: UnitPriceCompareRequest, db: AsyncSession = Depends(get_db)):
-    return PriceIntelligenceService(db).compare_unit_prices([i.model_dump() for i in payload.items])
+    try:
+        return PriceIntelligenceService(db).compare_unit_prices([i.model_dump() for i in payload.items])
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @router.post("/price/promo-authenticity")
@@ -203,21 +226,70 @@ async def cash_digital_bridge(
 @router.post("/experience/cash-digital-bridge", status_code=status.HTTP_201_CREATED)
 async def add_cash_expense(
     payload: CashExpenseCreateRequest,
+    idempotency_key: Optional[str] = Header(default=None, alias="Idempotency-Key"),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    hint = "Payable via UPI Lite / zero-fee Debit for digital tracking & merchant offers."
+    dedupe_key = (idempotency_key or payload.client_request_id or "").strip()
+    now = time.monotonic()
+    _prune_cash_idempotency_cache(now)
+
+    if dedupe_key:
+        cache_key = (str(current_user.id), dedupe_key)
+        cached = _cash_idempotency_cache.get(cache_key)
+        if cached:
+            _, existing_id = cached
+            existing = (
+                await db.execute(
+                    select(CashExpenseRecord).where(
+                        CashExpenseRecord.id == existing_id,
+                        CashExpenseRecord.user_id == current_user.id,
+                    )
+                )
+            ).scalar_one_or_none()
+            if existing:
+                return {
+                    "id": str(existing.id),
+                    "merchant_name": existing.merchant_name,
+                    "amount": float(existing.amount),
+                    "deduplicated": True,
+                }
+
+    hint = "Tip: Logging cash alongside UPI/card spend improves visibility; digital rails are optional where accepted."
     rec = CashExpenseRecord(
         user_id=current_user.id,
-        merchant_name=payload.merchant_name,
-        category=payload.category.upper(),
+        merchant_name=payload.merchant_name.strip(),
+        category=payload.category.strip().upper(),
         amount=payload.amount,
         notes=payload.notes,
         missed_digital_benefit_hint=hint,
     )
     db.add(rec)
     await db.flush()
-    return {"id": str(rec.id), "merchant_name": rec.merchant_name, "amount": float(rec.amount)}
+    if dedupe_key:
+        _cash_idempotency_cache[(str(current_user.id), dedupe_key)] = (now, rec.id)
+    return {"id": str(rec.id), "merchant_name": rec.merchant_name, "amount": float(rec.amount), "deduplicated": False}
+
+
+@router.delete("/experience/cash-digital-bridge/{expense_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_cash_expense(
+    expense_id: UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    rec = (
+        await db.execute(
+            select(CashExpenseRecord).where(
+                CashExpenseRecord.id == expense_id,
+                CashExpenseRecord.user_id == current_user.id,
+            )
+        )
+    ).scalar_one_or_none()
+    if not rec:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Cash expense record not found.")
+    await db.delete(rec)
+    await db.flush()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/experience/household")
@@ -226,8 +298,7 @@ async def get_household(
     db: AsyncSession = Depends(get_db),
 ):
     svc = ExperiencePlatformService(db)
-    hh = await svc.get_or_create_household(current_user)
-    return await svc.serialize_household(hh)
+    return await svc.get_household_readonly(current_user)
 
 
 @router.post("/experience/household/members", status_code=status.HTTP_201_CREATED)
@@ -242,9 +313,9 @@ async def add_household_member(
     hh = await svc.get_or_create_household(current_user)
     mem = HouseholdMember(
         household_id=hh.id,
-        display_name=payload.display_name,
-        preferred_payment_summary=payload.preferred_payment_summary,
-        consent_share_plans=payload.consent_share_plans,
+        display_name=payload.display_name.strip(),
+        preferred_payment_summary=payload.preferred_payment_summary.strip(),
+        consent_share_plans=True,
     )
     db.add(mem)
     await db.flush()
@@ -259,22 +330,55 @@ async def add_household_purchase(
 ):
     svc = ExperiencePlatformService(db)
     hh = await svc.get_or_create_household(current_user)
+
+    assigned_name = payload.assigned_member_name.strip() if payload.assigned_member_name else None
+    if payload.assigned_member_id is not None:
+        member = (
+            await db.execute(
+                select(HouseholdMember).where(
+                    HouseholdMember.id == payload.assigned_member_id,
+                    HouseholdMember.household_id == hh.id,
+                )
+            )
+        ).scalar_one_or_none()
+        if not member:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Assigned member does not belong to this household.",
+            )
+        assigned_name = member.display_name
+
+    if not assigned_name:
+        assigned_name = current_user.full_name
+
     rail = payload.recommended_rail or "Best Household Card / UPI"
-    savings = payload.estimated_savings if payload.estimated_savings is not None else Decimal("0.00")
+    if payload.estimated_savings is not None:
+        savings = payload.estimated_savings
+        savings_basis = "USER_ENTERED_ESTIMATE"
+    else:
+        savings = Decimal("0.00")
+        savings_basis = "UNAVAILABLE_NO_VERIFIED_OFFER"
+
     plan = HouseholdPlannedPurchase(
         household_id=hh.id,
-        item_name=payload.item_name,
-        target_merchant=payload.target_merchant,
-        category=payload.category.upper(),
+        item_name=payload.item_name.strip(),
+        target_merchant=payload.target_merchant.strip(),
+        category=payload.category.strip().upper(),
         estimated_amount=payload.estimated_amount,
-        assigned_member_name=payload.assigned_member_name,
+        assigned_member_name=assigned_name,
         recommended_rail=rail,
         estimated_savings=savings,
         notes=payload.notes,
     )
     db.add(plan)
     await db.flush()
-    return {"id": str(plan.id), "item_name": plan.item_name}
+    return {
+        "id": str(plan.id),
+        "item_name": plan.item_name,
+        "assigned_member_name": plan.assigned_member_name,
+        "estimated_savings": float(plan.estimated_savings),
+        "savings_basis": savings_basis,
+    }
 
 
 @router.get("/experience/localize")
