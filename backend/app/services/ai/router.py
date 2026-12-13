@@ -921,6 +921,40 @@ class MultiModelRouter:
         )
         return list(res.scalars().all())
 
+    @staticmethod
+    def _runtime_provider_config(
+        provider: str,
+        complexity: str = "MEDIUM",
+        selected_model_id: Optional[str] = None,
+    ) -> Optional[AIModelConfig]:
+        """Build an in-memory runtime config so unseeded production DBs can call authorized providers."""
+        prov = (provider or "").strip().lower()
+        defaults: dict[str, tuple[str, str, int]] = {
+            "google": (settings.AI_GEMINI_MODEL or "gemini-2.5-flash", "2.5", 6000),
+            "openai": ("gpt-4o-mini", "2024-07-18", 6000),
+            "anthropic": ("claude-3-5-haiku-latest", "3.5-haiku", 6000),
+            "xai": ("grok-2-latest", "2", 6000),
+            "perplexity": ("sonar", "sonar", 6000),
+            "ollama": ("llama3.2", "3.2", 8000),
+        }
+        if prov not in defaults:
+            return None
+        default_model, version, latency_ms = defaults[prov]
+        model_id = (selected_model_id or "").strip() or default_model
+        return AIModelConfig(
+            provider=prov,
+            model_id=model_id,
+            display_name=f"{prov.title()} ({model_id})",
+            model_version=version,
+            complexity_tier=complexity.upper(),
+            priority=1,
+            is_enabled=True,
+            cost_per_1k_tokens_inr=Decimal("0.0000"),
+            max_latency_ms=latency_ms,
+            supports_structured_output=True,
+            notes="Runtime provider configuration (no seeded DB row required).",
+        )
+
     async def select_candidates(
         self,
         complexity: str = "LOW",
@@ -930,6 +964,24 @@ class MultiModelRouter:
         tier = complexity.upper()
         all_models = await self.list_models()
         enabled = [m for m in all_models if m.is_enabled]
+
+        target_provider = (preferred_provider or "").strip().lower() or (
+            settings.AI_PROVIDER.strip().lower() if settings.AI_PROVIDER and settings.AI_PROVIDER.strip().lower() != "mock" else ""
+        )
+        if target_provider and target_provider != "mock":
+            has_provider = any(m.provider == target_provider for m in enabled)
+            has_selected = bool(selected_model_id) and any(
+                m.provider == target_provider and m.model_id == selected_model_id for m in enabled
+            )
+            if not has_provider or (selected_model_id and not has_selected):
+                synth = self._runtime_provider_config(
+                    target_provider,
+                    complexity=tier,
+                    selected_model_id=selected_model_id,
+                )
+                if synth is not None:
+                    enabled.insert(0, synth)
+
         if not enabled:
             return []
 
@@ -1050,7 +1102,7 @@ class MultiModelRouter:
                 break
 
             if not is_provider_authorized(cfg.provider):
-                err_cat = "MISSING_API_KEY" if cfg.provider in ("google", "openai") else "MISCONFIGURED"
+                err_cat = "MISSING_API_KEY" if cfg.provider in ("google", "openai", "anthropic", "xai", "perplexity") else "MISCONFIGURED"
                 if last_error_category is None or (preferred_provider and cfg.provider == preferred_provider):
                     last_error_category = err_cat
                 fallback_used = True
@@ -1131,7 +1183,7 @@ class MultiModelRouter:
                 grounding_verified = verify_numeric_grounding(output_text, redacted_facts)
 
         elapsed_ms = max(1, int((time.perf_counter() - start) * 1000))
-        is_gen = chosen_provider != "mock"
+        is_gen = bool(success and chosen_provider != "mock")
         if not success:
             quality_score = Decimal("0.00")
         elif grounding_verified and not fallback_used:
@@ -1236,7 +1288,39 @@ class MultiModelRouter:
                         )
                         if resp.status_code == 200:
                             data = resp.json()
-                            txt = data["candidates"][0]["content"]["parts"][0]["text"]
+                            feedback = data.get("promptFeedback") or {}
+                            if feedback.get("blockReason"):
+                                return ExternalCallResult(
+                                    ok=False,
+                                    error_category="SAFETY_BLOCKED",
+                                    error_detail=str(feedback.get("blockReason")),
+                                    attempts=attempt,
+                                )
+                            candidates_list = data.get("candidates") or []
+                            if not candidates_list:
+                                return ExternalCallResult(
+                                    ok=False,
+                                    error_category="EMPTY_RESPONSE",
+                                    error_detail="No candidates returned by Gemini",
+                                    attempts=attempt,
+                                )
+                            first = candidates_list[0] or {}
+                            if first.get("finishReason") in ("SAFETY", "RECITATION", "PROHIBITED_CONTENT"):
+                                return ExternalCallResult(
+                                    ok=False,
+                                    error_category="SAFETY_BLOCKED",
+                                    error_detail=str(first.get("finishReason")),
+                                    attempts=attempt,
+                                )
+                            parts = ((first.get("content") or {}).get("parts")) or []
+                            txt = "".join(str(p.get("text", "")) for p in parts if isinstance(p, dict) and p.get("text")).strip()
+                            if not txt:
+                                return ExternalCallResult(
+                                    ok=False,
+                                    error_category="EMPTY_RESPONSE",
+                                    error_detail="Empty text content from Gemini",
+                                    attempts=attempt,
+                                )
                             usage = data.get("usageMetadata") or {}
                             return ExternalCallResult(
                                 ok=True,
@@ -1248,6 +1332,10 @@ class MultiModelRouter:
                             )
                         if resp.status_code in (401, 403):
                             return ExternalCallResult(ok=False, error_category="AUTHENTICATION_FAILED", error_detail=f"HTTP {resp.status_code}", attempts=attempt)
+                        if resp.status_code == 404:
+                            return ExternalCallResult(ok=False, error_category="MODEL_NOT_FOUND", error_detail=f"HTTP 404 ({cfg.model_id})", attempts=attempt)
+                        if resp.status_code == 400:
+                            return ExternalCallResult(ok=False, error_category="BAD_REQUEST", error_detail=resp.text[:140], attempts=attempt)
                         if resp.status_code == 429:
                             last_err_cat = "RATE_LIMITED"
                             last_err_detail = "HTTP 429"
@@ -1273,7 +1361,10 @@ class MultiModelRouter:
                         )
                         if resp.status_code == 200:
                             data = resp.json()
-                            txt = data["choices"][0]["message"]["content"]
+                            choices = data.get("choices") or []
+                            txt = (((choices[0] or {}).get("message") or {}).get("content") or "").strip() if choices else ""
+                            if not txt:
+                                return ExternalCallResult(ok=False, error_category="EMPTY_RESPONSE", error_detail="Empty content from OpenAI", attempts=attempt)
                             usage = data.get("usage") or {}
                             return ExternalCallResult(
                                 ok=True,
@@ -1285,6 +1376,10 @@ class MultiModelRouter:
                             )
                         if resp.status_code in (401, 403):
                             return ExternalCallResult(ok=False, error_category="AUTHENTICATION_FAILED", error_detail=f"HTTP {resp.status_code}", attempts=attempt)
+                        if resp.status_code == 404:
+                            return ExternalCallResult(ok=False, error_category="MODEL_NOT_FOUND", error_detail=f"HTTP 404 ({cfg.model_id})", attempts=attempt)
+                        if resp.status_code == 400:
+                            return ExternalCallResult(ok=False, error_category="BAD_REQUEST", error_detail=resp.text[:140], attempts=attempt)
                         if resp.status_code == 429:
                             last_err_cat = "RATE_LIMITED"
                             last_err_detail = "HTTP 429"
@@ -1325,7 +1420,18 @@ class MultiModelRouter:
                                 total_tokens=(usage.get("input_tokens") or 0) + (usage.get("output_tokens") or 0),
                                 attempts=attempt,
                             )
-                        last_err_cat = "AUTHENTICATION_FAILED" if resp.status_code in (401, 403) else f"HTTP_{resp.status_code}"
+                        if resp.status_code in (401, 403):
+                            return ExternalCallResult(ok=False, error_category="AUTHENTICATION_FAILED", error_detail=f"HTTP {resp.status_code}", attempts=attempt)
+                        if resp.status_code == 404:
+                            return ExternalCallResult(ok=False, error_category="MODEL_NOT_FOUND", error_detail=f"HTTP 404 ({cfg.model_id})", attempts=attempt)
+                        if resp.status_code == 400:
+                            return ExternalCallResult(ok=False, error_category="BAD_REQUEST", error_detail=resp.text[:140], attempts=attempt)
+                        if resp.status_code == 429:
+                            last_err_cat = "RATE_LIMITED"
+                            last_err_detail = "HTTP 429"
+                        else:
+                            last_err_cat = f"HTTP_{resp.status_code}"
+                            last_err_detail = resp.text[:140]
 
                     elif cfg.provider in ("xai", "perplexity"):
                         api_key = _xai_key() if cfg.provider == "xai" else _perplexity_key()
@@ -1357,7 +1463,18 @@ class MultiModelRouter:
                                 total_tokens=usage.get("total_tokens"),
                                 attempts=attempt,
                             )
-                        last_err_cat = "AUTHENTICATION_FAILED" if resp.status_code in (401, 403) else f"HTTP_{resp.status_code}"
+                        if resp.status_code in (401, 403):
+                            return ExternalCallResult(ok=False, error_category="AUTHENTICATION_FAILED", error_detail=f"HTTP {resp.status_code}", attempts=attempt)
+                        if resp.status_code == 404:
+                            return ExternalCallResult(ok=False, error_category="MODEL_NOT_FOUND", error_detail=f"HTTP 404 ({cfg.model_id})", attempts=attempt)
+                        if resp.status_code == 400:
+                            return ExternalCallResult(ok=False, error_category="BAD_REQUEST", error_detail=resp.text[:140], attempts=attempt)
+                        if resp.status_code == 429:
+                            last_err_cat = "RATE_LIMITED"
+                            last_err_detail = "HTTP 429"
+                        else:
+                            last_err_cat = f"HTTP_{resp.status_code}"
+                            last_err_detail = resp.text[:140]
 
                     elif cfg.provider == "ollama":
                         base = (settings.OLLAMA_BASE_URL or "").strip()

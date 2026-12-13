@@ -95,8 +95,18 @@ app.include_router(api_v1_router, prefix="/api/v1")
 
 @app.get("/health", tags=["Health"])
 async def health_check():
-    git_sha = os.getenv("GIT_SHA") or os.getenv("RAILWAY_GIT_COMMIT_SHA") or "dev"
-    build_id = os.getenv("BUILD_ID") or os.getenv("RAILWAY_DEPLOYMENT_ID") or "local"
+    git_sha = (
+        os.getenv("GIT_SHA")
+        or os.getenv("RAILWAY_GIT_COMMIT_SHA")
+        or os.getenv("RENDER_GIT_COMMIT")
+        or "dev"
+    )
+    build_id = (
+        os.getenv("BUILD_ID")
+        or os.getenv("RAILWAY_DEPLOYMENT_ID")
+        or os.getenv("RENDER_SERVICE_ID")
+        or "local"
+    )
     return {
         "status": "healthy",
         "service": settings.APP_NAME,
