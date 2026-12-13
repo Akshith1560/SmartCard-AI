@@ -42,6 +42,8 @@ jobs:
           echo "BACKUP_TS=$TS" >> "$GITHUB_ENV"
           mkdir -p "$RUNNER_TEMP/backups"
           docker run --rm -i \
+            --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp \
             -e DATABASE_PUBLIC_URL \
             -v "$RUNNER_TEMP/backups:/backups" \
             postgres:18-alpine \
@@ -51,7 +53,9 @@ jobs:
                 postgres://*|postgresql://*) ;;
                 *) echo "::error::DATABASE_PUBLIC_URL must be a postgres:// or postgresql:// URI." >&2; exit 1 ;;
               esac
+              umask 077
               pg_dump -d "$DB_URL" -Fc -Z 9 -f "/backups/smartcard_pg18_${0}.dump"
+              chmod 600 "/backups/smartcard_pg18_${0}.dump"
               pg_restore --list "/backups/smartcard_pg18_${0}.dump" > /dev/null
             ' "$TS"
           test -s "$RUNNER_TEMP/backups/smartcard_pg18_${TS}.dump"
@@ -69,7 +73,7 @@ jobs:
             --s2k-mode 3 --s2k-digest-algo SHA512 --s2k-count 65011712 \
             --passphrase-fd 0 \
             -o "$ENC" "$DUMP"
-          shred -u "$DUMP" || rm -f "$DUMP"
+          shred -u "$DUMP"
           (cd "$RUNNER_TEMP/backups" && sha256sum "smartcard_pg18_${BACKUP_TS}.dump.gpg" > "smartcard_pg18_${BACKUP_TS}.dump.gpg.sha256")
           (cd "$RUNNER_TEMP/backups" && sha256sum -c "smartcard_pg18_${BACKUP_TS}.dump.gpg.sha256")
           ls -lh "$ENC" "${ENC}.sha256"
