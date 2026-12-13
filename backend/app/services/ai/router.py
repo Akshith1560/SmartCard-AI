@@ -37,10 +37,19 @@ _PAN_CARD_DIGITS_RE = CARD_NUMBER_RE
 _PHONE_RE = re.compile(r"(?:\+91[-\s]?)?\b[6-9]\d{9}\b")
 _EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 _UPI_ID_RE = re.compile(
-    r"\b[A-Za-z0-9._-]{2,}@(?:okhdfcbank|okicici|okaxis|oksbi|ybl|ibl|axl|paytm|upi|apl|pingpay)\b",
+    r"\b[A-Za-z0-9._-]{2,}@(?:okhdfcbank|okicici|okaxis|oksbi|ybl|ibl|axl|paytm|ptyes|pthdfc|ptaxis|ptsbi|upi|apl|pingpay|icici|hdfcbank|sbi|axisbank|kotak|fam|jupiteraxis|sliceaxis|naviaxis|amazonpay|freecharge|postbank|barodampay|fbl)\b",
     re.IGNORECASE,
 )
-_IFSC_RE = re.compile(r"\b[A-Z]{4}0[A-Z0-9]{6}\b")
+_IFSC_RE = re.compile(r"\b[A-Z]{4}0[A-Z0-9]{6}\b", re.IGNORECASE)
+_TAX_PAN_RE = re.compile(r"\b[A-Z]{5}\d{4}[A-Z]\b")
+_AADHAAR_CUE_RE = re.compile(
+    r"\b(?:aadhaar|aadhar|uidai)\s*(?:no\.?|number|#|:)?\s*[:#-]?\s*\d{4}[\s-]?\d{4}[\s-]?\d{4}\b",
+    re.IGNORECASE,
+)
+_AUTH_SECRET_RE = re.compile(
+    r"\b(?:cvv2?|cvc2?|cid|otp|mpin|upi\s*pin|atm\s*pin|card\s*pin|pin)\s*(?:is|no\.?|code|#|:|=)?\s*[:#=-]?\s*\d{3,8}\b",
+    re.IGNORECASE,
+)
 _BANK_ACC_RE = re.compile(
     r"\b(?:account|acct|a/c)\s*(?:no\.?|number|#|:)?\s*[:#-]?\s*\d{9,18}\b",
     re.IGNORECASE,
@@ -71,19 +80,23 @@ def inspect_and_redact_pii(text: str) -> dict[str, Any]:
     cleaned = text
 
     patterns: list[tuple[str, re.Pattern[str], str]] = [
+        ("GOV_ID", _AADHAAR_CUE_RE, "[REDACTED-GOV-ID]"),
+        ("GOV_ID", _TAX_PAN_RE, "[REDACTED-GOV-ID]"),
+        ("AUTH_SECRET", _AUTH_SECRET_RE, "[REDACTED-SECRET]"),
         ("BANK_ACCOUNT", _BANK_ACC_RE, "[REDACTED-ACCOUNT]"),
+        ("PHONE", _PHONE_RE, "[REDACTED-PHONE]"),
         ("CARD_DIGITS", _PAN_CARD_DIGITS_RE, "[REDACTED-CARD-DIGITS]"),
         ("IFSC", _IFSC_RE, "[REDACTED-IFSC]"),
         ("UPI_HANDLE", _UPI_ID_RE, "[REDACTED-UPI]"),
         ("EMAIL", _EMAIL_RE, "[REDACTED-EMAIL]"),
-        ("PHONE", _PHONE_RE, "[REDACTED-PHONE]"),
         ("TRANSACTION_REF", _TXN_REF_RE, "[REDACTED-TXN-REF]"),
         ("ADDRESS", _ADDRESS_CUE_RE, "[REDACTED-ADDRESS]"),
     ]
     for label, pat, repl in patterns:
         if pat.search(cleaned):
             cleaned = pat.sub(repl, cleaned)
-            categories.append(label)
+            if label not in categories:
+                categories.append(label)
 
     def _mask_name(match: re.Match[str]) -> str:
         full = match.group(0)
@@ -1034,7 +1047,8 @@ class MultiModelRouter:
         start = time.perf_counter()
         tier = complexity.upper()
 
-        if settings.AI_PII_REDACTION:
+        enforce_pii_redaction = bool(settings.AI_PII_REDACTION) or settings.ENVIRONMENT.strip().lower() == "production"
+        if enforce_pii_redaction:
             p_res = inspect_and_redact_pii(user_prompt)
             f_res = inspect_and_redact_pii(grounded_facts)
             redacted_prompt = p_res["redacted_text"]

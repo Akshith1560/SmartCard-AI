@@ -135,6 +135,8 @@ class Settings(BaseSettings):
             )
         if self.DEBUG:
             raise RuntimeError("DEBUG must be disabled in production.")
+        if not self.AI_PII_REDACTION:
+            raise RuntimeError("AI_PII_REDACTION must remain enabled in production.")
         if self.DATABASE_URL.lower().startswith("sqlite"):
             raise RuntimeError("Production requires a configured persistent PostgreSQL database.")
         if not self.ALLOWED_ORIGINS or any(
