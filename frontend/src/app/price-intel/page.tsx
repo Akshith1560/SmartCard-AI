@@ -38,6 +38,7 @@ import { ApiError } from '@/lib/api/client'
 import { nextgenApi } from '@/lib/api/endpoints'
 import { formatDate, formatINR } from '@/lib/utils'
 import {
+  createLatestGenerationGuard,
   getHouseholdMemberKey,
   makeIdempotencyKey,
   parseNonNegativeNumber,
@@ -173,6 +174,7 @@ export default function PriceHouseholdPage() {
 
   const { states, run, setValidationError, reset } = usePanelRequests()
   const visited = React.useRef(new Set<PriceTab>())
+  const bridgeGuardRef = React.useRef(createLatestGenerationGuard())
 
   const householdMembers = useMemo(
     () => ((hhData?.members as Record<string, unknown>[]) || []),
@@ -190,8 +192,19 @@ export default function PriceHouseholdPage() {
   const loadProducts = (q = skuSearch, reg = regionFilter) =>
     run('products', (signal) => nextgenApi.productMatch(q.trim() || undefined, reg.trim() || undefined, signal), setSkuRes, () => setSkuRes(null))
 
-  const loadBridge = () =>
-    run('bridge', (signal) => nextgenApi.cashDigitalBridge(signal), setBridgeData, () => setBridgeData(null))
+  const loadBridge = () => {
+    const gen = bridgeGuardRef.current.next()
+    return run(
+      'bridge',
+      (signal) => nextgenApi.cashDigitalBridge(signal),
+      (data) => {
+        if (bridgeGuardRef.current.isCurrent(gen)) setBridgeData(data)
+      },
+      () => {
+        if (bridgeGuardRef.current.isCurrent(gen)) setBridgeData(null)
+      }
+    )
+  }
 
   const loadHousehold = () =>
     run('household', (signal) => nextgenApi.getHousehold(signal), setHhData, () => setHhData(null))
@@ -396,11 +409,14 @@ export default function PriceHouseholdPage() {
       )
       // Rotate key only after confirmed write so retries of an interrupted request deduplicate cleanly.
       setCashIdempotencyKey(makeIdempotencyKey('cash'))
+      const refreshGen = bridgeGuardRef.current.next()
       try {
         const refreshed = await nextgenApi.cashDigitalBridge()
+        if (!bridgeGuardRef.current.isCurrent(refreshGen)) return
         setBridgeData(refreshed)
         setCashFeedback({ tone: 'success', text: `Saved ${formatINR(amt.value)} cash spend at ${cashMerch.trim()}.` })
       } catch {
+        if (!bridgeGuardRef.current.isCurrent(refreshGen)) return
         setCashFeedback({
           tone: 'warning',
           text: 'Cash entry was saved, but the summary could not refresh right now.',
@@ -417,11 +433,14 @@ export default function PriceHouseholdPage() {
   }
 
   const refreshBridgeOnly = async () => {
+    const refreshGen = bridgeGuardRef.current.next()
     try {
       const refreshed = await nextgenApi.cashDigitalBridge()
+      if (!bridgeGuardRef.current.isCurrent(refreshGen)) return
       setBridgeData(refreshed)
       setCashFeedback({ tone: 'success', text: 'Cash vs digital summary refreshed.' })
     } catch (error) {
+      if (!bridgeGuardRef.current.isCurrent(refreshGen)) return
       const info = describeActionError(error, 'Still unable to refresh the summary. Please try again.')
       if (info.auth) setAuthNeeded(true)
       setCashFeedback({ tone: 'warning', text: info.message, showRefreshRetry: true })
@@ -438,12 +457,16 @@ export default function PriceHouseholdPage() {
       setCashFeedback({ tone: 'error', text: info.message })
       return
     }
+    // Invalidate any in-flight older summary refresh before mutating local state.
+    const refreshGen = bridgeGuardRef.current.next()
     setBridgeData((prev) => removeCashEntryFromBridge(prev, id))
     try {
       const refreshed = await nextgenApi.cashDigitalBridge()
+      if (!bridgeGuardRef.current.isCurrent(refreshGen)) return
       setBridgeData(refreshed)
       setCashFeedback({ tone: 'success', text: 'Cash spend entry removed.' })
     } catch {
+      if (!bridgeGuardRef.current.isCurrent(refreshGen)) return
       setCashFeedback({
         tone: 'warning',
         text: 'Cash spend entry was removed, but the summary could not refresh right now.',

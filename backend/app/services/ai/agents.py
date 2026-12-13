@@ -12,7 +12,7 @@ import re
 import time
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from typing import Any, Optional
 
@@ -385,7 +385,7 @@ class AgentOrchestrator:
             ls = verified_at
             if ls and ls.tzinfo is None:
                 ls = ls.replace(tzinfo=timezone.utc)
-            stale = (not is_verified) or (ls is None) or ((now - ls).days > 14)
+            stale = (not is_verified) or (ls is None) or ((now - ls) > timedelta(days=14))
             if stale:
                 freshness_issues.append(off.title)
             if off.source_url:

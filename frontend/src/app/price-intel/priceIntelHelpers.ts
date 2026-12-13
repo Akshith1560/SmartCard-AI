@@ -114,3 +114,24 @@ export function removeCashEntryFromBridge(
     cash_share_pct: cashShare,
   }
 }
+
+export interface LatestGenerationGuard {
+  next: () => number
+  invalidate: () => number
+  isCurrent: (gen: number) => boolean
+}
+
+export function createLatestGenerationGuard(): LatestGenerationGuard {
+  let current = 0
+  return {
+    next: () => {
+      current += 1
+      return current
+    },
+    invalidate: () => {
+      current += 1
+      return current
+    },
+    isCurrent: (gen: number) => gen === current,
+  }
+}

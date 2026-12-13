@@ -411,3 +411,207 @@ async def test_ai_agents_financial_research_requires_verified_status_and_verifie
     fc3 = next(t for t in trace3 if t["tool"] == "freshness_checker")
     assert fc3["status"] == "WARN"
     assert refs3[0]["verified_at"] is None
+
+
+@pytest.mark.asyncio
+async def test_bundle54_idempotency_length_and_payload_conflict(client: AsyncClient):
+    token = await _login(client, "demo@smartcard.ai", "SmartCard@2024")
+    base_payload = {"merchant_name": "Conflict Cafe", "category": "FOOD", "amount": 150, "notes": "coffee"}
+
+    # >128-char Idempotency-Key must be rejected with 422 instead of silently truncated
+    oversized_key = "k" * 129
+    bad_len = await client.post(
+        "/api/v1/nextgen/experience/cash-digital-bridge",
+        headers={"Authorization": f"Bearer {token}", "Idempotency-Key": oversized_key},
+        json=base_payload,
+    )
+    assert bad_len.status_code == 422
+
+    # Valid key: first insert succeeds, identical replay deduplicates, mutated payload returns 409
+    key = f"idem-conflict-{uuid4()}"
+    hdrs = {"Authorization": f"Bearer {token}", "Idempotency-Key": key}
+    r1 = await client.post("/api/v1/nextgen/experience/cash-digital-bridge", headers=hdrs, json=base_payload)
+    assert r1.status_code == 201 and r1.json()["deduplicated"] is False
+
+    r_same = await client.post("/api/v1/nextgen/experience/cash-digital-bridge", headers=hdrs, json=base_payload)
+    assert r_same.status_code == 201 and r_same.json()["deduplicated"] is True
+    assert r_same.json()["id"] == r1.json()["id"]
+
+    r_diff_amt = await client.post(
+        "/api/v1/nextgen/experience/cash-digital-bridge",
+        headers=hdrs,
+        json={**base_payload, "amount": 250},
+    )
+    assert r_diff_amt.status_code == 409
+
+
+@pytest.mark.asyncio
+async def test_bundle54_unit_compare_extreme_bounds_and_mrp_provenance(client: AsyncClient):
+    # Extreme 1e-24 quantity must return 422 instead of raising decimal.InvalidOperation
+    extreme = await client.post(
+        "/api/v1/nextgen/price/unit-compare",
+        json={
+            "items": [
+                {"label": "Tiny", "total_price": 1, "quantity": "1e-24", "unit": "unit"},
+                {"label": "Normal", "total_price": 10, "quantity": 1, "unit": "unit"},
+            ]
+        },
+    )
+    assert extreme.status_code == 422
+
+    # Matched SKU with manual avg_30d & low_90d but omitted stated_mrp:
+    # history must remain USER_SUPPLIED with history_as_of=None, while mrp_source is SEEDED_CATALOG_SNAPSHOT
+    resp = await client.post(
+        "/api/v1/nextgen/price/promo-authenticity",
+        json={
+            "product_query": "Samsung 990 PRO",
+            "listed_price": 9000,
+            "manual_avg_30d": 10000,
+            "manual_low_90d": 9200,
+        },
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["data_origin"] == "USER_SUPPLIED"
+    assert body["history_source"] == "User-supplied benchmark"
+    assert body["history_as_of"] is None
+    assert body["mrp_source"] == "SEEDED_CATALOG_SNAPSHOT"
+    assert body["stated_mrp_inr"] is not None
+
+
+@pytest.mark.asyncio
+async def test_bundle54_offer_freshness_exact_14_day_cutoff(db_session):
+    now = datetime.now(timezone.utc)
+    tag = uuid4().hex[:6]
+    await db_session.execute(update(Offer).values(is_active=False))
+
+    just_over_14d = Offer(
+        title=f"JustOver14Days-{tag}",
+        description="10% discount",
+        offer_type=OfferType.INSTANT_DISCOUNT,
+        discount_type=DiscountType.PERCENTAGE,
+        discount_value=Decimal("10.00"),
+        valid_from=now - timedelta(days=20),
+        valid_until=now + timedelta(days=20),
+        is_active=True,
+        source_url="https://www.hdfcbank.com/personal/pay/cards/credit-cards/offers",
+        verification_status=VerificationStatus.VERIFIED,
+        verified_at=now - timedelta(days=14, hours=12),
+    )
+    db_session.add(just_over_14d)
+    await db_session.flush()
+
+    orch = AgentOrchestrator(db_session)
+    trace: list[dict] = []
+    await orch._run_financial_research(
+        {"claim": f"Check {just_over_14d.title}", "merchant_hint": just_over_14d.title, "source_url": just_over_14d.source_url},
+        trace,
+    )
+    fc = next(t for t in trace if t["tool"] == "freshness_checker")
+    assert fc["status"] == "WARN"
+
+
+@pytest.mark.asyncio
+async def test_bundle54_household_default_assignee_fits_schema(client: AsyncClient):
+    long_name = "A" * 150
+    email = f"longname-{uuid4().hex[:8]}@example.com"
+    reg = await client.post(
+        "/api/v1/auth/register",
+        json={"email": email, "password": "StrongPassword@123", "full_name": long_name},
+    )
+    assert reg.status_code == 201, reg.text
+    token = await _login(client, email, "StrongPassword@123")
+    resp = await client.post(
+        "/api/v1/nextgen/experience/household/purchases",
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "item_name": "Monitor",
+            "target_merchant": "Amazon India",
+            "estimated_amount": 18000,
+        },
+    )
+    assert resp.status_code == 201, resp.text
+    assert len(resp.json()["assigned_member_name"]) == 120
+
+
+def test_bundle54_alembic_cash_idempotency_migration_roundtrip(tmp_path, monkeypatch):
+    import sqlite3
+    from pathlib import Path as _Path
+    from alembic import command
+    from alembic.config import Config
+    from app.core.config import settings
+
+    backend_root = _Path(__file__).resolve().parents[1]
+    database = tmp_path / "cash_idempotency_migration.db"
+    monkeypatch.setattr(settings, "DATABASE_URL", f"sqlite+aiosqlite:///{database}")
+    cfg = Config(str(backend_root / "alembic.ini"))
+    cfg.set_main_option("script_location", str(backend_root / "alembic"))
+
+    # 1. Upgrade to previous head and insert pre-existing user + cash expense row
+    command.upgrade(cfg, "62b8d1ef3027")
+    user_id = uuid4().hex
+    expense_id = uuid4().hex
+    with sqlite3.connect(database) as conn:
+        conn.execute(
+            """INSERT INTO users
+               (id, email, hashed_password, full_name, is_active, is_verified, is_admin,
+                consent_data_processing, consent_marketing, created_at, updated_at, session_version)
+               VALUES (?, ?, ?, ?, 1, 1, 0, 1, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0)""",
+            (user_id, "cash.mig@example.com", "synthetic-hash", "Migration User"),
+        )
+        conn.execute(
+            """INSERT INTO cash_expense_records
+               (id, user_id, merchant_name, category, amount, spent_at, created_at)
+               VALUES (?, ?, 'Legacy Kirana', 'GROCERIES', 420.50, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)""",
+            (expense_id, user_id),
+        )
+
+    # 2. Upgrade to head (73c9e2a41054): existing row preserved + unique index enforced
+    command.upgrade(cfg, "head")
+    with sqlite3.connect(database) as conn:
+        assert conn.execute("SELECT version_num FROM alembic_version").fetchall() == [("73c9e2a41054",)]
+        cols = [r[1] for r in conn.execute("PRAGMA table_info(cash_expense_records)").fetchall()]
+        assert "idempotency_key" in cols
+        row = conn.execute(
+            "SELECT merchant_name, amount, idempotency_key FROM cash_expense_records WHERE id = ?",
+            (expense_id,),
+        ).fetchone()
+        assert row == ("Legacy Kirana", 420.5, None)
+
+        conn.execute(
+            """INSERT INTO cash_expense_records
+               (id, user_id, merchant_name, category, amount, idempotency_key, spent_at, created_at)
+               VALUES (?, ?, 'Shop A', 'FOOD', 100.00, 'idem-k1', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)""",
+            (uuid4().hex, user_id),
+        )
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute(
+                """INSERT INTO cash_expense_records
+                   (id, user_id, merchant_name, category, amount, idempotency_key, spent_at, created_at)
+                   VALUES (?, ?, 'Shop A', 'FOOD', 100.00, 'idem-k1', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)""",
+                (uuid4().hex, user_id),
+            )
+
+    # 3. Downgrade cleanly to 62b8d1ef3027: existing row still preserved
+    command.downgrade(cfg, "62b8d1ef3027")
+    with sqlite3.connect(database) as conn:
+        assert conn.execute("SELECT version_num FROM alembic_version").fetchall() == [("62b8d1ef3027",)]
+        cols = [r[1] for r in conn.execute("PRAGMA table_info(cash_expense_records)").fetchall()]
+        assert "idempotency_key" not in cols
+        row = conn.execute(
+            "SELECT merchant_name, amount FROM cash_expense_records WHERE id = ?",
+            (expense_id,),
+        ).fetchone()
+        assert row == ("Legacy Kirana", 420.5)
+
+    # 4. Re-upgrade to head (73c9e2a41054)
+    command.upgrade(cfg, "head")
+    with sqlite3.connect(database) as conn:
+        assert conn.execute("SELECT version_num FROM alembic_version").fetchall() == [("73c9e2a41054",)]
+        cols = [r[1] for r in conn.execute("PRAGMA table_info(cash_expense_records)").fetchall()]
+        assert "idempotency_key" in cols
+        row = conn.execute(
+            "SELECT merchant_name, amount, idempotency_key FROM cash_expense_records WHERE id = ?",
+            (expense_id,),
+        ).fetchone()
+        assert row == ("Legacy Kirana", 420.5, None)

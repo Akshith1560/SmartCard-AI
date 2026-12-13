@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   UNINITIALIZED_OWNER_KEY,
+  createLatestGenerationGuard,
   getHouseholdMemberKey,
   parseNonNegativeNumber,
   parseOptionalNonNegativeNumber,
@@ -165,5 +166,18 @@ describe('apiRequest body-read timeout & abort forwarding', () => {
     upstream.abort(abortErr)
 
     await expect(req).rejects.toBe(abortErr)
+  })
+})
+
+describe('createLatestGenerationGuard (stale refresh protection)', () => {
+  it('invalidates an older in-flight refresh once a delete mutation advances the generation', () => {
+    const guard = createLatestGenerationGuard()
+    const staleRefreshGen = guard.next()
+    expect(guard.isCurrent(staleRefreshGen)).toBe(true)
+
+    // Delete succeeds and starts a newer refresh
+    const postDeleteGen = guard.next()
+    expect(guard.isCurrent(staleRefreshGen)).toBe(false)
+    expect(guard.isCurrent(postDeleteGen)).toBe(true)
   })
 })

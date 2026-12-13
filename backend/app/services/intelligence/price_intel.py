@@ -11,7 +11,7 @@ Features 117–122: Advanced Price and Purchase Intelligence
 from __future__ import annotations
 
 from collections import defaultdict
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from typing import Optional
 
 from sqlalchemy import select
@@ -64,9 +64,26 @@ class PriceIntelligenceService:
             price = Decimal(str(item["total_price"]))
             if qty <= 0 or pack_size <= 0 or price <= 0:
                 raise ValueError("Price, quantity, and pack size must all be greater than zero.")
+            min_supported = Decimal("0.000001")
+            max_supported = Decimal("1000000000000")
+            if (
+                qty < min_supported
+                or pack_size < min_supported
+                or price < min_supported
+                or qty > max_supported
+                or pack_size > max_supported
+                or price > max_supported
+            ):
+                raise ValueError(
+                    "Price, quantity, and pack size must be between 0.000001 and 1,000,000,000,000."
+                )
             base_units = qty * pack_size * mult
             per_ref_exact = (price / base_units) * ref_qty
-            per_ref_display = _r2(per_ref_exact)
+            try:
+                per_ref_display = _r2(per_ref_exact)
+                per_ref_exact_4 = _r4(per_ref_exact)
+            except InvalidOperation as exc:
+                raise ValueError("Computed unit price exceeds supported numeric precision.") from exc
             evaluated.append(
                 (
                     per_ref_exact,
@@ -79,7 +96,7 @@ class PriceIntelligenceService:
                         "dimension": dim,
                         "normalized_unit_label": f"₹ per {ref_label}",
                         "normalized_unit_price_inr": float(per_ref_display),
-                        "normalized_unit_price_exact_inr": float(_r4(per_ref_exact)),
+                        "normalized_unit_price_exact_inr": float(per_ref_exact_4),
                     },
                 )
             )
@@ -120,7 +137,8 @@ class PriceIntelligenceService:
         low_90d = manual_low_90d
         mrp = stated_mrp
         used_user_benchmark = manual_avg_30d is not None or manual_low_90d is not None
-        used_catalog_benchmark = False
+        used_catalog_history = False
+        used_catalog_mrp = False
         history_as_of: Optional[str] = None
         history_source = "User-supplied benchmark" if used_user_benchmark else "No historical benchmark available"
 
@@ -131,14 +149,14 @@ class PriceIntelligenceService:
             if recs:
                 if avg_30d is None:
                     avg_30d = _r2(sum((r.avg_30d_price for r in recs), Decimal("0")) / len(recs))
-                    used_catalog_benchmark = True
+                    used_catalog_history = True
                 if low_90d is None:
                     low_90d = min(r.low_90d_price for r in recs)
-                    used_catalog_benchmark = True
+                    used_catalog_history = True
                 if mrp is None:
                     mrp = recs[0].mrp
-                    used_catalog_benchmark = True
-                if used_catalog_benchmark:
+                    used_catalog_mrp = True
+                if used_catalog_history:
                     latest_ts = max((r.recorded_at for r in recs if r.recorded_at is not None), default=None)
                     history_as_of = latest_ts.isoformat() if latest_ts else None
                     history_source = (
@@ -147,14 +165,20 @@ class PriceIntelligenceService:
                         else f"SmartCard Seeded Catalogue Snapshot ({len(recs)} stored listings for {prod.sku}; not a live merchant feed)"
                     )
 
-        if used_user_benchmark and used_catalog_benchmark:
+        if used_user_benchmark and used_catalog_history:
             data_origin = "USER_SUPPLIED_AND_SEEDED_CATALOG"
         elif used_user_benchmark:
             data_origin = "USER_SUPPLIED"
-        elif used_catalog_benchmark:
+        elif used_catalog_history:
             data_origin = "SEEDED_CATALOG_SNAPSHOT"
         else:
             data_origin = "UNAVAILABLE"
+
+        mrp_source = (
+            "USER_SUPPLIED"
+            if stated_mrp is not None
+            else ("SEEDED_CATALOG_SNAPSHOT" if used_catalog_mrp else "UNAVAILABLE")
+        )
 
         banner_disc_pct = Decimal("0.0")
         if mrp and mrp > 0 and listed_price < mrp:
@@ -209,6 +233,7 @@ class PriceIntelligenceService:
             "authenticity_verdict": verdict,
             "history_source": history_source,
             "data_origin": data_origin,
+            "mrp_source": mrp_source,
             "history_as_of": history_as_of,
             "explanation": explanation,
         }

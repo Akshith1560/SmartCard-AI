@@ -208,6 +208,29 @@ async def cash_digital_bridge(
     return await ExperiencePlatformService(db).get_cash_digital_bridge(current_user.id)
 
 
+def _normalize_cash_notes(notes: Optional[str]) -> Optional[str]:
+    if notes is None:
+        return None
+    cleaned = notes.strip()
+    return cleaned or None
+
+
+def _cash_expense_matches_payload(
+    existing: CashExpenseRecord,
+    merchant_name: str,
+    category: str,
+    amount: Decimal,
+    notes: Optional[str],
+) -> bool:
+    two_places = Decimal("0.01")
+    return (
+        existing.merchant_name == merchant_name
+        and existing.category == category
+        and Decimal(str(existing.amount)).quantize(two_places) == amount.quantize(two_places)
+        and _normalize_cash_notes(existing.notes) == notes
+    )
+
+
 @router.post("/experience/cash-digital-bridge", status_code=status.HTTP_201_CREATED)
 async def add_cash_expense(
     payload: CashExpenseCreateRequest,
@@ -216,7 +239,16 @@ async def add_cash_expense(
     db: AsyncSession = Depends(get_db),
 ):
     raw_key = (idempotency_key or payload.client_request_id or "").strip()
-    dedupe_key = raw_key[:128] if raw_key else None
+    if len(raw_key) > 128:
+        raise HTTPException(
+            status_code=422,
+            detail="Idempotency-Key must be 128 characters or fewer.",
+        )
+    dedupe_key = raw_key or None
+
+    norm_merchant = payload.merchant_name.strip()
+    norm_category = payload.category.strip().upper()
+    norm_notes = _normalize_cash_notes(payload.notes)
 
     if dedupe_key:
         existing = (
@@ -228,6 +260,11 @@ async def add_cash_expense(
             )
         ).scalar_one_or_none()
         if existing:
+            if not _cash_expense_matches_payload(existing, norm_merchant, norm_category, payload.amount, norm_notes):
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Idempotency-Key was already used for a different cash expense payload.",
+                )
             return {
                 "id": str(existing.id),
                 "merchant_name": existing.merchant_name,
@@ -238,10 +275,10 @@ async def add_cash_expense(
     hint = "Tip: Logging cash alongside UPI/card spend improves visibility; digital rails are optional where accepted."
     rec = CashExpenseRecord(
         user_id=current_user.id,
-        merchant_name=payload.merchant_name.strip(),
-        category=payload.category.strip().upper(),
+        merchant_name=norm_merchant,
+        category=norm_category,
         amount=payload.amount,
-        notes=payload.notes,
+        notes=norm_notes,
         idempotency_key=dedupe_key,
         missed_digital_benefit_hint=hint,
     )
@@ -261,6 +298,11 @@ async def add_cash_expense(
             )
         ).scalar_one_or_none()
         if existing:
+            if not _cash_expense_matches_payload(existing, norm_merchant, norm_category, payload.amount, norm_notes):
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Idempotency-Key was already used for a different cash expense payload.",
+                )
             return {
                 "id": str(existing.id),
                 "merchant_name": existing.merchant_name,
@@ -349,7 +391,7 @@ async def add_household_purchase(
         assigned_name = member.display_name
 
     if not assigned_name:
-        assigned_name = current_user.full_name
+        assigned_name = (current_user.full_name or "Household Owner").strip()[:120]
 
     rail = payload.recommended_rail or "Best Household Card / UPI"
     if payload.estimated_savings is not None:
