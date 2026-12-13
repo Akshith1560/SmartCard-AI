@@ -65,7 +65,26 @@ _ADDRESS_CUE_RE = re.compile(
     r"\b(?:address|flat(?:\s*no\.?)?|street|road|sector|block|lane|pin(?:\s*code)?)\s*[:#-]?\s*[A-Za-z0-9\s,./-]{4,55}?(?=\s+(?:for\s+(?:₹|rs|inr)|₹|$)|[.;\n]|$)",
     re.IGNORECASE,
 )
-_INR_NUM_RE = re.compile(r"(?:₹|rs\.?|inr)\s*([\d,]+(?:\.\d{1,2})?)", re.IGNORECASE)
+_INR_PREFIX_RE = re.compile(
+    r"(?:₹|\brs\.?|\binr)\s*([\d,]+(?:\.\d{1,2})?)\s*(k\b|lakhs?\b|lacs?\b|l\b|crores?\b|cr\b)?",
+    re.IGNORECASE,
+)
+_INR_SUFFIX_RE = re.compile(
+    r"\b([\d,]+(?:\.\d{1,2})?)\s*(k\b|lakhs?\b|lacs?\b|crores?\b|cr\b)?\s*(?:inr|rupees?)\b",
+    re.IGNORECASE,
+)
+_PCT_RE = re.compile(r"\b(\d+(?:\.\d{1,2})?)\s*%")
+_INR_MULTIPLIERS: dict[str, Decimal] = {
+    "k": Decimal("1000"),
+    "l": Decimal("100000"),
+    "lac": Decimal("100000"),
+    "lacs": Decimal("100000"),
+    "lakh": Decimal("100000"),
+    "lakhs": Decimal("100000"),
+    "cr": Decimal("10000000"),
+    "crore": Decimal("10000000"),
+    "crores": Decimal("10000000"),
+}
 
 
 def inspect_and_redact_pii(text: str) -> dict[str, Any]:
@@ -121,24 +140,69 @@ def redact_pii(text: str) -> tuple[str, bool]:
 
 
 def extract_inr_figures(text: str) -> set[str]:
-    """Extract normalized rupee values cited in text for grounding invariant checks."""
+    """Extract normalized rupee values (including k/lakh/crore and trailing INR/rupees) for grounding checks."""
     out: set[str] = set()
-    for match in _INR_NUM_RE.findall(text or ""):
-        normalized = match.replace(",", "")
+    source = text or ""
+    for pat in (_INR_PREFIX_RE, _INR_SUFFIX_RE):
+        for raw_num, unit in pat.findall(source):
+            normalized = raw_num.replace(",", "")
+            try:
+                val = Decimal(normalized)
+                if unit:
+                    mult = _INR_MULTIPLIERS.get(unit.strip().lower())
+                    if mult is not None:
+                        val *= mult
+                out.add(f"{val:.2f}")
+            except Exception:
+                continue
+    return out
+
+
+def extract_percentage_figures(text: str) -> set[str]:
+    """Extract normalized percentage rates (e.g. cashback %, APR %, GST %) for grounding checks."""
+    out: set[str] = set()
+    for raw_num in _PCT_RE.findall(text or ""):
         try:
-            out.add(f"{Decimal(normalized):.2f}")
+            out.add(f"{Decimal(raw_num):.2f}")
         except Exception:
             continue
     return out
 
 
+def inspect_numeric_grounding(
+    candidate_text: str,
+    grounded_facts: str,
+    *,
+    strict_percentages: bool = False,
+) -> dict[str, Any]:
+    """
+    Audit candidate LLM narration against grounded facts for fabricated INR figures
+    or altered financial percentage rates (cashback %, APR %, GST %, discount %).
+    """
+    allowed_inr = extract_inr_figures(grounded_facts)
+    cited_inr = extract_inr_figures(candidate_text)
+    ungrounded_inr = sorted(cited_inr - allowed_inr)
+
+    allowed_pct = extract_percentage_figures(grounded_facts)
+    cited_pct = extract_percentage_figures(candidate_text)
+    # Enforce percentage grounding whenever grounded facts contain financial figures (INR or %) or strict mode is requested
+    enforce_pct = strict_percentages or bool(allowed_inr) or bool(allowed_pct)
+    ungrounded_pct = sorted(cited_pct - allowed_pct) if enforce_pct else []
+
+    return {
+        "grounded": (len(ungrounded_inr) == 0 and len(ungrounded_pct) == 0),
+        "allowed_inr": sorted(allowed_inr),
+        "cited_inr": sorted(cited_inr),
+        "ungrounded_inr": ungrounded_inr,
+        "allowed_percentages": sorted(allowed_pct),
+        "cited_percentages": sorted(cited_pct),
+        "ungrounded_percentages": ungrounded_pct,
+    }
+
+
 def verify_numeric_grounding(candidate_text: str, grounded_facts: str) -> bool:
-    """Ensure LLM narration does not introduce unverified INR amounts outside grounded facts."""
-    allowed = extract_inr_figures(grounded_facts)
-    if not allowed:
-        return True
-    cited = extract_inr_figures(candidate_text)
-    return cited.issubset(allowed)
+    """Ensure LLM narration does not introduce unverified INR amounts or altered financial percentages."""
+    return bool(inspect_numeric_grounding(candidate_text, grounded_facts)["grounded"])
 
 
 def _gemini_key() -> Optional[str]:
@@ -1137,7 +1201,8 @@ class MultiModelRouter:
                 timeout_ms_override=timeout_ms_override,
             )
             if call_res.ok and call_res.text:
-                if verify_numeric_grounding(call_res.text, redacted_facts):
+                grounding_audit = inspect_numeric_grounding(call_res.text, redacted_facts)
+                if grounding_audit["grounded"]:
                     output_text = call_res.text
                     chosen_model_id = cfg.model_id
                     chosen_provider = cfg.provider
@@ -1157,7 +1222,13 @@ class MultiModelRouter:
                 else:
                     last_error_category = "GROUNDING_MISMATCH"
                     fallback_used = True
-                    fallback_reason = f"{cfg.provider}:{cfg.model_id} rejected — altered INR numeric grounding"
+                    bad_parts = []
+                    if grounding_audit["ungrounded_inr"]:
+                        bad_parts.append("INR " + ", ".join(grounding_audit["ungrounded_inr"]))
+                    if grounding_audit["ungrounded_percentages"]:
+                        bad_parts.append("PCT " + ", ".join(f"{p}%" for p in grounding_audit["ungrounded_percentages"]))
+                    detail = "; ".join(bad_parts) or "altered numeric figures"
+                    fallback_reason = f"{cfg.provider}:{cfg.model_id} rejected — ungrounded figures ({detail})"
                     attempt_log.append({
                         "provider": cfg.provider,
                         "model_id": cfg.model_id,
