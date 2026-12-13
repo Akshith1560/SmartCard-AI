@@ -1,13 +1,12 @@
 """API endpoints for Features 117–134 (Price Intel, Personalised Experiences & Platform Studio)."""
-from collections import OrderedDict
 from decimal import Decimal
-import time
 from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -30,20 +29,6 @@ from app.services.intelligence.experience_platform import (
 from app.services.intelligence.price_intel import PriceIntelligenceService
 
 router = APIRouter(prefix="/nextgen", tags=["Price, Experience & Platform Intelligence (117–134)"])
-
-# Bounded in-process idempotency cache for duplicate cash-expense retry protection
-_CASH_IDEMPOTENCY_TTL_SEC = 600.0
-_CASH_IDEMPOTENCY_MAX = 512
-_cash_idempotency_cache: OrderedDict[tuple[str, str], tuple[float, UUID]] = OrderedDict()
-
-
-def _prune_cash_idempotency_cache(now: float) -> None:
-    expired = [k for k, (ts, _) in _cash_idempotency_cache.items() if now - ts > _CASH_IDEMPOTENCY_TTL_SEC]
-    for k in expired:
-        _cash_idempotency_cache.pop(k, None)
-    while len(_cash_idempotency_cache) > _CASH_IDEMPOTENCY_MAX:
-        _cash_idempotency_cache.popitem(last=False)
-
 
 class UnitItemInput(BaseModel):
     label: str = Field(min_length=1, max_length=120)
@@ -230,30 +215,25 @@ async def add_cash_expense(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    dedupe_key = (idempotency_key or payload.client_request_id or "").strip()
-    now = time.monotonic()
-    _prune_cash_idempotency_cache(now)
+    raw_key = (idempotency_key or payload.client_request_id or "").strip()
+    dedupe_key = raw_key[:128] if raw_key else None
 
     if dedupe_key:
-        cache_key = (str(current_user.id), dedupe_key)
-        cached = _cash_idempotency_cache.get(cache_key)
-        if cached:
-            _, existing_id = cached
-            existing = (
-                await db.execute(
-                    select(CashExpenseRecord).where(
-                        CashExpenseRecord.id == existing_id,
-                        CashExpenseRecord.user_id == current_user.id,
-                    )
+        existing = (
+            await db.execute(
+                select(CashExpenseRecord).where(
+                    CashExpenseRecord.user_id == current_user.id,
+                    CashExpenseRecord.idempotency_key == dedupe_key,
                 )
-            ).scalar_one_or_none()
-            if existing:
-                return {
-                    "id": str(existing.id),
-                    "merchant_name": existing.merchant_name,
-                    "amount": float(existing.amount),
-                    "deduplicated": True,
-                }
+            )
+        ).scalar_one_or_none()
+        if existing:
+            return {
+                "id": str(existing.id),
+                "merchant_name": existing.merchant_name,
+                "amount": float(existing.amount),
+                "deduplicated": True,
+            }
 
     hint = "Tip: Logging cash alongside UPI/card spend improves visibility; digital rails are optional where accepted."
     rec = CashExpenseRecord(
@@ -262,12 +242,32 @@ async def add_cash_expense(
         category=payload.category.strip().upper(),
         amount=payload.amount,
         notes=payload.notes,
+        idempotency_key=dedupe_key,
         missed_digital_benefit_hint=hint,
     )
-    db.add(rec)
-    await db.flush()
-    if dedupe_key:
-        _cash_idempotency_cache[(str(current_user.id), dedupe_key)] = (now, rec.id)
+    try:
+        async with db.begin_nested():
+            db.add(rec)
+            await db.flush()
+    except IntegrityError:
+        if not dedupe_key:
+            raise
+        existing = (
+            await db.execute(
+                select(CashExpenseRecord).where(
+                    CashExpenseRecord.user_id == current_user.id,
+                    CashExpenseRecord.idempotency_key == dedupe_key,
+                )
+            )
+        ).scalar_one_or_none()
+        if existing:
+            return {
+                "id": str(existing.id),
+                "merchant_name": existing.merchant_name,
+                "amount": float(existing.amount),
+                "deduplicated": True,
+            }
+        raise
     return {"id": str(rec.id), "merchant_name": rec.merchant_name, "amount": float(rec.amount), "deduplicated": False}
 
 

@@ -5,10 +5,11 @@ from uuid import uuid4
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import select
+from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 
-from app.models.nextgen import HouseholdGroup
-from app.models.offers import DiscountType, Offer, OfferType
+from app.models.nextgen import CashExpenseRecord, HouseholdGroup
+from app.models.offers import DiscountType, Offer, OfferType, VerificationStatus
 from app.services.ai.agents import AgentOrchestrator
 
 
@@ -230,12 +231,112 @@ async def test_pi006_pi007_household_readonly_consent_and_no_fake_savings(client
 
 
 @pytest.mark.asyncio
-async def test_ai_agents_financial_research_uses_offer_verified_at(db_session):
-    """Ensure _run_financial_research works against a real Offer row without AttributeError on last_verified_at."""
+async def test_pr24_cash_idempotency_db_backed_concurrent_and_user_scoped(client: AsyncClient, db_session):
+    token = await _login(client, "demo@smartcard.ai", "SmartCard@2024")
+    shared_key = f"idem-race-{uuid4()}"
+    headers = {"Authorization": f"Bearer {token}", "Idempotency-Key": shared_key}
+    payload = {"merchant_name": "Concurrent Cafe", "category": "FOOD", "amount": 120}
+
+    r1 = await client.post("/api/v1/nextgen/experience/cash-digital-bridge", headers=headers, json=payload)
+    r2 = await client.post("/api/v1/nextgen/experience/cash-digital-bridge", headers=headers, json=payload)
+    assert r1.status_code == 201 and r2.status_code == 201
+    assert r1.json()["id"] == r2.json()["id"]
+    assert r1.json()["deduplicated"] is False
+    assert r2.json()["deduplicated"] is True
+
+    rows = (
+        await db_session.execute(
+            select(CashExpenseRecord).where(CashExpenseRecord.idempotency_key == shared_key)
+        )
+    ).scalars().all()
+    assert len(rows) == 1
+
+    # Verify DB-level unique constraint enforces atomicity on concurrent duplicate insert
+    with pytest.raises(IntegrityError):
+        async with db_session.begin_nested():
+            db_session.add(
+                CashExpenseRecord(
+                    user_id=rows[0].user_id,
+                    merchant_name="Concurrent Cafe",
+                    category="FOOD",
+                    amount=Decimal("120.00"),
+                    idempotency_key=shared_key,
+                )
+            )
+            await db_session.flush()
+
+    # Multiple keyless expenses for the same user must not collide on NULL idempotency_key
+    no_key_headers = {"Authorization": f"Bearer {token}"}
+    k1 = await client.post("/api/v1/nextgen/experience/cash-digital-bridge", headers=no_key_headers, json=payload)
+    k2 = await client.post("/api/v1/nextgen/experience/cash-digital-bridge", headers=no_key_headers, json=payload)
+    assert k1.status_code == 201 and k2.status_code == 201
+    assert k1.json()["id"] != k2.json()["id"]
+
+    # Another user may reuse the same Idempotency-Key independently
+    email2 = f"cash-user2-{uuid4().hex[:8]}@example.com"
+    reg = await client.post(
+        "/api/v1/auth/register",
+        json={"email": email2, "password": "StrongPassword@123", "full_name": "Ananya Rao"},
+    )
+    assert reg.status_code == 201
+    token2 = await _login(client, email2, "StrongPassword@123")
+    r_other = await client.post(
+        "/api/v1/nextgen/experience/cash-digital-bridge",
+        headers={"Authorization": f"Bearer {token2}", "Idempotency-Key": shared_key},
+        json=payload,
+    )
+    assert r_other.status_code == 201
+    assert r_other.json()["deduplicated"] is False
+    assert r_other.json()["id"] != r1.json()["id"]
+
+
+@pytest.mark.asyncio
+async def test_pr24_promo_authenticity_manual_only_does_not_claim_catalog(client: AsyncClient):
+    # Even when product_query matches a seeded catalog SKU ("Samsung 990 PRO"),
+    # providing all manual benchmarks must report USER_SUPPLIED only.
+    manual_all = await client.post(
+        "/api/v1/nextgen/price/promo-authenticity",
+        json={
+            "product_query": "Samsung 990 PRO",
+            "listed_price": 9000,
+            "stated_mrp": 15000,
+            "manual_avg_30d": 10000,
+            "manual_low_90d": 9200,
+        },
+    )
+    assert manual_all.status_code == 200, manual_all.text
+    body = manual_all.json()
+    assert body["data_origin"] == "USER_SUPPLIED"
+    assert body["history_source"] == "User-supplied benchmark"
+    assert body["history_as_of"] is None
+
+    # Providing only manual_avg_30d for a seeded SKU supplements low_90d from catalog -> hybrid origin
+    hybrid = await client.post(
+        "/api/v1/nextgen/price/promo-authenticity",
+        json={
+            "product_query": "Samsung 990 PRO",
+            "listed_price": 9000,
+            "stated_mrp": 15000,
+            "manual_avg_30d": 10000,
+        },
+    )
+    assert hybrid.status_code == 200, hybrid.text
+    hbody = hybrid.json()
+    assert hbody["data_origin"] == "USER_SUPPLIED_AND_SEEDED_CATALOG"
+    assert "supplemented with SmartCard Seeded Catalogue Snapshot" in hbody["history_source"]
+
+
+@pytest.mark.asyncio
+async def test_ai_agents_financial_research_requires_verified_status_and_verified_at(db_session):
+    """Ensure _run_financial_research checks both VerificationStatus.VERIFIED and verified_at without updated_at fallback."""
     now = datetime.now(timezone.utc)
-    offer = Offer(
-        title="TestBank SuperCashback Offer on Flipkart",
-        description="10% instant discount up to Rs 1500",
+    tag = uuid4().hex[:6]
+    # Isolate this test session's active offers so the 40-row catalog lookup includes our test rows
+    await db_session.execute(update(Offer).values(is_active=False))
+
+    verified_fresh = Offer(
+        title=f"VerifiedFreshOffer-{tag}",
+        description="10% instant discount",
         offer_type=OfferType.INSTANT_DISCOUNT,
         discount_type=DiscountType.PERCENTAGE,
         discount_value=Decimal("10.00"),
@@ -245,21 +346,68 @@ async def test_ai_agents_financial_research_uses_offer_verified_at(db_session):
         valid_until=now + timedelta(days=30),
         is_active=True,
         source_url="https://www.hdfcbank.com/personal/pay/cards/credit-cards/offers",
+        verification_status=VerificationStatus.VERIFIED,
         verified_at=now,
     )
-    db_session.add(offer)
+    unverified_with_ts = Offer(
+        title=f"UnverifiedWithTs-{tag}",
+        description="5% cashback",
+        offer_type=OfferType.CASHBACK,
+        discount_type=DiscountType.PERCENTAGE,
+        discount_value=Decimal("5.00"),
+        valid_from=now - timedelta(days=1),
+        valid_until=now + timedelta(days=30),
+        is_active=True,
+        source_url="https://www.hdfcbank.com/personal/pay/cards/credit-cards/offers",
+        verification_status=VerificationStatus.UNVERIFIED,
+        verified_at=now,
+    )
+    verified_no_ts = Offer(
+        title=f"VerifiedNoTs-{tag}",
+        description="5% cashback",
+        offer_type=OfferType.CASHBACK,
+        discount_type=DiscountType.PERCENTAGE,
+        discount_value=Decimal("5.00"),
+        valid_from=now - timedelta(days=1),
+        valid_until=now + timedelta(days=30),
+        is_active=True,
+        source_url="https://www.hdfcbank.com/personal/pay/cards/credit-cards/offers",
+        verification_status=VerificationStatus.VERIFIED,
+        verified_at=None,
+        updated_at=now,
+    )
+    db_session.add_all([verified_fresh, unverified_with_ts, verified_no_ts])
     await db_session.flush()
 
     orch = AgentOrchestrator(db_session)
-    tool_trace: list[dict] = []
-    structured, summary, source_refs, warnings = await orch._run_financial_research(
-        {
-            "claim": "TestBank SuperCashback Offer on Flipkart gives 10% off",
-            "merchant_hint": "Flipkart",
-            "source_url": "https://www.hdfcbank.com/personal/pay/cards/credit-cards/offers",
-        },
-        tool_trace,
+
+    # 1. VERIFIED + fresh verified_at -> OK, source_ref carries verified_at
+    trace1: list[dict] = []
+    structured1, _, refs1, _ = await orch._run_financial_research(
+        {"claim": f"Check {verified_fresh.title}", "merchant_hint": verified_fresh.title, "source_url": verified_fresh.source_url},
+        trace1,
     )
-    assert len(structured["matched_offers"]) >= 1
-    assert any("Flipkart" in title for title in structured["matched_offers"])
-    assert any(t["tool"] == "freshness_checker" for t in tool_trace)
+    assert verified_fresh.title in structured1["matched_offers"]
+    fc1 = next(t for t in trace1 if t["tool"] == "freshness_checker")
+    assert fc1["status"] == "OK"
+    assert refs1[0]["verified_at"] is not None
+
+    # 2. UNVERIFIED + fresh verified_at -> WARN, source_ref verified_at is None
+    trace2: list[dict] = []
+    _, _, refs2, _ = await orch._run_financial_research(
+        {"claim": f"Check {unverified_with_ts.title}", "merchant_hint": unverified_with_ts.title, "source_url": unverified_with_ts.source_url},
+        trace2,
+    )
+    fc2 = next(t for t in trace2 if t["tool"] == "freshness_checker")
+    assert fc2["status"] == "WARN"
+    assert refs2[0]["verified_at"] is None
+
+    # 3. VERIFIED + missing verified_at (even with fresh updated_at) -> WARN, no updated_at fallback
+    trace3: list[dict] = []
+    _, _, refs3, _ = await orch._run_financial_research(
+        {"claim": f"Check {verified_no_ts.title}", "merchant_hint": verified_no_ts.title, "source_url": verified_no_ts.source_url},
+        trace3,
+    )
+    fc3 = next(t for t in trace3 if t["tool"] == "freshness_checker")
+    assert fc3["status"] == "WARN"
+    assert refs3[0]["verified_at"] is None

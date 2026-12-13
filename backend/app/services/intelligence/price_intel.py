@@ -129,18 +129,23 @@ class PriceIntelligenceService:
                 await self.db.execute(select(PriceHistoryRecord).where(PriceHistoryRecord.product_id == prod.id))
             ).scalars().all()
             if recs:
-                used_catalog_benchmark = True
                 if avg_30d is None:
                     avg_30d = _r2(sum((r.avg_30d_price for r in recs), Decimal("0")) / len(recs))
+                    used_catalog_benchmark = True
                 if low_90d is None:
                     low_90d = min(r.low_90d_price for r in recs)
+                    used_catalog_benchmark = True
                 if mrp is None:
                     mrp = recs[0].mrp
-                latest_ts = max((r.recorded_at for r in recs if r.recorded_at is not None), default=None)
-                history_as_of = latest_ts.isoformat() if latest_ts else None
-                history_source = (
-                    f"SmartCard Seeded Catalogue Snapshot ({len(recs)} stored listings for {prod.sku}; not a live merchant feed)"
-                )
+                    used_catalog_benchmark = True
+                if used_catalog_benchmark:
+                    latest_ts = max((r.recorded_at for r in recs if r.recorded_at is not None), default=None)
+                    history_as_of = latest_ts.isoformat() if latest_ts else None
+                    history_source = (
+                        f"User-supplied benchmark supplemented with SmartCard Seeded Catalogue Snapshot ({len(recs)} stored listings for {prod.sku}; not a live merchant feed)"
+                        if used_user_benchmark
+                        else f"SmartCard Seeded Catalogue Snapshot ({len(recs)} stored listings for {prod.sku}; not a live merchant feed)"
+                    )
 
         if used_user_benchmark and used_catalog_benchmark:
             data_origin = "USER_SUPPLIED_AND_SEEDED_CATALOG"

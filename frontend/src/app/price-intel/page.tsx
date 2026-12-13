@@ -38,11 +38,14 @@ import { ApiError } from '@/lib/api/client'
 import { nextgenApi } from '@/lib/api/endpoints'
 import { formatDate, formatINR } from '@/lib/utils'
 import {
+  getHouseholdMemberKey,
   makeIdempotencyKey,
   parseNonNegativeNumber,
   parseOptionalNonNegativeNumber,
   parseOptionalPositiveNumber,
   parsePositiveNumber,
+  removeCashEntryFromBridge,
+  resolveSelectedHouseholdMember,
 } from './priceIntelHelpers'
 
 type PriceTab = 'unit_promo' | 'bundle_tax' | 'sku_region' | 'cash_bridge' | 'household'
@@ -149,7 +152,7 @@ export default function PriceHouseholdPage() {
   const [cashAmt, setCashAmt] = useState('350')
   const [cashIdempotencyKey, setCashIdempotencyKey] = useState(() => makeIdempotencyKey('cash'))
   const [cashSubmitting, setCashSubmitting] = useState(false)
-  const [cashFeedback, setCashFeedback] = useState<{ tone: 'error' | 'warning' | 'success'; text: string } | null>(null)
+  const [cashFeedback, setCashFeedback] = useState<{ tone: 'error' | 'warning' | 'success'; text: string; showRefreshRetry?: boolean } | null>(null)
 
   // 125 Shared Household Purchase Planner
   const [hhData, setHhData] = useState<Record<string, unknown> | null>(null)
@@ -162,7 +165,7 @@ export default function PriceHouseholdPage() {
   const [planItem, setPlanItem] = useState('')
   const [planMerch, setPlanMerch] = useState('Amazon India')
   const [planAmt, setPlanAmt] = useState('12000')
-  const [planMember, setPlanMember] = useState('')
+  const [planMemberKey, setPlanMemberKey] = useState('')
   const [planEstSavings, setPlanEstSavings] = useState('')
   const [planSubmitting, setPlanSubmitting] = useState(false)
   const [planFeedback, setPlanFeedback] = useState<{ tone: 'error' | 'success'; text: string } | null>(null)
@@ -178,11 +181,11 @@ export default function PriceHouseholdPage() {
 
   useEffect(() => {
     if (!householdMembers.length) return
-    const names = householdMembers.map((m) => String(m.display_name))
-    if (!planMember || !names.includes(planMember)) {
-      setPlanMember(names[0])
+    const keys = householdMembers.map((m, idx) => getHouseholdMemberKey(m, idx))
+    if (!planMemberKey || !keys.includes(planMemberKey)) {
+      setPlanMemberKey(keys[0])
     }
-  }, [householdMembers, planMember])
+  }, [householdMembers, planMemberKey])
 
   const loadProducts = (q = skuSearch, reg = regionFilter) =>
     run('products', (signal) => nextgenApi.productMatch(q.trim() || undefined, reg.trim() || undefined, signal), setSkuRes, () => setSkuRes(null))
@@ -400,7 +403,8 @@ export default function PriceHouseholdPage() {
       } catch {
         setCashFeedback({
           tone: 'warning',
-          text: 'Cash entry was saved, but the summary could not refresh right now. Click Retry to reload.',
+          text: 'Cash entry was saved, but the summary could not refresh right now.',
+          showRefreshRetry: true,
         })
       }
     } catch (error) {
@@ -412,17 +416,39 @@ export default function PriceHouseholdPage() {
     }
   }
 
+  const refreshBridgeOnly = async () => {
+    try {
+      const refreshed = await nextgenApi.cashDigitalBridge()
+      setBridgeData(refreshed)
+      setCashFeedback({ tone: 'success', text: 'Cash vs digital summary refreshed.' })
+    } catch (error) {
+      const info = describeActionError(error, 'Still unable to refresh the summary. Please try again.')
+      if (info.auth) setAuthNeeded(true)
+      setCashFeedback({ tone: 'warning', text: info.message, showRefreshRetry: true })
+    }
+  }
+
   const deleteCash = async (id: string) => {
     setCashFeedback(null)
     try {
       await nextgenApi.deleteCashExpense(id)
-      const refreshed = await nextgenApi.cashDigitalBridge()
-      setBridgeData(refreshed)
-      setCashFeedback({ tone: 'success', text: 'Cash spend entry removed.' })
     } catch (error) {
       const info = describeActionError(error, 'Could not remove cash entry. Please try again.')
       if (info.auth) setAuthNeeded(true)
       setCashFeedback({ tone: 'error', text: info.message })
+      return
+    }
+    setBridgeData((prev) => removeCashEntryFromBridge(prev, id))
+    try {
+      const refreshed = await nextgenApi.cashDigitalBridge()
+      setBridgeData(refreshed)
+      setCashFeedback({ tone: 'success', text: 'Cash spend entry removed.' })
+    } catch {
+      setCashFeedback({
+        tone: 'warning',
+        text: 'Cash spend entry was removed, but the summary could not refresh right now.',
+        showRefreshRetry: true,
+      })
     }
   }
 
@@ -478,13 +504,11 @@ export default function PriceHouseholdPage() {
       setPlanFeedback({ tone: 'error', text: estSav.error })
       return
     }
-    if (!planMember.trim()) {
+    const selected = resolveSelectedHouseholdMember(householdMembers, planMemberKey)
+    if (!selected.member || !selected.displayName.trim()) {
       setPlanFeedback({ tone: 'error', text: 'Select an assigned household member.' })
       return
     }
-
-    const matchedMember = householdMembers.find((m) => String(m.display_name) === planMember)
-    const memberId = matchedMember?.id ? String(matchedMember.id) : undefined
 
     setPlanSubmitting(true)
     try {
@@ -493,11 +517,9 @@ export default function PriceHouseholdPage() {
           item_name: planItem.trim(),
           target_merchant: planMerch.trim(),
           estimated_amount: amt.value,
-          assigned_member_name: planMember,
-          assigned_member_id: memberId,
-          recommended_rail: matchedMember?.preferred_payment_summary
-            ? String(matchedMember.preferred_payment_summary)
-            : 'Best Household Card / UPI',
+          assigned_member_name: selected.displayName,
+          assigned_member_id: selected.memberId,
+          recommended_rail: selected.recommendedRail,
           estimated_savings: estSav.value,
         })
         return nextgenApi.getHousehold()
@@ -956,10 +978,10 @@ export default function PriceHouseholdPage() {
               {cashSubmitting ? 'Saving…' : 'Add Cash Spend Entry'}
             </Button>
             {cashFeedback && (
-              <p
+              <div
                 role={cashFeedback.tone === 'error' ? 'alert' : 'status'}
                 className={
-                  'text-xs rounded-xl px-3 py-2 inset-panel ' +
+                  'text-xs rounded-xl px-3 py-2 inset-panel flex items-center justify-between gap-2 ' +
                   (cashFeedback.tone === 'error'
                     ? 'text-red-600 dark:text-red-400'
                     : cashFeedback.tone === 'warning'
@@ -967,8 +989,13 @@ export default function PriceHouseholdPage() {
                     : 'text-emerald-600 dark:text-emerald-400')
                 }
               >
-                {cashFeedback.text}
-              </p>
+                <span>{cashFeedback.text}</span>
+                {cashFeedback.showRefreshRetry && (
+                  <Button size="sm" variant="outline" onClick={() => void refreshBridgeOnly()}>
+                    Refresh summary
+                  </Button>
+                )}
+              </div>
             )}
           </Card>
 
@@ -1105,12 +1132,20 @@ export default function PriceHouseholdPage() {
                   <Input placeholder="Planned Item" value={planItem} onChange={(e) => setPlanItem(e.target.value)} />
                   <Input placeholder="Merchant" value={planMerch} onChange={(e) => setPlanMerch(e.target.value)} />
                   <Input placeholder="Amount (₹)" type="number" min="0.01" step="any" value={planAmt} onChange={(e) => setPlanAmt(e.target.value)} />
-                  <Select label="Assigned Member" value={planMember} onChange={(e) => setPlanMember(e.target.value)}>
-                    {householdMembers.map((m, idx) => (
-                      <option key={String(m.id ?? `opt-${idx}`)} value={String(m.display_name)}>
-                        {String(m.display_name)} ({String(m.role)})
-                      </option>
-                    ))}
+                  <Select label="Assigned Member" value={planMemberKey} onChange={(e) => setPlanMemberKey(e.target.value)}>
+                    {householdMembers.map((m, idx) => {
+                      const memberKey = getHouseholdMemberKey(m, idx)
+                      const nameCount = householdMembers.filter((other) => String(other.display_name) === String(m.display_name)).length
+                      const label =
+                        nameCount > 1 && m.preferred_payment_summary
+                          ? `${String(m.display_name)} (${String(m.role)} · ${String(m.preferred_payment_summary)})`
+                          : `${String(m.display_name)} (${String(m.role)})`
+                      return (
+                        <option key={memberKey} value={memberKey}>
+                          {label}
+                        </option>
+                      )
+                    })}
                   </Select>
                   <div className="col-span-2">
                     <Input

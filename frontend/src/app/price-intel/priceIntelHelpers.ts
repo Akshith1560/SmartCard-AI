@@ -61,3 +61,56 @@ export function makeIdempotencyKey(prefix = 'cash'): string {
   }
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
 }
+
+export const UNINITIALIZED_OWNER_KEY = '__owner__'
+
+export function getHouseholdMemberKey(member: Record<string, unknown>, index: number): string {
+  const id = member.id != null ? String(member.id).trim() : ''
+  if (id) return id
+  if (String(member.role || '').toUpperCase() === 'OWNER') return UNINITIALIZED_OWNER_KEY
+  return `__member_${index}__`
+}
+
+export function resolveSelectedHouseholdMember(
+  members: Record<string, unknown>[],
+  selectedKey: string
+): {
+  member: Record<string, unknown> | undefined
+  memberId: string | undefined
+  displayName: string
+  recommendedRail: string
+} {
+  const member = members.find((m, idx) => getHouseholdMemberKey(m, idx) === selectedKey)
+  const rawId = member?.id != null ? String(member.id).trim() : ''
+  return {
+    member,
+    memberId: rawId || undefined,
+    displayName: member ? String(member.display_name || '') : '',
+    recommendedRail: member?.preferred_payment_summary
+      ? String(member.preferred_payment_summary)
+      : 'Best Household Card / UPI',
+  }
+}
+
+export function removeCashEntryFromBridge(
+  bridgeData: Record<string, unknown> | null,
+  deletedId: string
+): Record<string, unknown> | null {
+  if (!bridgeData) return null
+  const entries = ((bridgeData.cash_entries as Record<string, unknown>[]) || []).filter(
+    (entry) => String(entry.id) !== deletedId
+  )
+  const cashSpent = entries.reduce((sum, entry) => sum + (Number(entry.amount) || 0), 0)
+  const digitalSpent = Number(bridgeData.digital_spent_inr) || 0
+  const combined = cashSpent + digitalSpent
+  const digitalShare = combined > 0 ? Math.round((digitalSpent / combined) * 1000) / 10 : 0
+  const cashShare = combined > 0 ? Math.round((cashSpent / combined) * 1000) / 10 : 0
+  return {
+    ...bridgeData,
+    cash_entries: entries,
+    cash_spent_inr: Math.round(cashSpent * 100) / 100,
+    combined_total_inr: Math.round(combined * 100) / 100,
+    digital_share_pct: digitalShare,
+    cash_share_pct: cashShare,
+  }
+}
