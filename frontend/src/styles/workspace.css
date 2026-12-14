@@ -352,7 +352,7 @@ html:is(.high-contrast,.reduced-transparency) :is(.smart-spatial-sidebar,.smart-
   opacity: .85; transition: opacity 220ms ease;
 }
 .lg-range-thumb::before { background: radial-gradient(18px 12px at 32% 14%, rgb(255 255 255 / .85), transparent 70%), linear-gradient(180deg, rgb(255 255 255 / .35), transparent 55%); opacity: 1; }
-.dark :is(.liquid-surface,.studio-light)::before { opacity: .6; }
+.dark :is(.liquid-surface,.studio-light)::before { opacity: .34; }
 /* Buttons on solid colour: light is a top sheen plus a pointer specular, nothing heavier. */
 .studio-light { overflow: hidden; }
 .studio-light > * { position: relative; z-index: 1; }
@@ -465,7 +465,7 @@ html:is(.high-contrast,.reduced-transparency) :is(.liquid-surface,.studio-light,
 .smart-spatial-header.liquid-surface[data-size="large"] { --lens-fill: rgb(248 251 255 / .98); }
 .dark :is(.liquid-header,.smart-spatial-header).liquid-surface[data-size="large"] { --lens-fill: rgb(17 22 31 / .98); }
 .dark .workspace-ambient-light { visibility: visible; background: radial-gradient(ellipse, rgb(56 189 248 / .24), rgb(168 85 247 / .16) 48%, transparent 72%); }
-.dark .liquid-surface::before, .dark .studio-light::before { opacity: .25; }
+/* Dark specular opacity unified above at 0.34 for consistent light/dark rim balance. */
 
 /* A cool rim stays visible against the light canvas while the bevel catches white light. */
 @media (prefers-contrast: no-preference) and (forced-colors: none) {
@@ -507,6 +507,30 @@ html:is(.high-contrast,.reduced-transparency) :is(.liquid-surface,.studio-light,
     0 0 0 0.5px rgba(125, 211, 252, 0.18),
     0 16px 38px -12px rgba(0, 0, 0, 0.72),
     0 0 22px -10px rgba(56, 189, 248, 0.22);
+}
+html:is(.high-contrast,.reduced-transparency) .apple-glass-header-rim,
+html.dark:is(.high-contrast,.reduced-transparency) .apple-glass-header-rim {
+  border: 1px solid rgb(var(--separator) / .64) !important;
+  box-shadow: 0 4px 14px -6px var(--glass-shadow) !important;
+  background-color: rgb(var(--bg-surface)) !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html.high-contrast .apple-glass-header-rim,
+html.dark.high-contrast .apple-glass-header-rim {
+  border-color: rgb(var(--text-primary) / .55) !important;
+}
+@media (prefers-contrast: more), (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .apple-glass-header-rim,
+  .dark .apple-glass-header-rim {
+    border: 1px solid rgb(var(--separator) / .64) !important;
+    box-shadow: 0 4px 14px -6px var(--glass-shadow) !important;
+    background-color: rgb(var(--bg-surface)) !important;
+    background-image: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
 }
 
 /* Interactive 3D Hero Stage & Holographic Card Utilities */
