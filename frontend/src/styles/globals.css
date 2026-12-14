@@ -23,7 +23,7 @@
   --accent-primary: 0 113 227;       /* #0071E3 Cupertino Blue */
   --accent-indigo: 88 86 214;        /* #5856D6 systemIndigo */
   --accent-green: 27 158 62;         /* high-contrast green on light */
-  --accent-orange: 201 106 0;        /* high-contrast amber on light */
+  --accent-orange: 178 89 0;         /* WCAG AA >= 4.5:1 amber on light */
   --accent-red: 215 0 21;            /* high-contrast red on light */
 
   /* Hairlines & Materials */

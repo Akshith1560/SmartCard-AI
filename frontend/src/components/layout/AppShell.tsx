@@ -233,6 +233,12 @@ export function AppShell({
 
   return (
     <div className="min-h-screen shell-underlay relative isolate text-[rgb(var(--text-primary))] flex flex-col">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:inline-flex focus:min-h-[44px] focus:items-center focus:rounded-full focus:bg-[rgb(var(--accent-primary))] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:shadow-lg focus:outline-none"
+      >
+        Skip to main content
+      </a>
       <AppleGlobalNav mobileTitle={title} onMobileMenuClick={() => setMobileMoreOpen(true)} />
       <div className="flex-1 flex min-w-0">
       {/* Main Content Canvas */}
@@ -345,7 +351,7 @@ export function AppShell({
         </div>
         </div>
 
-        <main className="relative z-10 flex-1 w-full min-w-0 py-4 sm:py-6"
+        <main id="main-content" tabIndex={-1} className="relative z-10 flex-1 w-full min-w-0 py-4 sm:py-6 focus:outline-none"
           onPointerMove={event => {
             if (reduceMotion || event.pointerType !== 'mouse' || !ambientLight.current) return
             ambientLight.current.style.transform = `translate3d(${event.clientX - 192}px, ${event.clientY - 192}px, 0)`
@@ -386,7 +392,7 @@ export function AppShell({
       {/* Apple iOS 26 Liquid Glass Floating Mobile Dock + Detached Orb */}
       <nav
         aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-3 inset-x-3 z-40 flex items-center gap-2.5 max-w-[460px] mx-auto safe-pb pointer-events-none"
+        className="md:hidden fixed bottom-3 inset-x-2 min-[380px]:inset-x-3 z-40 flex items-center gap-1.5 min-[380px]:gap-2.5 max-w-[460px] mx-auto safe-pb pointer-events-none"
       >
         <LiquidSurface size="compact" fluid className="smart-spatial-dock rounded-full p-1 grid grid-cols-4 flex-1 min-w-0 pointer-events-auto">
           {MOBILE_TABS.map((tab) => {
@@ -413,7 +419,7 @@ export function AppShell({
         <LiquidSurface as="button" type="button" size="compact" fluid
           onClick={() => setQuickJumpOpen(true)}
           aria-label="Quick search"
-          className="smart-spatial-dock w-12 h-12 rounded-full flex items-center justify-center text-[rgb(var(--text-primary))] shadow-card focus-ring shrink-0 pointer-events-auto"
+          className="smart-spatial-dock w-11 h-11 min-[380px]:w-12 min-[380px]:h-12 rounded-full flex items-center justify-center text-[rgb(var(--text-primary))] shadow-card focus-ring shrink-0 pointer-events-auto"
         >
           <SmartSymbol name="search" mode="hierarchical" className="w-[21px] h-[21px]" />
         </LiquidSurface>
@@ -421,7 +427,7 @@ export function AppShell({
           onClick={() => setMobileMoreOpen(true)}
           aria-label="All workspaces"
           aria-expanded={mobileMoreOpen}
-          className="smart-spatial-dock w-12 h-12 rounded-full flex items-center justify-center text-[rgb(var(--text-primary))] shadow-card focus-ring shrink-0 pointer-events-auto"
+          className="smart-spatial-dock w-11 h-11 min-[380px]:w-12 min-[380px]:h-12 rounded-full flex items-center justify-center text-[rgb(var(--text-primary))] shadow-card focus-ring shrink-0 pointer-events-auto"
         >
           <SmartSymbol name="workspaces" mode="hierarchical" className="w-[21px] h-[21px]" />
         </LiquidSurface>
@@ -441,9 +447,19 @@ export function AppShell({
           <div className="relative">
             <Search className="w-4 h-4 text-[rgb(var(--text-tertiary))] absolute left-3.5 top-3.5" aria-hidden="true" />
             <input
+              type="search"
               autoFocus
+              aria-label="Search SmartCard screens and workspaces"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && filteredRoutes.length > 0) {
+                  e.preventDefault()
+                  setQuickJumpOpen(false)
+                  setSearchQuery('')
+                  router.push(filteredRoutes[0].href)
+                }
+              }}
               placeholder="Search Smart Pay, EMI, Vault, AI Agents, Privacy…"
               className="w-full min-h-[44px] rounded-[12px] control-border bg-[rgb(var(--bg-surface))] pl-10 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/25 focus:border-primary-600 dark:focus:border-primary-500"
             />
