@@ -2,6 +2,7 @@
 
 import React, { useCallback, useRef } from 'react'
 import { motion, useMotionTemplate, useMotionValue, useReducedMotion, useSpring } from 'framer-motion'
+import { computeSpatialTiltAngles } from '@/lib/motion'
 
 interface InteractiveTiltCardProps {
   children: React.ReactNode
@@ -34,14 +35,18 @@ export function InteractiveTiltCard({
 
   const onPointerMove = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
-      if (prefersReducedMotion || !ref.current) return
-      const rect = ref.current.getBoundingClientRect()
-      const px = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width))
-      const py = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height))
-      rawRy.set((px - 0.5) * maxTilt * 2)
-      rawRx.set((0.5 - py) * maxTilt * 2)
-      rawGx.set(px * 100)
-      rawGy.set(py * 100)
+      if (prefersReducedMotion || e.pointerType === 'touch' || !ref.current) return
+      const sample = computeSpatialTiltAngles(
+        e.clientX,
+        e.clientY,
+        ref.current.getBoundingClientRect(),
+        maxTilt
+      )
+      if (!sample) return
+      rawRy.set(sample.rotateY)
+      rawRx.set(sample.rotateX)
+      rawGx.set(sample.glareX)
+      rawGy.set(sample.glareY)
       rawOpacity.set(1)
     },
     [prefersReducedMotion, maxTilt, rawRx, rawRy, rawGx, rawGy, rawOpacity]
