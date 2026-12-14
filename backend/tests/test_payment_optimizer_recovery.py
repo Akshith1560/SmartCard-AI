@@ -6,6 +6,9 @@ from uuid import uuid4
 
 import pytest
 
+from pydantic import ValidationError
+
+from app.api.v1.endpoints.payment_intel import FailureRecoveryRequest
 from app.models.payment_methods import PaymentMethodType
 from app.services.intelligence.payment_intel import PaymentIntelligenceService
 
@@ -64,3 +67,61 @@ async def test_no_saved_backup_does_not_generate_generic_rails():
     )
     assert result["safe_alternatives"] == []
     service.rec_engine.calculate_for_purchase.assert_not_awaited()
+
+
+def recovery_payload(merchant="Local Store", **overrides):
+    return {
+        "failure_reason": "GATEWAY_DECLINE",
+        "failed_method_label": "Old UPI",
+        "merchant_name": merchant,
+        "amount": "1000.25",
+        "amount_debited": True,
+        **overrides,
+    }
+
+
+@pytest.mark.parametrize("merchant", ["   ", "", "x" * 256])
+def test_recovery_rejects_invalid_merchant(merchant):
+    with pytest.raises(ValidationError):
+        FailureRecoveryRequest(**recovery_payload(merchant))
+
+
+@pytest.mark.parametrize("field", ["failure_reason", "failed_method_label"])
+def test_recovery_rejects_whitespace_only_required_fields(field):
+    with pytest.raises(ValidationError):
+        FailureRecoveryRequest(**recovery_payload(**{field: "   "}))
+
+
+def test_recovery_trims_merchant_and_preserves_decimal():
+    request = FailureRecoveryRequest(**recovery_payload("  Local Store  "))
+    assert request.merchant_name == "Local Store"
+    assert request.amount == Decimal("1000.25")
+    assert request.amount_debited is True
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("merchant", ["  Local Store  ", "BigBasket"])
+async def test_recovery_http_forwards_selected_merchant(client, monkeypatch, merchant):
+    diagnose = AsyncMock(return_value={"safe_alternatives": []})
+    monkeypatch.setattr(PaymentIntelligenceService, "diagnose_and_recover", diagnose)
+    response = await client.post(
+        "/api/v1/intelligence/payment/failure-recovery",
+        json=recovery_payload(merchant),
+    )
+    assert response.status_code == 200
+    assert diagnose.await_count == 1
+    assert diagnose.await_args.kwargs["merchant_name"] == merchant.strip()
+    assert diagnose.await_args.kwargs["amount"] == Decimal("1000.25")
+    assert diagnose.await_args.kwargs["amount_debited"] is True
+
+
+@pytest.mark.asyncio
+async def test_recovery_http_rejects_blank_merchant_before_service(client, monkeypatch):
+    diagnose = AsyncMock()
+    monkeypatch.setattr(PaymentIntelligenceService, "diagnose_and_recover", diagnose)
+    response = await client.post(
+        "/api/v1/intelligence/payment/failure-recovery",
+        json=recovery_payload("   "),
+    )
+    assert response.status_code == 422
+    diagnose.assert_not_awaited()

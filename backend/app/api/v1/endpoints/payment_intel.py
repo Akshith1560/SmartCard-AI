@@ -3,7 +3,7 @@ from decimal import Decimal
 from typing import Optional
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -35,6 +35,11 @@ class FailureRecoveryRequest(BaseModel):
     merchant_name: str = Field(min_length=1, max_length=255)
     amount: Decimal = Field(gt=Decimal("0"))
     amount_debited: bool = False
+
+    @field_validator("merchant_name", "failed_method_label", "failure_reason", mode="before")
+    @classmethod
+    def trim_recovery_text(cls, value):
+        return value.strip() if isinstance(value, str) else value
 
 
 class CurrencyTrapRequest(BaseModel):
