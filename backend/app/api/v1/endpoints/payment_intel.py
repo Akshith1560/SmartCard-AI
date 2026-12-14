@@ -98,6 +98,7 @@ async def recover_failure(
         amount=payload.amount,
         user_methods=methods,
         amount_debited=payload.amount_debited,
+        is_minor=is_user_minor(current_user.date_of_birth) if current_user else False,
     )
 
 

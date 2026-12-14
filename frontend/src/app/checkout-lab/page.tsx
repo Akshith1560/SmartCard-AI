@@ -59,6 +59,8 @@ export default function CheckoutLabPage() {
   const [failAmt, setFailAmt] = useState('15000')
   const [debited, setDebited] = useState(true)
   const [recRes, setRecRes] = useState<Record<string, unknown> | null>(null)
+  const recoveryRequest = useRef(0)
+  const invalidateRecovery = () => { recoveryRequest.current++; setRecRes(null) }
 
   // Currency / DCC Trap (75)
   const [fxAmt, setFxAmt] = useState('150')
@@ -114,10 +116,14 @@ export default function CheckoutLabPage() {
   const { states, run } = usePanelRequests()
   const visited = useRef(new Set<TabKey>())
   const runAcceptance = () => run('acceptance', () => paymentIntelApi.acceptancePredict(accMerch), setAccRes, () => setAccRes(null))
-  const runRecovery = () => run('recovery', () => paymentIntelApi.failureRecovery({
-    failure_reason: failCode, failed_method_label: failMethod, merchant_name: 'Amazon India',
-    amount: Number(failAmt), amount_debited: debited,
-  }), setRecRes, () => setRecRes(null))
+  const runRecovery = () => {
+    const request = ++recoveryRequest.current
+    return run('recovery', () => paymentIntelApi.failureRecovery({
+      failure_reason: failCode, failed_method_label: failMethod, merchant_name: 'Amazon India',
+      amount: Number(failAmt), amount_debited: debited,
+    }), (result) => { if (request === recoveryRequest.current) setRecRes(result) },
+    () => { if (request === recoveryRequest.current) setRecRes(null) })
+  }
   const runFx = () => run('fx', () => paymentIntelApi.currencyTrap({
     foreign_amount: Number(fxAmt), foreign_currency: fxCur, card_fx_markup_pct: Number(fxMarkup),
   }), setFxRes, () => setFxRes(null))
@@ -273,19 +279,19 @@ export default function CheckoutLabPage() {
         <div className="grid lg:grid-cols-12 gap-6">
           <Card className="lg:col-span-5 space-y-4">
             <h2 className="text-base font-bold">Failed Transaction Details</h2>
-            <Select label="Failure Symptom" value={failCode} onChange={(e) => setFailCode(e.target.value)}>
+            <Select label="Failure Symptom" value={failCode} onChange={(e) => { invalidateRecovery(); setFailCode(e.target.value) }}>
               <option value="3DS_TIMEOUT">3D-Secure OTP Timeout</option>
               <option value="UPI_BANK_SERVER_DOWN">UPI Bank Server Down</option>
               <option value="DAILY_LIMIT_EXCEEDED">Daily UPI / Card Limit Exceeded</option>
               <option value="INTL_TXN_DISABLED">International Txn Disabled</option>
               <option value="GATEWAY_DECLINE">Gateway / Network Decline</option>
             </Select>
-            <Input label="Failed Payment Method" value={failMethod} onChange={(e) => setFailMethod(e.target.value)} />
-            <Input label="Attempted Amount (₹)" type="number" value={failAmt} onChange={(e) => setFailAmt(e.target.value)} />
+            <Input label="Failed Payment Method" value={failMethod} onChange={(e) => { invalidateRecovery(); setFailMethod(e.target.value) }} />
+            <Input label="Attempted Amount (₹)" type="number" value={failAmt} onChange={(e) => { invalidateRecovery(); setFailAmt(e.target.value) }} />
             <div className="rounded-[12px] hairline-border bg-[rgb(var(--bg-surface-sub))] px-3.5 py-1">
-              <Switch label="Money was debited / SMS received" checked={debited} onCheckedChange={setDebited} />
+              <Switch label="Money was debited / SMS received" checked={debited} onCheckedChange={(value) => { invalidateRecovery(); setDebited(value) }} />
             </div>
-            <Button onClick={runRecovery} className="w-full">Diagnose & Suggest Safe Backup</Button>
+            <Button onClick={runRecovery} className="w-full">Check Payment Status</Button>
           </Card>
 
           <Card className="lg:col-span-7 space-y-4">
@@ -301,8 +307,11 @@ export default function CheckoutLabPage() {
                   {((recRes.safety_steps as string[]) || []).map((s, i) => <li key={i}>{s}</li>)}
                 </ul>
                 <div className="space-y-2 pt-2">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Safest Alternative Methods</p>
-                  {((recRes.safe_alternatives as Record<string, unknown>[]) || []).map((alt, i) => (
+                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Conditional Alternative Methods</p>
+                  {(debited || !((recRes.safe_alternatives as Record<string, unknown>[]) || []).length) && (
+                    <p className="text-xs text-slate-500" role="status">{debited ? 'Alternatives withheld until the original debit is resolved.' : 'No eligible saved alternative identified. Verify the original transaction first.'}</p>
+                  )}
+                  {!debited && ((recRes.safe_alternatives as Record<string, unknown>[]) || []).map((alt, i) => (
                     <div key={i} className="rounded-xl bg-slate-50 dark:bg-zinc-950/60 p-3 flex items-center justify-between text-xs">
                       <div>
                         <p className="font-bold">#{String(alt.rank)} {String(alt.rail_label)}</p>
