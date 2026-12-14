@@ -17,6 +17,7 @@ import os
 import re
 import time
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Any, Optional
 from urllib.parse import urlparse
@@ -1032,6 +1033,48 @@ class MultiModelRouter:
             notes="Runtime provider configuration (no seeded DB row required).",
         )
 
+    async def get_daily_spend_inr(self) -> Decimal:
+        """Compute today's (UTC) cumulative INR spend across successful external AI invocations."""
+        day_start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+        res = await self.db.execute(
+            select(AIModelInvocation.total_tokens, AIModelConfig.cost_per_1k_tokens_inr)
+            .join(AIModelConfig, AIModelInvocation.model_config_id == AIModelConfig.id)
+            .where(
+                AIModelInvocation.created_at >= day_start,
+                AIModelInvocation.success == True,  # noqa: E712
+                AIModelInvocation.provider != "mock",
+                AIModelInvocation.total_tokens.is_not(None),
+                AIModelInvocation.total_tokens > 0,
+            )
+        )
+        total = Decimal("0.0000")
+        for tokens, cost_per_1k in res.all():
+            if tokens and cost_per_1k and cost_per_1k > 0:
+                total += (Decimal(int(tokens)) / Decimal("1000")) * Decimal(str(cost_per_1k))
+        return total.quantize(Decimal("0.0001"))
+
+    async def check_budget_status(self, cfg: AIModelConfig) -> dict[str, Any]:
+        """Check whether invoking `cfg` is permitted under settings.AI_DAILY_BUDGET_INR."""
+        raw_budget = Decimal(str(settings.AI_DAILY_BUDGET_INR or 0))
+        model_cost = Decimal(str(cfg.cost_per_1k_tokens_inr or 0))
+        if raw_budget <= 0 or model_cost <= 0:
+            return {
+                "enforced": False,
+                "exceeded": False,
+                "budget_inr": raw_budget,
+                "spent_today_inr": Decimal("0.0000"),
+                "remaining_inr": raw_budget,
+            }
+        spent = await self.get_daily_spend_inr()
+        remaining = max(Decimal("0.0000"), raw_budget - spent)
+        return {
+            "enforced": True,
+            "exceeded": spent >= raw_budget,
+            "budget_inr": raw_budget,
+            "spent_today_inr": spent,
+            "remaining_inr": remaining,
+        }
+
     async def select_candidates(
         self,
         complexity: str = "LOW",
@@ -1190,6 +1233,21 @@ class MultiModelRouter:
                     "provider": cfg.provider,
                     "model_id": cfg.model_id,
                     "outcome": err_cat,
+                })
+                continue
+
+            budget_status = await self.check_budget_status(cfg)
+            if budget_status["exceeded"]:
+                last_error_category = "BUDGET_EXCEEDED"
+                fallback_used = True
+                fallback_reason = (
+                    f"Daily AI budget ₹{budget_status['budget_inr']:.2f} exhausted "
+                    f"(spent ₹{budget_status['spent_today_inr']:.4f} today)"
+                )
+                attempt_log.append({
+                    "provider": cfg.provider,
+                    "model_id": cfg.model_id,
+                    "outcome": "BUDGET_EXCEEDED",
                 })
                 continue
 
