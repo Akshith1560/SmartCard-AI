@@ -321,13 +321,21 @@ async def test_quick_pin_full_lifecycle_status_lockout_change_and_removal(client
 
 
 @pytest.mark.asyncio
-async def test_totp_encrypted_at_rest_and_enforced_across_login_endpoints(client: AsyncClient):
+async def test_totp_encrypted_at_rest_and_enforced_across_login_endpoints(
+    client: AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+):
     import time
     from sqlalchemy import select
     from app.api.v1.endpoints.auth_methods import _generate_totp_code
     from app.core.security import ENCRYPTED_SECRET_PREFIX
     from app.db.base import AsyncSessionLocal
     from app.models.auth_methods import UserTotp
+
+    # Freeze time.time() at the midpoint of the current 30s TOTP step so enable,
+    # login, replay detection, and disable cannot straddle a :00/:30 boundary.
+    fixed_now = float((int(time.time()) // 30) * 30 + 15)
+    monkeypatch.setattr(time, "time", lambda: fixed_now)
 
     reg = await client.post(
         "/api/v1/auth/register",
