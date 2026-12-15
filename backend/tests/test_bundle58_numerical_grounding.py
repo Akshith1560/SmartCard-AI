@@ -3,7 +3,6 @@ import pytest
 from unittest.mock import AsyncMock
 
 from app.core.config import settings
-from app.db.base import AsyncSessionLocal, create_all_tables
 from app.services.ai.router import (
     MultiModelRouter,
     extract_inr_figures,
@@ -55,7 +54,7 @@ def test_bundle58_allows_non_financial_educational_reply_without_inr():
 
 
 @pytest.mark.asyncio
-async def test_bundle58_router_rejects_hallucinated_llm_percentage_and_reports_exact_figure(monkeypatch):
+async def test_bundle58_router_rejects_hallucinated_llm_percentage_and_reports_exact_figure(monkeypatch, db_session):
     class _HallucinatingClient:
         async def __aenter__(self):
             return self
@@ -81,19 +80,18 @@ async def test_bundle58_router_rejects_hallucinated_llm_percentage_and_reports_e
     monkeypatch.setattr(settings, "GEMINI_API_KEY", "AIzaSyTestKey1234567890")
     monkeypatch.setattr(httpx, "AsyncClient", lambda *a, **kw: _HallucinatingClient())
 
-    await create_all_tables()
-    async with AsyncSessionLocal() as db:
-        router = MultiModelRouter(db)
-        monkeypatch.setattr(router, "list_models", AsyncMock(return_value=[]))
-        res = await router.route_and_generate(
-            agent_name="test_agent",
-            user_prompt="Summarize my benefit",
-            grounded_facts="Verified net benefit is ₹500.00 (5% cashback).",
-            complexity="MEDIUM",
-            preferred_provider="google",
-            allow_fallback=False,
-            persist_telemetry=False,
-        )
+    db = db_session
+    router = MultiModelRouter(db)
+    monkeypatch.setattr(router, "list_models", AsyncMock(return_value=[]))
+    res = await router.route_and_generate(
+        agent_name="test_agent",
+        user_prompt="Summarize my benefit",
+        grounded_facts="Verified net benefit is ₹500.00 (5% cashback).",
+        complexity="MEDIUM",
+        preferred_provider="google",
+        allow_fallback=False,
+        persist_telemetry=False,
+    )
 
     assert res.success is False
     assert res.is_generative_ai is False

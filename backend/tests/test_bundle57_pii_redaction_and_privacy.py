@@ -3,7 +3,6 @@ import pytest
 from unittest.mock import AsyncMock
 
 from app.core.config import Settings, settings
-from app.db.base import AsyncSessionLocal, create_all_tables
 from app.services.ai.router import MultiModelRouter, inspect_and_redact_pii
 
 
@@ -78,7 +77,7 @@ def test_bundle57_production_safety_blocks_disabled_pii_redaction():
 
 
 @pytest.mark.asyncio
-async def test_bundle57_production_router_enforces_pii_redaction_even_if_flag_false(monkeypatch):
+async def test_bundle57_production_router_enforces_pii_redaction_even_if_flag_false(monkeypatch, db_session):
     captured = {}
 
     class _FakeClient:
@@ -104,19 +103,18 @@ async def test_bundle57_production_router_enforces_pii_redaction_even_if_flag_fa
     monkeypatch.setattr(settings, "GEMINI_API_KEY", "AIzaSyTestKey1234567890")
     monkeypatch.setattr(httpx, "AsyncClient", lambda *a, **kw: _FakeClient())
 
-    await create_all_tables()
-    async with AsyncSessionLocal() as db:
-        router = MultiModelRouter(db)
-        monkeypatch.setattr(router, "list_models", AsyncMock(return_value=[]))
-        res = await router.route_and_generate(
-            agent_name="test_agent",
-            user_prompt="My PAN ABCDE1234F and CVV 991 for ₹500.00",
-            grounded_facts="Verified net benefit is ₹500.00.",
-            complexity="MEDIUM",
-            preferred_provider="google",
-            allow_fallback=False,
-            persist_telemetry=False,
-        )
+    db = db_session
+    router = MultiModelRouter(db)
+    monkeypatch.setattr(router, "list_models", AsyncMock(return_value=[]))
+    res = await router.route_and_generate(
+        agent_name="test_agent",
+        user_prompt="My PAN ABCDE1234F and CVV 991 for ₹500.00",
+        grounded_facts="Verified net benefit is ₹500.00.",
+        complexity="MEDIUM",
+        preferred_provider="google",
+        allow_fallback=False,
+        persist_telemetry=False,
+    )
 
     assert res.success is True
     assert res.pii_redacted is True
