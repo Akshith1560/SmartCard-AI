@@ -9,6 +9,7 @@ import { ConnectionStatusBanner } from '@/components/layout/ConnectionStatusBann
 import { useSpatialQualityStore } from '@/lib/stores/spatialQualityStore'
 import { startAdaptiveRenderingEngine } from '@/lib/performance/adaptiveRendering'
 import { startInstantNavigationEngine } from '@/lib/performance/instantNavigation'
+import { hydrateAccessibilitySurfacePreferences } from '@/lib/liquidGlass'
 
 function PerformanceEngines() {
   const router = useRouter()
@@ -27,12 +28,7 @@ function PerformanceEngines() {
 
 export function Providers({ children }: { children: React.ReactNode }) {
   useEffect(() => {
-    try {
-      const reduced = window.localStorage.getItem('smartcard-reduced-transparency') === 'true'
-      document.documentElement.classList.toggle('reduced-transparency', reduced)
-    } catch {
-      // Ignore storage access errors when running in restricted contexts.
-    }
+    hydrateAccessibilitySurfacePreferences()
     useSpatialQualityStore.getState().hydrate()
   }, [])
 

@@ -20,6 +20,11 @@ import {
   useSpatialQualityStore,
   type SpatialQualityMode,
 } from '@/lib/stores/spatialQualityStore'
+import {
+  HIGH_CONTRAST_STORAGE_KEY,
+  REDUCED_TRANSPARENCY_STORAGE_KEY,
+  setAccessibilitySurfacePreference,
+} from '@/lib/liquidGlass'
 
 const WIDGET_OPTIONS = [
   ['savings_summary', 'Monthly Savings Metric Cards'],
@@ -112,29 +117,29 @@ export default function SettingsPage() {
   }, [spatialHydrated, hydrateSpatial])
 
   useEffect(() => {
-    let savedPref = false
+    let savedReducedTransparency = false
+    let savedHighContrast = false
     try {
-      savedPref = window.localStorage.getItem('smartcard-reduced-transparency') === 'true'
+      savedReducedTransparency =
+        window.localStorage.getItem(REDUCED_TRANSPARENCY_STORAGE_KEY) === 'true'
+      savedHighContrast = window.localStorage.getItem(HIGH_CONTRAST_STORAGE_KEY) === 'true'
     } catch {
-      // OS transparency preference still applies
+      // OS transparency and contrast preferences still apply
     }
-    setReducedTransparency(savedPref)
+    setReducedTransparency(savedReducedTransparency)
+    if (savedHighContrast) setHighContrast(true)
     setTransparencyPreferenceLoaded(true)
   }, [])
 
   useEffect(() => {
     if (!transparencyPreferenceLoaded) return
-    document.documentElement.classList.toggle('reduced-transparency', reducedTransparency)
-    try {
-      window.localStorage.setItem('smartcard-reduced-transparency', String(reducedTransparency))
-    } catch {
-      // In-memory preference remains active
-    }
+    setAccessibilitySurfacePreference('reduced-transparency', reducedTransparency)
   }, [reducedTransparency, transparencyPreferenceLoaded])
 
   useEffect(() => {
-    document.documentElement.classList.toggle('high-contrast', highContrast)
-  }, [highContrast])
+    if (!transparencyPreferenceLoaded) return
+    setAccessibilitySurfacePreference('high-contrast', highContrast)
+  }, [highContrast, transparencyPreferenceLoaded])
 
   useEffect(() => {
     if (!getStoredToken()) return

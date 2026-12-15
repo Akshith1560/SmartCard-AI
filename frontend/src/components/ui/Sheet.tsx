@@ -47,9 +47,9 @@ export function Sheet({ open, onOpenChange, title, description, children, footer
             </div>
             <Dialog.Close
               aria-label="Close modal"
-              className="min-w-[36px] min-h-[36px] shrink-0 rounded-full inline-flex items-center justify-center bg-black/5 dark:bg-white/10 text-[rgb(var(--text-secondary))] hover:text-[rgb(var(--text-primary))] focus-ring transition-colors"
+              className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] shrink-0 rounded-full inline-flex items-center justify-center bg-black/5 dark:bg-white/10 text-[rgb(var(--text-secondary))] hover:text-[rgb(var(--text-primary))] focus-ring transition-colors"
             >
-              <X className="w-4 h-4" />
+              <X className="w-4 h-4" aria-hidden="true" />
             </Dialog.Close>
           </div>
           <div className="overflow-y-auto overscroll-contain pt-3 pb-2 min-h-0 flex-1 pr-0.5">

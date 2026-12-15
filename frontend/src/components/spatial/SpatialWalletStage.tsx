@@ -146,10 +146,18 @@ export function SpatialWalletStage({
 
   return (
     <div className="w-full space-y-2.5">
-      <div className="relative w-full min-h-[210px] sm:min-h-[240px] flex items-center justify-center rounded-[22px] bg-black/15 border border-white/15 overflow-hidden">
+      <div
+        data-spatial-renderer={effectiveTier === 'off' ? '2.5d-fallback' : 'webgl2'}
+        className="relative w-full min-h-[210px] sm:min-h-[240px] flex items-center justify-center rounded-[22px] bg-black/15 border border-white/15 overflow-hidden"
+      >
         {effectiveTier === 'off' ? (
           <div className="w-full py-2">
-            <WalletArtwork />
+            <WalletArtwork
+              label={palette.label}
+              subtitle={palette.subtitle}
+              last4={palette.last4}
+              network={palette.network}
+            />
           </div>
         ) : (
           <SpatialCardCanvas
