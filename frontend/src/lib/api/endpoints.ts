@@ -167,10 +167,11 @@ export const paymentIntelApi = {
       method: 'POST',
       body: JSON.stringify({ merchant_name }),
     }),
-  failureRecovery: (body: Record<string, unknown>) =>
+  failureRecovery: (body: Record<string, unknown>, signal?: AbortSignal) =>
     apiRequest<Record<string, unknown>>('/intelligence/payment/failure-recovery', {
       method: 'POST',
       body: JSON.stringify(body),
+      signal,
     }),
   currencyTrap: (body: Record<string, unknown>) =>
     apiRequest<Record<string, unknown>>('/intelligence/payment/currency-trap', {

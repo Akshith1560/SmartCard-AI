@@ -247,13 +247,27 @@ class PaymentIntelligenceService:
         amount: Decimal,
         user_methods: list[PaymentMethod],
         amount_debited: bool = False,
+        is_minor: bool = False,
     ) -> dict:
         code = failure_reason.upper().strip()
+        if amount_debited:
+            return {
+                "failure_code": code,
+                "failed_method": failed_method_label,
+                "probable_cause": "Debit reported; the payment outcome has not been verified.",
+                "duplicate_charge_risk": "HIGH — DO NOT RETRY YET",
+                "safety_steps": [
+                    "Do not attempt another payment while the original debit is unresolved.",
+                    "Check the original transaction with the merchant and your bank or payment provider.",
+                    "Wait until the original transaction is confirmed unsuccessful and the debit is resolved before considering another payment.",
+                ],
+                "safe_alternatives": [],
+            }
         diagnosis_map = {
             "UPI_BANK_SERVER_DOWN": (
                 "NPCI / Remitter bank UPI node experienced temporary downtime.",
                 "MEDIUM" if amount_debited else "LOW",
-                "Wait 15 minutes and verify bank SMS/passbook before retrying UPI; switch to a Debit/Credit card or alternate bank UPI handle.",
+                "Check the original transaction with the bank and merchant before considering any alternative.",
             ),
             "3DS_TIMEOUT": (
                 "ACS 3D-Secure OTP verification timed out or gateway session expired.",
@@ -263,17 +277,17 @@ class PaymentIntelligenceService:
             "DAILY_LIMIT_EXCEEDED": (
                 "Transaction exceeded NPCI UPI ₹1,00,000 daily cap (or ₹5,000 first-24h new-device limit) / card domestic online limit.",
                 "LOW",
-                "Switch to Credit Card, Net Banking, or enable higher domestic e-commerce limit inside your banking app.",
+                "Confirm the applicable transaction limit with your payment provider before considering another eligible method.",
             ),
             "INTL_TXN_DISABLED": (
                 "RBI tokenisation / international & contactless card controls are disabled by default on Indian cards.",
                 "LOW",
-                "Enable International Online Transactions temporarily in bank app, or switch to a zero-forex / enabled card.",
+                "Confirm transaction eligibility and payment controls with your bank before considering another method.",
             ),
             "GATEWAY_DECLINE": (
                 "Payment aggregator declined due to network mismatch (e.g. Amex/Diners unsupported) or merchant fraud filter.",
                 "MEDIUM" if amount_debited else "LOW",
-                "Switch to Visa/Mastercard or UPI which have highest aggregator acceptance.",
+                "Confirm the merchant accepts an eligible alternative and verify the original transaction outcome first.",
             ),
         }
 
@@ -286,40 +300,48 @@ class PaymentIntelligenceService:
             ),
         )
 
-        # Recommend safest backup excluding the failed method
+        # Do not invent a backup rail or treat an alternate rail as proof of safety.
+        failed_label = failed_method_label.strip().casefold()
         backups = [
             pm for pm in user_methods
-            if (pm.nickname or pm.type.value).lower() != failed_method_label.lower()
+            if pm.is_active
+            and failed_label not in {pm.type.value.casefold(), (pm.nickname or "").strip().casefold()}
         ]
-        recs = await self.rec_engine.calculate_for_purchase(
-            amount=amount,
-            user_payment_methods=backups,
-            merchant_name_raw=merchant_name,
-        )
-        safe_alternatives = [
-            {
-                "rank": idx + 1,
-                "rail_label": r.rail_label,
-                "net_benefit": float(r.net_benefit),
-                "final_payable": float(r.final_payable_amount),
-                "why_safe": (
-                    "Independent payment rail reduces duplicate-retry conflict"
-                    if not failed_method_label.lower().startswith(r.rail_label[:3].lower())
-                    else "Alternate issuer rail"
-                ),
-            }
-            for idx, r in enumerate(recs[:3])
-        ]
+        safe_alternatives = []
+        if backups:
+            recs = await self.rec_engine.calculate_for_purchase(
+                amount=amount,
+                user_payment_methods=backups,
+                merchant_name_raw=merchant_name,
+                is_minor=is_minor,
+            )
+            allowed_ids = {pm.id for pm in backups}
+            seen_ids = set()
+            for r in recs:
+                if r.payment_method is None or r.payment_method.id not in allowed_ids:
+                    continue
+                if r.payment_method.id in seen_ids:
+                    continue
+                seen_ids.add(r.payment_method.id)
+                safe_alternatives.append({
+                    "rank": len(safe_alternatives) + 1,
+                    "rail_label": r.rail_label,
+                    "net_benefit": float(r.net_benefit),
+                    "final_payable": float(r.final_payable_amount),
+                    "why_safe": "Conditional alternative only; verify the original payment failed and merchant acceptance before retrying.",
+                })
+                if len(safe_alternatives) == 3:
+                    break
 
         return {
             "failure_code": code,
             "failed_method": failed_method_label,
             "probable_cause": cause,
-            "duplicate_charge_risk": "HIGH — DO NOT RETRY YET (reconcile debit reversal within T+1–T+5 business days)" if amount_debited else dup_risk,
+            "duplicate_charge_risk": dup_risk,
             "safety_steps": [
                 safety_advice,
                 "Confirm SMS/statement shows no 'Pending/Authorised' debit before paying again.",
-                "RBI auto-reversal TAT: T+1 day for failed UPI/IMPS; T+5 days for failed card POS/e-com.",
+                "If the outcome is unclear, contact the payment provider and merchant; do not retry solely because a different method is available.",
             ],
             "safe_alternatives": safe_alternatives,
         }
