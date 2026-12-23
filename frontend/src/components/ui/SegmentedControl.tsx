@@ -78,7 +78,6 @@ export function SegmentedControl<T extends string>({
   const [gliding, setGliding] = React.useState(false)
   const [needsScroll, setNeedsScroll] = React.useState(false)
   const [trackSize, setTrackSize] = React.useState<{ width: number; height: number }>({ width: 0, height: 0 })
-  const [needsScroll, setNeedsScroll] = React.useState(false)
 
   const signature = options.map((o) => o.value + ':' + o.label).join('|')
 
