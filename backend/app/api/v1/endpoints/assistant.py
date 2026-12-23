@@ -12,12 +12,19 @@ from app.models.payment_methods import PaymentMethod
 from app.models.users import User
 from app.schemas.schemas import AssistantChatRequest, AssistantChatResponse
 from app.services.ai.assistant import SmartPaymentAssistant
+from app.services.ai.identity import assistant_capabilities
 from app.api.v1.endpoints.recommendations import _serialize_recommendation
 from app.models.merchants import Merchant
 from app.models.offers import Offer
 from app.models.recommendations import PurchaseQuery, Recommendation
 
 router = APIRouter(prefix="/assistant", tags=["AI Payment Assistant"])
+
+
+@router.get("/capabilities")
+async def get_assistant_capabilities():
+    # Non-sensitive readiness flags only; do not probe providers or reveal keys.
+    return assistant_capabilities()
 
 
 @router.post("/chat", response_model=AssistantChatResponse)

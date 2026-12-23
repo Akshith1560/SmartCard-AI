@@ -135,3 +135,67 @@ async def test_screenshot_product_question_returns_shopping_guidance(client, mon
     assert "Reference price" not in data["reply"]
     assert "can't establish the best phone available today" in data["reply"]
     assert data["knowledge"]["sources"]
+
+
+@pytest.mark.parametrize("question", [
+    "Tell Me About Yourself", "Who are you?", "Introduce yourself",
+    "What can you do?", "Are you Gemini?", "What is SmartCard AI?",
+    "Please describe yourself.", "How do you work?", "What are your limitations?",
+    "Who created you?", "Can you browse the internet?"
+])
+@pytest.mark.asyncio
+async def test_first_party_questions_never_search(client, monkeypatch, question):
+    async def fail(*args, **kwargs):
+        raise AssertionError("Identity must not call external services or the payment engine")
+    monkeypatch.setattr("app.services.ai.assistant.public_lookup", fail)
+    monkeypatch.setattr("app.services.ai.assistant.search_products", fail)
+    monkeypatch.setattr("app.services.ai.router.MultiModelRouter.route_and_generate", fail)
+    monkeypatch.setattr("app.services.recommendation.engine.RecommendationEngine.calculate_for_purchase", fail)
+    r = await client.post("/api/v1/assistant/chat", json={
+        "message": question, "allow_public_lookup": True, "use_connected_ai": True,
+    })
+    assert r.status_code == 200
+    data = r.json()
+    assert data["intent"] == "assistant_identity"
+    assert "SmartCard AI" in data["reply"]
+    assert data["knowledge"]["mode"] == "first_party"
+    assert data["knowledge"]["sources"] == []
+    assert data["recommendations"] is None
+
+
+def test_identity_not_title_search():
+    from app.services.ai.identity import first_party_reply
+    assert first_party_reply("Tell me about the film Tell Me About Yourself") is None
+    assert first_party_reply("Who are you in the movie?") is None
+    assert first_party_reply("What is my name?")[1] == "privacy"
+    assert first_party_reply("Thanks!")[1] == "conversation"
+
+
+@pytest.mark.asyncio
+async def test_capabilities_no_credentials_or_live_probe(client, monkeypatch):
+    from app.core.config import settings
+    monkeypatch.setattr(settings, "ASSISTANT_ENABLE_GENERATIVE", False)
+    monkeypatch.setattr(settings, "ASSISTANT_SHOPPING_SEARCH_ENABLED", False)
+    monkeypatch.setattr(settings, "SERPAPI_API_KEY", "synthetic-not-a-real-key")
+    r = await client.get("/api/v1/assistant/capabilities")
+    assert r.status_code == 200
+    assert r.json() == {"connected_ai_configured": False, "shopping_search_configured": False,
+                        "public_reference_available": True}
+    assert "synthetic" not in r.text
+
+
+def test_assistant_provider_override_and_daily_limit(monkeypatch):
+    from app.services.ai import identity
+    from app.core.config import settings
+    monkeypatch.setattr(settings, "AI_PROVIDER", "mock")
+    monkeypatch.setattr(settings, "ASSISTANT_GENERATIVE_PROVIDER", "google")
+    monkeypatch.setattr(settings, "ASSISTANT_ENABLE_GENERATIVE", True)
+    monkeypatch.setattr(settings, "ASSISTANT_GENERATIVE_DAILY_REQUESTS", 1)
+    monkeypatch.setattr(settings, "GEMINI_API_KEY", "synthetic-not-a-real-key")
+    monkeypatch.setattr(identity, "_generation_day", "")
+    monkeypatch.setattr(identity, "_generation_count", 0)
+    assert identity.assistant_provider() == "google"
+    assert identity.assistant_capabilities()["connected_ai_configured"]
+    assert identity.reserve_generation()
+    assert not identity.reserve_generation()
+    assert settings.AI_PROVIDER == "mock"
