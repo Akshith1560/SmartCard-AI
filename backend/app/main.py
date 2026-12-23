@@ -1,3 +1,5 @@
+import asyncio
+import logging
 import os
 from contextlib import asynccontextmanager
 
@@ -5,6 +7,7 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -24,6 +27,21 @@ def _should_bootstrap_db() -> bool:
     return bool(settings.AUTO_BOOTSTRAP_DB)
 
 
+logger = logging.getLogger(__name__)
+
+
+async def _run_background_offer_sync() -> None:
+    """Sync verified live offers after startup so cold wakes serve /health immediately."""
+    try:
+        async with AsyncSessionLocal() as session:
+            await sync_live_verified_offers(session)
+            await session.commit()
+    except asyncio.CancelledError:
+        raise
+    except Exception as exc:  # pragma: no cover - defensive background guard
+        logger.warning("Background live-offer sync skipped: %s", exc)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings.validate_production_safety()
@@ -32,13 +50,16 @@ async def lifespan(app: FastAPI):
         async with AsyncSessionLocal() as session:
             await seed_if_empty(session)
             await session.commit()
+    sync_task = asyncio.create_task(_run_background_offer_sync())
     try:
-        async with AsyncSessionLocal() as session:
-            await sync_live_verified_offers(session)
-            await session.commit()
-    except Exception:
-        pass
-    yield
+        yield
+    finally:
+        if not sync_task.done():
+            sync_task.cancel()
+            try:
+                await sync_task
+            except asyncio.CancelledError:
+                pass
 
 
 app = FastAPI(
@@ -58,6 +79,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.add_middleware(SecurityAndRateLimitMiddleware)
+app.add_middleware(GZipMiddleware, minimum_size=512, compresslevel=5)
 
 
 @app.exception_handler(RequestValidationError)
@@ -73,8 +95,18 @@ app.include_router(api_v1_router, prefix="/api/v1")
 
 @app.get("/health", tags=["Health"])
 async def health_check():
-    git_sha = os.getenv("GIT_SHA") or os.getenv("RAILWAY_GIT_COMMIT_SHA") or "dev"
-    build_id = os.getenv("BUILD_ID") or os.getenv("RAILWAY_DEPLOYMENT_ID") or "local"
+    git_sha = (
+        os.getenv("GIT_SHA")
+        or os.getenv("RAILWAY_GIT_COMMIT_SHA")
+        or os.getenv("RENDER_GIT_COMMIT")
+        or "dev"
+    )
+    build_id = (
+        os.getenv("BUILD_ID")
+        or os.getenv("RAILWAY_DEPLOYMENT_ID")
+        or os.getenv("RENDER_SERVICE_ID")
+        or "local"
+    )
     return {
         "status": "healthy",
         "service": settings.APP_NAME,

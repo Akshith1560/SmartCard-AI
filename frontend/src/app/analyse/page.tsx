@@ -20,9 +20,8 @@ import { Select } from '@/components/ui/Select'
 import { Badge } from '@/components/ui/Badge'
 import { SegmentedControl } from '@/components/ui/SegmentedControl'
 import { RecommendationCard } from '@/components/ui/RecommendationCard'
-import { EmptyState, LoadingSkeleton } from '@/components/ui/LoadingSkeleton'
+import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton'
 import { assistantApi } from '@/lib/api/endpoints'
-import { AssistantMessage } from '@/components/ui/AssistantMessage'
 import { useRecommendationStore } from '@/lib/stores/recommendationStore'
 import type { RecommendationResult } from '@/lib/types'
 import { formatINR } from '@/lib/utils'
@@ -34,7 +33,6 @@ interface ChatMsg {
   role: 'user' | 'assistant'
   content: string
   recs?: RecommendationResult[]
-  knowledge?: { mode: string; retrieved_at: string; sources: { title: string; url: string; kind: string; verified_at?: string | null; retrieved_at?: string | null }[] }
 }
 
 export default function AnalysePage() {
@@ -72,7 +70,7 @@ export default function AnalysePage() {
     {
       role: 'assistant',
       content:
-        'Ask about a purchase, follow up with another merchant, or explore financial concepts. Enable public knowledge lookup for broader educational topics. Payment calculations stay deterministic.',
+        'Hi! Ask me how to pay for any purchase—e.g. "Which card should I use for ₹25,000 on Amazon?" or "Is UPI better than my debit card for ₹1,500 groceries?". Every number comes straight from our deterministic engine.',
     },
   ])
 
@@ -92,7 +90,7 @@ export default function AnalysePage() {
 
   const handleChat = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!chatInput.trim() || chatLoading) return
+    if (!chatInput.trim()) return
     const text = chatInput.trim()
     setChatInput('')
     const updated: ChatMsg[] = [...messages, { role: 'user', content: text }]
@@ -108,7 +106,7 @@ export default function AnalysePage() {
       )
       setMessages([
         ...updated,
-        { role: 'assistant', content: resp.reply, recs: resp.recommendations || undefined, knowledge: resp.knowledge },
+        { role: 'assistant', content: resp.reply, recs: resp.recommendations || undefined },
       ])
     } catch {
       setMessages([...updated, {
@@ -222,11 +220,66 @@ export default function AnalysePage() {
 
             {submitted && error && <Card role="alert">{error}</Card>}
             {!isLoading && !currentResult && !(submitted && error) && (
-              <EmptyState
-                title="Ready to Optimise"
-                description="Submit a purchase amount and merchant to rank every payment method by real net savings after caps, fees, GST, and point realisability."
-                icon={<Sparkles className="w-6 h-6 text-primary-600 dark:text-primary-400" />}
-              />
+              <Card className="space-y-5">
+                <div className="flex items-start gap-3">
+                  <div className="w-10 h-10 rounded-[14px] bg-primary-500/12 flex items-center justify-center shrink-0">
+                    <Sparkles className="w-5 h-5 text-primary-600 dark:text-primary-400" aria-hidden="true" />
+                  </div>
+                  <div className="space-y-1">
+                    <h2 className="text-headline">Ready to Optimise Your Checkout</h2>
+                    <p className="text-xs text-[rgb(var(--text-secondary))] leading-relaxed">
+                      Submit a purchase amount and merchant to rank every eligible card, UPI rail, and wallet by real net rupees saved.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid sm:grid-cols-3 gap-3 text-xs">
+                  <div className="rounded-[12px] hairline-border bg-[rgb(var(--bg-surface-sub))] p-3 space-y-1">
+                    <p className="font-semibold text-[rgb(var(--text-primary))]">Cap &amp; Exclusion Audit</p>
+                    <p className="text-[11px] text-[rgb(var(--text-secondary))]">Enforces minimum spends, per-order caps &amp; merchant MCC exclusions.</p>
+                  </div>
+                  <div className="rounded-[12px] hairline-border bg-[rgb(var(--bg-surface-sub))] p-3 space-y-1">
+                    <p className="font-semibold text-[rgb(var(--text-primary))]">Fees + 18% GST</p>
+                    <p className="text-[11px] text-[rgb(var(--text-secondary))]">Deducts surcharges, forex markups &amp; GST from headline discounts.</p>
+                  </div>
+                  <div className="rounded-[12px] hairline-border bg-[rgb(var(--bg-surface-sub))] p-3 space-y-1">
+                    <p className="font-semibold text-[rgb(var(--text-primary))]">Realisable Value</p>
+                    <p className="text-[11px] text-[rgb(var(--text-secondary))]">Values points conservatively so instant savings beat inflated claims.</p>
+                  </div>
+                </div>
+
+                <div className="space-y-2 pt-1 border-t border-black/[0.06] dark:border-white/[0.08]">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[rgb(var(--text-tertiary))]">
+                    Try a Quick Scenario
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {[
+                      { label: 'Amazon ₹25,000 Electronics', amount: '25000', merchant: 'Amazon India', cat: 'ELECTRONICS' },
+                      { label: 'Swiggy ₹1,200 Food', amount: '1200', merchant: 'Swiggy', cat: 'FOOD' },
+                      { label: 'MakeMyTrip ₹18,000 Travel', amount: '18000', merchant: 'MakeMyTrip', cat: 'TRAVEL' },
+                    ].map((preset) => (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        onClick={() => {
+                          setAmount(preset.amount)
+                          setMerchantName(preset.merchant)
+                          setCategory(preset.cat)
+                          setSubmitted(true)
+                          void runQuery({
+                            amount: Number(preset.amount),
+                            merchant_name: preset.merchant,
+                            category: preset.cat,
+                          })
+                        }}
+                        className="min-h-[36px] px-3 py-1.5 rounded-full hairline-border bg-[rgb(var(--bg-surface-sub))] hover:bg-primary-50/80 dark:hover:bg-primary-500/15 text-xs font-medium text-[rgb(var(--text-primary))] transition-colors focus-ring cursor-pointer"
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </Card>
             )}
 
             {!isLoading && currentResult && (
@@ -309,7 +362,7 @@ export default function AnalysePage() {
               <div>
                 <p className="text-sm font-semibold">Conversational Payment Assistant</p>
                 <p className="text-[11px] text-[rgb(var(--text-secondary))]">
-                  Fresh catalog reads · Context-aware · Source-labelled
+                  Deterministic numbers · Never fabricates financial figures
                 </p>
               </div>
             </div>
@@ -353,16 +406,8 @@ export default function AnalysePage() {
                       : 'bg-[rgb(var(--bg-surface-sub))] hairline-border text-[rgb(var(--text-primary))] rounded-bl-md'
                   }`}
                 >
-                  {msg.role === 'assistant' ? <AssistantMessage content={msg.content} /> : msg.content}
+                  {msg.content}
                 </div>
-                {msg.knowledge && (
-                  <div className="mt-2 max-w-[85%] space-y-1 text-xs text-[rgb(var(--text-secondary))]">
-                    <p>{msg.knowledge.mode.replace(/_/g, ' ')} · {new Date(msg.knowledge.retrieved_at).toLocaleTimeString()}</p>
-                    {msg.knowledge.sources.map((source, index) => (
-                      <p key={index} className="break-words"><a href={source.url} target="_blank" rel="noopener noreferrer" className="underline">{source.title}</a>{source.verified_at ? ' · catalog verification ' + source.verified_at.slice(0, 10) : source.retrieved_at ? ' · retrieved ' + new Date(source.retrieved_at).toLocaleTimeString() : ''}</p>
-                    ))}
-                  </div>
-                )}
                 {msg.recs && msg.recs[0] && (
                   <div className="mt-3 w-full">
                     <RecommendationCard
@@ -383,8 +428,7 @@ export default function AnalysePage() {
             <input
               value={chatInput}
               onChange={(e) => setChatInput(e.target.value)}
-              maxLength={2000}
-              placeholder="Ask a purchase, follow-up or public knowledge question…"
+              placeholder="Ask e.g. 'Which card for ₹12,000 flight on MakeMyTrip?'"
               className="flex-1 min-h-[44px] rounded-[12px] hairline-border bg-[rgb(var(--bg-surface))] px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/25 focus:border-primary-600"
             />
             <Button type="submit" isLoading={chatLoading} leftIcon={<Send className="w-4 h-4" aria-hidden="true" />}>

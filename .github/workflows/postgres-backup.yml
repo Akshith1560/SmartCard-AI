@@ -42,6 +42,8 @@ jobs:
           echo "BACKUP_TS=$TS" >> "$GITHUB_ENV"
           mkdir -p "$RUNNER_TEMP/backups"
           docker run --rm -i \
+            --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp \
             -e DATABASE_PUBLIC_URL \
             -v "$RUNNER_TEMP/backups:/backups" \
             postgres:18-alpine \
@@ -51,7 +53,9 @@ jobs:
                 postgres://*|postgresql://*) ;;
                 *) echo "::error::DATABASE_PUBLIC_URL must be a postgres:// or postgresql:// URI." >&2; exit 1 ;;
               esac
+              umask 077
               pg_dump -d "$DB_URL" -Fc -Z 9 -f "/backups/smartcard_pg18_${0}.dump"
+              chmod 600 "/backups/smartcard_pg18_${0}.dump"
               pg_restore --list "/backups/smartcard_pg18_${0}.dump" > /dev/null
             ' "$TS"
           test -s "$RUNNER_TEMP/backups/smartcard_pg18_${TS}.dump"
@@ -69,7 +73,7 @@ jobs:
             --s2k-mode 3 --s2k-digest-algo SHA512 --s2k-count 65011712 \
             --passphrase-fd 0 \
             -o "$ENC" "$DUMP"
-          shred -u "$DUMP" || rm -f "$DUMP"
+          shred -u "$DUMP"
           (cd "$RUNNER_TEMP/backups" && sha256sum "smartcard_pg18_${BACKUP_TS}.dump.gpg" > "smartcard_pg18_${BACKUP_TS}.dump.gpg.sha256")
           (cd "$RUNNER_TEMP/backups" && sha256sum -c "smartcard_pg18_${BACKUP_TS}.dump.gpg.sha256")
           ls -lh "$ENC" "${ENC}.sha256"
@@ -113,7 +117,7 @@ jobs:
       - name: Upload verified encrypted backup artifact (90-day GFS retention ceiling)
         id: upload-artifact
         if: ${{ env.HAS_S3_BUCKET != 'true' && env.HAS_BACKUP_REPO != 'true' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: smartcard-pg18-backup-${{ env.BACKUP_TS }}
           path: |
@@ -128,19 +132,34 @@ jobs:
           NEW_ARTIFACT_ID: ${{ steps.upload-artifact.outputs.artifact-id }}
         run: |
           set -euo pipefail
-          ARTIFACTS_JSON=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/artifacts?per_page=100" | jq -s '[.[].artifacts[] | select((.name | startswith("smartcard-pg18-backup-")) and (.expired == false))]')
+          ARTIFACTS_JSON="[]"
+          for attempt in 1 2 3; do
+            ARTIFACTS_JSON=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/artifacts?per_page=100" | jq -s '[.[].artifacts[] | select((.name | startswith("smartcard-pg18-backup-")) and (.expired == false))]')
+            if printf '%s' "$ARTIFACTS_JSON" | jq -e --argjson nid "$NEW_ARTIFACT_ID" 'any(.[]; .id == $nid)' >/dev/null; then
+              break
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              sleep 3
+            fi
+          done
           python3 - "$NEW_ARTIFACT_ID" "$ARTIFACTS_JSON" << 'PYEOF'
-          import json, subprocess, sys
+          import json, os, subprocess, sys
           from datetime import datetime, timezone
 
           new_id = int(sys.argv[1])
           items = json.loads(sys.argv[2])
-          # Sort newest first
-          items.sort(key=lambda x: x["created_at"], reverse=True)
+          # Deduplicate by artifact ID and ensure newly uploaded artifact is counted even if API listing lags
+          by_id = {int(it["id"]): it for it in items}
+          if new_id not in by_id:
+              by_id[new_id] = {
+                  "id": new_id,
+                  "created_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+              }
+          items = sorted(by_id.values(), key=lambda x: x["created_at"], reverse=True)
 
           # Never prune if fewer than 2 backups exist (always preserve last known-good recovery point)
           if len(items) < 2:
-              print("Preserving all backups (fewer than 2 artifacts exist).")
+              print(f"GFS retention: total={len(items)}, keeping={len(items)}, pruning=0 (fewer than 2 artifacts exist)")
               sys.exit(0)
 
           keep = {new_id}
@@ -165,11 +184,14 @@ jobs:
                   months.add(m_key)
                   keep.add(int(it["id"]))
 
+          all_ids = {int(it["id"]) for it in items}
+          keep &= all_ids
           to_delete = [int(it["id"]) for it in items if int(it["id"]) not in keep]
+          assert len(keep) + len(to_delete) == len(items), "Retention accounting invariant violated"
           print(f"GFS retention: total={len(items)}, keeping={len(keep)}, pruning={len(to_delete)}")
           for aid in to_delete:
               subprocess.run(
-                  ["gh", "api", "-X", "DELETE", f"repos/{__import__('os').environ['GITHUB_REPOSITORY']}/actions/artifacts/{aid}"],
+                  ["gh", "api", "-X", "DELETE", f"repos/{os.environ['GITHUB_REPOSITORY']}/actions/artifacts/{aid}"],
                   check=True,
               )
           PYEOF

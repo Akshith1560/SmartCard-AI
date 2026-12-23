@@ -1,6 +1,7 @@
 'use client'
 
 import { create } from 'zustand'
+import { LIQUID_SURFACE_RESAMPLE_EVENT } from '@/lib/liquidGlass'
 
 export type SpatialQualityMode = 'auto' | 'off' | 'balanced' | 'high'
 export type ResolvedSpatialTier = 'off' | 'balanced' | 'high'
@@ -41,6 +42,22 @@ const DEFAULT_CAPABILITIES: SpatialCapabilities = {
   probeCompleted: false,
 }
 
+export function computeRecommendedSpatialTier(
+  caps: Pick<
+    SpatialCapabilities,
+    'webgl2Supported' | 'lowPowerHeuristic' | 'prefersReducedMotion' | 'reducedTransparency'
+  >
+): ResolvedSpatialTier {
+  if (!caps.webgl2Supported) return 'off'
+  if (caps.lowPowerHeuristic && (caps.prefersReducedMotion || caps.reducedTransparency)) {
+    return 'off'
+  }
+  if (caps.lowPowerHeuristic || caps.prefersReducedMotion || caps.reducedTransparency) {
+    return 'balanced'
+  }
+  return 'high'
+}
+
 function readStoredMode(): SpatialQualityMode {
   if (typeof window === 'undefined') return 'auto'
   try {
@@ -54,34 +71,46 @@ function readStoredMode(): SpatialQualityMode {
   return 'auto'
 }
 
-function probeSyncCapabilities(): SpatialCapabilities {
-  if (typeof window === 'undefined') return DEFAULT_CAPABILITIES
-
-  const prefersReducedMotion =
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-
-  const osReducedTransparency =
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-transparency: reduce)').matches
+function readAccessibilitySignals(): {
+  prefersReducedMotion: boolean
+  reducedTransparency: boolean
+} {
+  if (typeof window === 'undefined') {
+    return { prefersReducedMotion: false, reducedTransparency: false }
+  }
+  const mm = typeof window.matchMedia === 'function' ? window.matchMedia.bind(window) : null
+  const prefersReducedMotion = Boolean(mm?.('(prefers-reduced-motion: reduce)').matches)
+  const osReducedTransparency = Boolean(mm?.('(prefers-reduced-transparency: reduce)').matches)
 
   let savedReducedTransparency = false
   try {
-    savedReducedTransparency = window.localStorage.getItem('smartcard-reduced-transparency') === 'true'
+    savedReducedTransparency =
+      window.localStorage.getItem('smartcard-reduced-transparency') === 'true'
   } catch {
     savedReducedTransparency = false
   }
   const reducedTransparency =
     osReducedTransparency ||
     savedReducedTransparency ||
-    document.documentElement.classList.contains('reduced-transparency')
+    Boolean(
+      typeof document !== 'undefined' &&
+        document.documentElement?.classList?.contains('reduced-transparency')
+    )
 
-  const nav = navigator as Navigator & {
+  return { prefersReducedMotion, reducedTransparency }
+}
+
+function probeSyncCapabilities(): SpatialCapabilities {
+  if (typeof window === 'undefined') return DEFAULT_CAPABILITIES
+
+  const { prefersReducedMotion, reducedTransparency } = readAccessibilitySignals()
+
+  const nav = (typeof navigator !== 'undefined' ? navigator : {}) as Navigator & {
     connection?: { saveData?: boolean }
     deviceMemory?: number
   }
   const saveData = Boolean(nav.connection?.saveData)
-  const lowCores = typeof navigator.hardwareConcurrency === 'number' && navigator.hardwareConcurrency <= 2
+  const lowCores = typeof nav.hardwareConcurrency === 'number' && nav.hardwareConcurrency <= 2
   const lowMemory = typeof nav.deviceMemory === 'number' && nav.deviceMemory <= 2
   const lowPowerHeuristic = saveData || lowCores || lowMemory
 
@@ -112,14 +141,12 @@ function probeSyncCapabilities(): SpatialCapabilities {
     webglSupported = false
   }
 
-  let recommendedTier: ResolvedSpatialTier = 'off'
-  if (webgl2Supported) {
-    if (lowPowerHeuristic) {
-      recommendedTier = 'balanced'
-    } else {
-      recommendedTier = 'high'
-    }
-  }
+  const recommendedTier = computeRecommendedSpatialTier({
+    webgl2Supported,
+    lowPowerHeuristic,
+    prefersReducedMotion,
+    reducedTransparency,
+  })
 
   return {
     webgpuSupported: false,
@@ -147,13 +174,19 @@ export function resolveEffectiveSpatialTier(
   if (qualityMode === 'high') {
     return 'high'
   }
-  const baseTier = capabilities.recommendedTier === 'off' ? 'balanced' : capabilities.recommendedTier
-  if (downgradedTier === 'off') return 'off'
+  const baseTier = capabilities.recommendedTier
+  if (baseTier === 'off' || downgradedTier === 'off') return 'off'
   if (downgradedTier === 'balanced' && baseTier === 'high') return 'balanced'
   return baseTier
 }
 
 let asyncProbeStarted = false
+let preferenceListenersBound = false
+
+export function __resetSpatialProbeForTests(): void {
+  asyncProbeStarted = false
+  preferenceListenersBound = false
+}
 
 export const useSpatialQualityStore = create<SpatialQualityState>((set, get) => ({
   qualityMode: 'auto',
@@ -172,9 +205,30 @@ export const useSpatialQualityStore = create<SpatialQualityState>((set, get) => 
       hydrated: true,
     })
 
+    if (!preferenceListenersBound && typeof window.matchMedia === 'function') {
+      preferenceListenersBound = true
+      const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+      const transparencyQuery = window.matchMedia('(prefers-reduced-transparency: reduce)')
+      const syncPreferences = () => {
+        const nextSignals = readAccessibilitySignals()
+        set((state) => {
+          const nextCaps: SpatialCapabilities = {
+            ...state.capabilities,
+            prefersReducedMotion: nextSignals.prefersReducedMotion,
+            reducedTransparency: nextSignals.reducedTransparency,
+          }
+          nextCaps.recommendedTier = computeRecommendedSpatialTier(nextCaps)
+          return { capabilities: nextCaps }
+        })
+      }
+      motionQuery.addEventListener?.('change', syncPreferences)
+      transparencyQuery.addEventListener?.('change', syncPreferences)
+      window.addEventListener?.(LIQUID_SURFACE_RESAMPLE_EVENT, syncPreferences)
+    }
+
     if (!asyncProbeStarted) {
       asyncProbeStarted = true
-      const gpuNav = navigator as Navigator & {
+      const gpuNav = (typeof navigator !== 'undefined' ? navigator : {}) as Navigator & {
         gpu?: { requestAdapter?: () => Promise<unknown | null> }
       }
       if (gpuNav.gpu?.requestAdapter) {

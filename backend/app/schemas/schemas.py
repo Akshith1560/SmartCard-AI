@@ -25,11 +25,13 @@ class UserRegisterRequest(BaseModel):
     date_of_birth: Optional[date] = None
     consent_data_processing: bool = True
     consent_marketing: bool = False
+    quick_pin: Optional[str] = Field(default=None, min_length=6, max_length=6, pattern=r"^\d{6}$")
 
 
 class UserLoginRequest(BaseModel):
     email: EmailStr
     password: str
+    totp_code: Optional[str] = Field(default=None, min_length=6, max_length=8)
 
 
 class TokenResponse(BaseModel):

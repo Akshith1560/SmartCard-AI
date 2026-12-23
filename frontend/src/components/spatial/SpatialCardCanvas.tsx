@@ -728,7 +728,11 @@ export function SpatialCardCanvas({
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     dragStateRef.current = { active: true, lastX: e.clientX, lastY: e.clientY }
     setDragging(true)
-    e.currentTarget.setPointerCapture(e.pointerId)
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId)
+    } catch {
+      /* ignore unsupported or synthetic pointer capture on WebKit */
+    }
     wakeRenderRef.current?.()
   }
 
@@ -795,10 +799,19 @@ export function SpatialCardCanvas({
   }
 
   return (
-    <div className="relative w-full h-full flex items-center justify-center select-none">
+    <div
+      data-spatial-tier={tier}
+      data-reduced-motion={prefersReducedMotion ? 'true' : 'false'}
+      className="relative w-full h-full flex items-center justify-center select-none"
+    >
       {contextLost && (
         <div className="w-full py-2">
-          <WalletArtwork />
+          <WalletArtwork
+            label={palette.label}
+            subtitle={palette.subtitle}
+            last4={palette.last4}
+            network={palette.network}
+          />
         </div>
       )}
       <canvas

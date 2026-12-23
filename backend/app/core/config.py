@@ -1,6 +1,7 @@
 from pydantic import field_validator
 from pydantic_settings import BaseSettings
 from typing import Optional
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 
 DEFAULT_INSECURE_SECRET = "CHANGE-THIS-IN-PRODUCTION-USE-256-BIT-KEY"
@@ -35,7 +36,7 @@ class Settings(BaseSettings):
     PERPLEXITY_API_KEY: Optional[str] = None
     OLLAMA_BASE_URL: str = "http://localhost:11434"
     AI_PROVIDER: str = "mock"
-    AI_GEMINI_MODEL: str = "gemini-3.5-flash-lite"
+    AI_GEMINI_MODEL: str = "gemini-2.5-flash"
     AI_PII_REDACTION: bool = True
     AI_DAILY_BUDGET_INR: float = 0.0
     ASSISTANT_ENABLE_GENERATIVE: bool = False  # explicit administrator opt-in; no guarantee of free provider usage
@@ -50,6 +51,12 @@ class Settings(BaseSettings):
     FIREBASE_PROJECT_ID: Optional[str] = None
     RESEND_API_KEY: Optional[str] = None
     EMAIL_FROM: str = "SmartCard AI <noreply@smartcard.ai>"
+
+    # SMS OTP Provider (Twilio — never simulated in production unless explicitly configured)
+    SMS_PROVIDER: Optional[str] = None
+    TWILIO_ACCOUNT_SID: Optional[str] = None
+    TWILIO_AUTH_TOKEN: Optional[str] = None
+    TWILIO_FROM_NUMBER: Optional[str] = None
 
     # Social OAuth 2.0 / OIDC (auto-enabled when client ID & secret are set in Railway)
     FRONTEND_URL: str = "https://frontend-production-aaf3eef2.up.railway.app"
@@ -66,16 +73,44 @@ class Settings(BaseSettings):
     @field_validator("DATABASE_URL", mode="before")
     @classmethod
     def normalize_database_url(cls, value: str) -> str:
-        """Ensure managed PostgreSQL URLs use the asyncpg driver."""
-        if isinstance(value, str):
-            if value.startswith("postgres://"):
-                return "postgresql+asyncpg://" + value[len("postgres://") :]
-            if value.startswith("postgresql://"):
-                return "postgresql+asyncpg://" + value[len("postgresql://") :]
-        return value
+        """Ensure managed PostgreSQL URLs (Railway, Neon, Render) use asyncpg-compatible parameters."""
+        if not isinstance(value, str):
+            return value
+        normalized = value.strip()
+        if normalized.startswith("postgres://"):
+            normalized = "postgresql+asyncpg://" + normalized[len("postgres://") :]
+        elif normalized.startswith("postgresql://"):
+            normalized = "postgresql+asyncpg://" + normalized[len("postgresql://") :]
+
+        if normalized.startswith("postgresql+asyncpg://") and "?" in normalized:
+            parts = urlsplit(normalized)
+            query_items = parse_qsl(parts.query, keep_blank_values=True)
+            has_ssl = any(k.lower() == "ssl" for k, _ in query_items)
+            cleaned: list[tuple[str, str]] = []
+            for k, v in query_items:
+                kl = k.lower()
+                if kl == "channel_binding":
+                    # libpq-only parameter (e.g. Neon default URLs); asyncpg rejects it
+                    continue
+                if kl == "sslmode":
+                    if not has_ssl and v:
+                        cleaned.append(("ssl", v))
+                        has_ssl = True
+                    continue
+                cleaned.append((k, v))
+            normalized = urlunsplit(
+                (parts.scheme, parts.netloc, parts.path, urlencode(cleaned), parts.fragment)
+            )
+        return normalized
 
     def resolved_gemini_key(self) -> Optional[str]:
         return self.GEMINI_API_KEY or self.GOOGLE_AI_API_KEY
+
+    def is_email_auth_configured(self) -> bool:
+        return bool(self.RESEND_API_KEY)
+
+    def is_sms_configured(self) -> bool:
+        return bool(self.TWILIO_ACCOUNT_SID and self.TWILIO_AUTH_TOKEN and self.TWILIO_FROM_NUMBER)
 
     @field_validator("ENVIRONMENT", mode="before")
     @classmethod
@@ -102,6 +137,8 @@ class Settings(BaseSettings):
             )
         if self.DEBUG:
             raise RuntimeError("DEBUG must be disabled in production.")
+        if not self.AI_PII_REDACTION:
+            raise RuntimeError("AI_PII_REDACTION must remain enabled in production.")
         if self.DATABASE_URL.lower().startswith("sqlite"):
             raise RuntimeError("Production requires a configured persistent PostgreSQL database.")
         if not self.ALLOWED_ORIGINS or any(

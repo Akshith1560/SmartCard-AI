@@ -233,18 +233,25 @@ export function AppShell({
 
   return (
     <div className="min-h-screen shell-underlay relative isolate text-[rgb(var(--text-primary))] flex flex-col">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:inline-flex focus:min-h-[44px] focus:items-center focus:rounded-full focus:bg-[rgb(var(--accent-primary))] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:shadow-lg focus:outline-none"
+      >
+        Skip to main content
+      </a>
       <AppleGlobalNav mobileTitle={title} onMobileMenuClick={() => setMobileMoreOpen(true)} />
       <div className="flex-1 flex min-w-0">
       {/* Main Content Canvas */}
       <div className="flex-1 flex flex-col min-w-0 pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:pb-10">
         {/* Curved Floating Liquid Glass Contextual Header Pill (zero sharp rectangle or second bar) */}
-        <div className="hidden md:flex mx-auto w-[calc(100%_-_2.5rem)] max-w-6xl mt-3.5 mb-2 min-h-[62px] rounded-[20px] bg-white/78 dark:bg-[#0d1326]/80 backdrop-blur-xl border border-black/[0.07] dark:border-white/[0.10] shadow-sm px-6 py-3 items-center justify-between gap-4">
+        <div className="hidden md:block relative z-30 w-full px-3 sm:px-6 mt-3 mb-1.5">
+        <div className="flex flex-wrap lg:flex-nowrap mx-auto w-full max-w-6xl min-h-[62px] rounded-[22px] apple-glass-header-rim bg-white/82 dark:bg-[#0d1326]/84 backdrop-blur-2xl px-6 py-3 items-center justify-between gap-3 lg:gap-4">
           <div className="min-w-0 flex-1 flex items-center gap-2.5">
             <LiquidSurface as="button" type="button" size="compact" fluid
               aria-label="Open navigation menu"
               aria-expanded={mobileMoreOpen}
               onClick={() => setMobileMoreOpen(true)}
-              className="lg:hidden min-w-[36px] min-h-[36px] rounded-[11px] inline-flex items-center justify-center shrink-0 focus-ring text-[rgb(var(--text-primary))]"
+              className="lg:hidden min-w-[36px] min-h-[36px] rounded-full inline-flex items-center justify-center shrink-0 focus-ring text-[rgb(var(--text-primary))]"
             >
               <Menu className="w-4 h-4" aria-hidden="true" />
             </LiquidSurface>
@@ -289,7 +296,7 @@ export function AppShell({
               type="button"
               aria-label="Quick search navigation"
               onClick={() => setQuickJumpOpen(true)}
-              className="hidden sm:inline-flex lg:hidden min-w-[38px] min-h-[38px] rounded-[11px] border border-black/10 dark:border-white/[0.12] bg-black/[0.06] dark:bg-white/[0.08] text-black/80 dark:text-[rgb(var(--text-primary))] hover:bg-black/[0.1] dark:hover:bg-white/[0.14] items-center justify-center transition-colors focus-ring"
+              className="hidden sm:inline-flex lg:hidden min-w-[38px] min-h-[38px] rounded-full border border-black/10 dark:border-white/[0.12] bg-black/[0.06] dark:bg-white/[0.08] text-black/80 dark:text-[rgb(var(--text-primary))] hover:bg-black/[0.1] dark:hover:bg-white/[0.14] items-center justify-center transition-colors focus-ring"
             >
               <Search className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -299,7 +306,7 @@ export function AppShell({
               title="Accessibility Voice Guide"
               onClick={toggleVoiceGuide}
               className={cn(
-                'hidden sm:inline-flex min-w-[40px] min-h-[40px] rounded-[11px] items-center justify-center transition-colors focus-ring',
+                'hidden sm:inline-flex min-w-[40px] min-h-[40px] rounded-full items-center justify-center transition-colors focus-ring',
                 voiceActive
                   ? 'bg-primary-600 text-white'
                   : 'border border-black/10 dark:border-white/[0.12] bg-black/[0.06] dark:bg-white/[0.08] text-black/80 dark:text-[rgb(var(--text-primary))] hover:bg-black/[0.1] dark:hover:bg-white/[0.14]'
@@ -307,24 +314,11 @@ export function AppShell({
             >
               <SFSymbol icon={Volume2} replaceIcon={VolumeX} replaced={voiceActive} scale="small" effect="bounce" />
             </button>
-            <button
-              type="button"
-              aria-label="Toggle appearance"
-              onClick={() => {
-                setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')
-                const resample = () => window.dispatchEvent(new Event('liquid-surface-resample'))
-                window.requestAnimationFrame(() => window.requestAnimationFrame(resample))
-                window.setTimeout(resample, 380)
-              }}
-              className="min-w-[36px] min-h-[36px] sm:min-w-[40px] sm:min-h-[40px] rounded-[11px] border border-black/10 dark:border-white/[0.12] bg-black/[0.06] dark:bg-white/[0.08] text-black/80 dark:text-[rgb(var(--text-primary))] hover:bg-black/[0.1] dark:hover:bg-white/[0.14] inline-flex items-center justify-center transition-colors focus-ring"
-            >
-              <Sun className="w-4 h-4 hidden dark:block" aria-hidden="true" />
-              <Moon className="w-4 h-4 block dark:hidden" aria-hidden="true" />
-            </button>
+
             <Link
               href="/notifications"
               aria-label="Notifications"
-              className="hidden min-[420px]:inline-flex min-w-[36px] min-h-[36px] sm:min-w-[40px] sm:min-h-[40px] rounded-[11px] border border-black/10 dark:border-white/[0.12] bg-black/[0.06] dark:bg-white/[0.08] text-black/80 dark:text-[rgb(var(--text-primary))] hover:bg-black/[0.1] dark:hover:bg-white/[0.14] items-center justify-center transition-colors focus-ring"
+              className="hidden min-[420px]:inline-flex min-w-[36px] min-h-[36px] sm:min-w-[40px] sm:min-h-[40px] rounded-full border border-black/10 dark:border-white/[0.12] bg-black/[0.06] dark:bg-white/[0.08] text-black/80 dark:text-[rgb(var(--text-primary))] hover:bg-black/[0.1] dark:hover:bg-white/[0.14] items-center justify-center transition-colors focus-ring"
             >
               <SFSymbol icon={Bell} scale="small" effect="swing" />
             </Link>
@@ -336,7 +330,7 @@ export function AppShell({
                   logout()
                   router.push('/auth')
                 }}
-                className="min-w-[36px] min-h-[36px] sm:min-w-[40px] sm:min-h-[40px] rounded-[11px] border border-black/10 dark:border-white/[0.12] bg-black/[0.06] dark:bg-white/[0.08] text-black/80 dark:text-[rgb(var(--text-primary))] hover:bg-black/[0.1] dark:hover:bg-white/[0.14] inline-flex items-center justify-center transition-colors focus-ring"
+                className="min-w-[36px] min-h-[36px] sm:min-w-[40px] sm:min-h-[40px] rounded-full border border-black/10 dark:border-white/[0.12] bg-black/[0.06] dark:bg-white/[0.08] text-black/80 dark:text-[rgb(var(--text-primary))] hover:bg-black/[0.1] dark:hover:bg-white/[0.14] inline-flex items-center justify-center transition-colors focus-ring"
               >
                 <LogOut className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -346,7 +340,7 @@ export function AppShell({
                 <Link
                   href="/auth"
                   aria-label="Sign in"
-                  className="inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-[40px] text-xs font-semibold px-2.5 sm:px-3.5 rounded-[11px] bg-primary-600 dark:bg-primary-500 text-white hover:opacity-95 focus-ring whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-[40px] text-xs font-semibold px-2.5 sm:px-3.5 rounded-full bg-primary-600 dark:bg-primary-500 text-white hover:opacity-95 focus-ring whitespace-nowrap"
                 >
                   <User className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span className="hidden min-[420px]:inline">Sign In</span>
@@ -355,15 +349,16 @@ export function AppShell({
             )}
           </div>
         </div>
+        </div>
 
-        <main className="relative flex-1 w-full min-w-0 py-4 sm:py-6"
+        <main id="main-content" tabIndex={-1} className="relative z-10 flex-1 w-full min-w-0 py-4 sm:py-6 focus:outline-none"
           onPointerMove={event => {
             if (reduceMotion || event.pointerType !== 'mouse' || !ambientLight.current) return
             ambientLight.current.style.transform = `translate3d(${event.clientX - 192}px, ${event.clientY - 192}px, 0)`
           }}>
           <div aria-hidden="true" ref={ambientLight} className="workspace-ambient-light" />
           <div className="w-full min-w-0 px-3 sm:px-6">
-          <div className="md:hidden sticky top-2 z-30 mb-5 rounded-[20px] bg-white/86 dark:bg-[#0c1224]/88 backdrop-blur-2xl border border-black/[0.08] dark:border-white/[0.12] shadow-[0_8px_24px_-10px_rgba(15,23,42,0.18)] dark:shadow-[0_10px_28px_-10px_rgba(0,0,0,0.65)] px-4 py-3 flex flex-col gap-3">
+          <div className="md:hidden relative z-30 mb-4 rounded-[22px] apple-glass-header-rim bg-white/86 dark:bg-[#0c1224]/88 backdrop-blur-2xl px-4 py-3 flex flex-col gap-2.5">
               <div className="flex items-center justify-between gap-3 min-w-0">
                 <div className="min-w-0 flex-1">
                   <h1 className="text-[16px] font-semibold tracking-tight text-[rgb(var(--text-primary))] truncate">
@@ -397,7 +392,7 @@ export function AppShell({
       {/* Apple iOS 26 Liquid Glass Floating Mobile Dock + Detached Orb */}
       <nav
         aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-3 inset-x-3 z-40 flex items-center gap-2.5 max-w-[460px] mx-auto safe-pb pointer-events-none"
+        className="md:hidden fixed bottom-3 inset-x-2 min-[380px]:inset-x-3 z-40 flex items-center gap-1.5 min-[380px]:gap-2.5 max-w-[460px] mx-auto safe-pb pointer-events-none"
       >
         <LiquidSurface size="compact" fluid className="smart-spatial-dock rounded-full p-1 grid grid-cols-4 flex-1 min-w-0 pointer-events-auto">
           {MOBILE_TABS.map((tab) => {
@@ -424,7 +419,7 @@ export function AppShell({
         <LiquidSurface as="button" type="button" size="compact" fluid
           onClick={() => setQuickJumpOpen(true)}
           aria-label="Quick search"
-          className="smart-spatial-dock w-12 h-12 rounded-full flex items-center justify-center text-[rgb(var(--text-primary))] shadow-card focus-ring shrink-0 pointer-events-auto"
+          className="smart-spatial-dock w-11 h-11 min-[380px]:w-12 min-[380px]:h-12 rounded-full flex items-center justify-center text-[rgb(var(--text-primary))] shadow-card focus-ring shrink-0 pointer-events-auto"
         >
           <SmartSymbol name="search" mode="hierarchical" className="w-[21px] h-[21px]" />
         </LiquidSurface>
@@ -432,7 +427,7 @@ export function AppShell({
           onClick={() => setMobileMoreOpen(true)}
           aria-label="All workspaces"
           aria-expanded={mobileMoreOpen}
-          className="smart-spatial-dock w-12 h-12 rounded-full flex items-center justify-center text-[rgb(var(--text-primary))] shadow-card focus-ring shrink-0 pointer-events-auto"
+          className="smart-spatial-dock w-11 h-11 min-[380px]:w-12 min-[380px]:h-12 rounded-full flex items-center justify-center text-[rgb(var(--text-primary))] shadow-card focus-ring shrink-0 pointer-events-auto"
         >
           <SmartSymbol name="workspaces" mode="hierarchical" className="w-[21px] h-[21px]" />
         </LiquidSurface>
@@ -452,9 +447,19 @@ export function AppShell({
           <div className="relative">
             <Search className="w-4 h-4 text-[rgb(var(--text-tertiary))] absolute left-3.5 top-3.5" aria-hidden="true" />
             <input
+              type="search"
               autoFocus
+              aria-label="Search SmartCard screens and workspaces"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && filteredRoutes.length > 0) {
+                  e.preventDefault()
+                  setQuickJumpOpen(false)
+                  setSearchQuery('')
+                  router.push(filteredRoutes[0].href)
+                }
+              }}
               placeholder="Search Smart Pay, EMI, Vault, AI Agents, Privacy…"
               className="w-full min-h-[44px] rounded-[12px] control-border bg-[rgb(var(--bg-surface))] pl-10 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/25 focus:border-primary-600 dark:focus:border-primary-500"
             />
@@ -501,7 +506,7 @@ export function AppShell({
                 <Link
                   href="/auth"
                   onClick={() => setMobileMoreOpen(false)}
-                  className="flex-1 min-h-[40px] rounded-[11px] bg-primary-600 text-white text-xs font-semibold px-3 inline-flex items-center justify-center focus-ring"
+                  className="flex-1 min-h-[40px] rounded-full bg-primary-600 text-white text-xs font-semibold px-3 inline-flex items-center justify-center focus-ring"
                 >
                   Sign In
                 </Link>
@@ -514,7 +519,7 @@ export function AppShell({
                   logout()
                   router.push('/auth')
                 }}
-                className="flex-1 min-h-[40px] rounded-[11px] bg-danger-500/10 text-danger-600 dark:text-red-400 text-xs font-semibold px-3 focus-ring"
+                className="flex-1 min-h-[40px] rounded-full bg-danger-500/10 text-danger-600 dark:text-red-400 text-xs font-semibold px-3 focus-ring"
               >
                 Sign Out
               </button>
@@ -522,7 +527,7 @@ export function AppShell({
             <button
               type="button"
               onClick={() => setMobileMoreOpen(false)}
-              className="min-h-[40px] px-4 rounded-[11px] control-border bg-[rgb(var(--bg-surface))] text-xs font-semibold text-[rgb(var(--text-primary))] focus-ring"
+              className="min-h-[40px] px-4 rounded-full control-border bg-[rgb(var(--bg-surface))] text-xs font-semibold text-[rgb(var(--text-primary))] focus-ring"
             >
               Close Menu
             </button>

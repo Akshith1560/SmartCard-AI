@@ -17,6 +17,7 @@ import os
 import re
 import time
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Any, Optional
 from urllib.parse import urlparse
@@ -37,10 +38,19 @@ _PAN_CARD_DIGITS_RE = CARD_NUMBER_RE
 _PHONE_RE = re.compile(r"(?:\+91[-\s]?)?\b[6-9]\d{9}\b")
 _EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 _UPI_ID_RE = re.compile(
-    r"\b[A-Za-z0-9._-]{2,}@(?:okhdfcbank|okicici|okaxis|oksbi|ybl|ibl|axl|paytm|upi|apl|pingpay)\b",
+    r"\b[A-Za-z0-9._-]{2,}@(?:okhdfcbank|okicici|okaxis|oksbi|ybl|ibl|axl|paytm|ptyes|pthdfc|ptaxis|ptsbi|upi|apl|pingpay|icici|hdfcbank|sbi|axisbank|kotak|fam|jupiteraxis|sliceaxis|naviaxis|amazonpay|freecharge|postbank|barodampay|fbl)\b",
     re.IGNORECASE,
 )
-_IFSC_RE = re.compile(r"\b[A-Z]{4}0[A-Z0-9]{6}\b")
+_IFSC_RE = re.compile(r"\b[A-Z]{4}0[A-Z0-9]{6}\b", re.IGNORECASE)
+_TAX_PAN_RE = re.compile(r"\b[A-Z]{5}\d{4}[A-Z]\b")
+_AADHAAR_CUE_RE = re.compile(
+    r"\b(?:aadhaar|aadhar|uidai)\s*(?:no\.?|number|#|:)?\s*[:#-]?\s*\d{4}[\s-]?\d{4}[\s-]?\d{4}\b",
+    re.IGNORECASE,
+)
+_AUTH_SECRET_RE = re.compile(
+    r"\b(?:cvv2?|cvc2?|cid|otp|mpin|upi\s*pin|atm\s*pin|card\s*pin|pin)\s*(?:is|no\.?|code|#|:|=)?\s*[:#=-]?\s*\d{3,8}\b",
+    re.IGNORECASE,
+)
 _BANK_ACC_RE = re.compile(
     r"\b(?:account|acct|a/c)\s*(?:no\.?|number|#|:)?\s*[:#-]?\s*\d{9,18}\b",
     re.IGNORECASE,
@@ -56,7 +66,26 @@ _ADDRESS_CUE_RE = re.compile(
     r"\b(?:address|flat(?:\s*no\.?)?|street|road|sector|block|lane|pin(?:\s*code)?)\s*[:#-]?\s*[A-Za-z0-9\s,./-]{4,55}?(?=\s+(?:for\s+(?:₹|rs|inr)|₹|$)|[.;\n]|$)",
     re.IGNORECASE,
 )
-_INR_NUM_RE = re.compile(r"(?:₹|rs\.?|inr)\s*([\d,]+(?:\.\d{1,2})?)", re.IGNORECASE)
+_INR_PREFIX_RE = re.compile(
+    r"(?:₹|\brs\.?|\binr)\s*([\d,]+(?:\.\d{1,2})?)\s*(k\b|lakhs?\b|lacs?\b|l\b|crores?\b|cr\b)?",
+    re.IGNORECASE,
+)
+_INR_SUFFIX_RE = re.compile(
+    r"\b([\d,]+(?:\.\d{1,2})?)\s*(k\b|lakhs?\b|lacs?\b|crores?\b|cr\b)?\s*(?:inr|rupees?)\b",
+    re.IGNORECASE,
+)
+_PCT_RE = re.compile(r"\b(\d+(?:\.\d{1,2})?)\s*%")
+_INR_MULTIPLIERS: dict[str, Decimal] = {
+    "k": Decimal("1000"),
+    "l": Decimal("100000"),
+    "lac": Decimal("100000"),
+    "lacs": Decimal("100000"),
+    "lakh": Decimal("100000"),
+    "lakhs": Decimal("100000"),
+    "cr": Decimal("10000000"),
+    "crore": Decimal("10000000"),
+    "crores": Decimal("10000000"),
+}
 
 
 def inspect_and_redact_pii(text: str) -> dict[str, Any]:
@@ -71,19 +100,23 @@ def inspect_and_redact_pii(text: str) -> dict[str, Any]:
     cleaned = text
 
     patterns: list[tuple[str, re.Pattern[str], str]] = [
+        ("GOV_ID", _AADHAAR_CUE_RE, "[REDACTED-GOV-ID]"),
+        ("GOV_ID", _TAX_PAN_RE, "[REDACTED-GOV-ID]"),
+        ("AUTH_SECRET", _AUTH_SECRET_RE, "[REDACTED-SECRET]"),
         ("BANK_ACCOUNT", _BANK_ACC_RE, "[REDACTED-ACCOUNT]"),
+        ("PHONE", _PHONE_RE, "[REDACTED-PHONE]"),
         ("CARD_DIGITS", _PAN_CARD_DIGITS_RE, "[REDACTED-CARD-DIGITS]"),
         ("IFSC", _IFSC_RE, "[REDACTED-IFSC]"),
         ("UPI_HANDLE", _UPI_ID_RE, "[REDACTED-UPI]"),
         ("EMAIL", _EMAIL_RE, "[REDACTED-EMAIL]"),
-        ("PHONE", _PHONE_RE, "[REDACTED-PHONE]"),
         ("TRANSACTION_REF", _TXN_REF_RE, "[REDACTED-TXN-REF]"),
         ("ADDRESS", _ADDRESS_CUE_RE, "[REDACTED-ADDRESS]"),
     ]
     for label, pat, repl in patterns:
         if pat.search(cleaned):
             cleaned = pat.sub(repl, cleaned)
-            categories.append(label)
+            if label not in categories:
+                categories.append(label)
 
     def _mask_name(match: re.Match[str]) -> str:
         full = match.group(0)
@@ -108,24 +141,69 @@ def redact_pii(text: str) -> tuple[str, bool]:
 
 
 def extract_inr_figures(text: str) -> set[str]:
-    """Extract normalized rupee values cited in text for grounding invariant checks."""
+    """Extract normalized rupee values (including k/lakh/crore and trailing INR/rupees) for grounding checks."""
     out: set[str] = set()
-    for match in _INR_NUM_RE.findall(text or ""):
-        normalized = match.replace(",", "")
+    source = text or ""
+    for pat in (_INR_PREFIX_RE, _INR_SUFFIX_RE):
+        for raw_num, unit in pat.findall(source):
+            normalized = raw_num.replace(",", "")
+            try:
+                val = Decimal(normalized)
+                if unit:
+                    mult = _INR_MULTIPLIERS.get(unit.strip().lower())
+                    if mult is not None:
+                        val *= mult
+                out.add(f"{val:.2f}")
+            except Exception:
+                continue
+    return out
+
+
+def extract_percentage_figures(text: str) -> set[str]:
+    """Extract normalized percentage rates (e.g. cashback %, APR %, GST %) for grounding checks."""
+    out: set[str] = set()
+    for raw_num in _PCT_RE.findall(text or ""):
         try:
-            out.add(f"{Decimal(normalized):.2f}")
+            out.add(f"{Decimal(raw_num):.2f}")
         except Exception:
             continue
     return out
 
 
+def inspect_numeric_grounding(
+    candidate_text: str,
+    grounded_facts: str,
+    *,
+    strict_percentages: bool = False,
+) -> dict[str, Any]:
+    """
+    Audit candidate LLM narration against grounded facts for fabricated INR figures
+    or altered financial percentage rates (cashback %, APR %, GST %, discount %).
+    """
+    allowed_inr = extract_inr_figures(grounded_facts)
+    cited_inr = extract_inr_figures(candidate_text)
+    ungrounded_inr = sorted(cited_inr - allowed_inr)
+
+    allowed_pct = extract_percentage_figures(grounded_facts)
+    cited_pct = extract_percentage_figures(candidate_text)
+    # Enforce percentage grounding whenever grounded facts contain financial figures (INR or %) or strict mode is requested
+    enforce_pct = strict_percentages or bool(allowed_inr) or bool(allowed_pct)
+    ungrounded_pct = sorted(cited_pct - allowed_pct) if enforce_pct else []
+
+    return {
+        "grounded": (len(ungrounded_inr) == 0 and len(ungrounded_pct) == 0),
+        "allowed_inr": sorted(allowed_inr),
+        "cited_inr": sorted(cited_inr),
+        "ungrounded_inr": ungrounded_inr,
+        "allowed_percentages": sorted(allowed_pct),
+        "cited_percentages": sorted(cited_pct),
+        "ungrounded_percentages": ungrounded_pct,
+    }
+
+
 def verify_numeric_grounding(candidate_text: str, grounded_facts: str) -> bool:
-    """Ensure LLM narration does not introduce unverified INR amounts outside grounded facts."""
-    allowed = extract_inr_figures(grounded_facts)
-    if not allowed:
-        return True
-    cited = extract_inr_figures(candidate_text)
-    return cited.issubset(allowed)
+    """Ensure LLM narration does not introduce unverified INR amounts or altered financial percentages."""
+    return bool(inspect_numeric_grounding(candidate_text, grounded_facts)["grounded"])
 
 
 def _gemini_key() -> Optional[str]:
@@ -921,6 +999,82 @@ class MultiModelRouter:
         )
         return list(res.scalars().all())
 
+    @staticmethod
+    def _runtime_provider_config(
+        provider: str,
+        complexity: str = "MEDIUM",
+        selected_model_id: Optional[str] = None,
+    ) -> Optional[AIModelConfig]:
+        """Build an in-memory runtime config so unseeded production DBs can call authorized providers."""
+        prov = (provider or "").strip().lower()
+        defaults: dict[str, tuple[str, str, int]] = {
+            "google": (settings.AI_GEMINI_MODEL or "gemini-2.5-flash", "2.5", 6000),
+            "openai": ("gpt-4o-mini", "2024-07-18", 6000),
+            "anthropic": ("claude-3-5-haiku-latest", "3.5-haiku", 6000),
+            "xai": ("grok-2-latest", "2", 6000),
+            "perplexity": ("sonar", "sonar", 6000),
+            "ollama": ("llama3.2", "3.2", 8000),
+        }
+        if prov not in defaults:
+            return None
+        default_model, version, latency_ms = defaults[prov]
+        model_id = (selected_model_id or "").strip() or default_model
+        return AIModelConfig(
+            provider=prov,
+            model_id=model_id,
+            display_name=f"{prov.title()} ({model_id})",
+            model_version=version,
+            complexity_tier=complexity.upper(),
+            priority=1,
+            is_enabled=True,
+            cost_per_1k_tokens_inr=Decimal("0.0000"),
+            max_latency_ms=latency_ms,
+            supports_structured_output=True,
+            notes="Runtime provider configuration (no seeded DB row required).",
+        )
+
+    async def get_daily_spend_inr(self) -> Decimal:
+        """Compute today's (UTC) cumulative INR spend across successful external AI invocations."""
+        day_start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+        res = await self.db.execute(
+            select(AIModelInvocation.total_tokens, AIModelConfig.cost_per_1k_tokens_inr)
+            .join(AIModelConfig, AIModelInvocation.model_config_id == AIModelConfig.id)
+            .where(
+                AIModelInvocation.created_at >= day_start,
+                AIModelInvocation.success == True,  # noqa: E712
+                AIModelInvocation.provider != "mock",
+                AIModelInvocation.total_tokens.is_not(None),
+                AIModelInvocation.total_tokens > 0,
+            )
+        )
+        total = Decimal("0.0000")
+        for tokens, cost_per_1k in res.all():
+            if tokens and cost_per_1k and cost_per_1k > 0:
+                total += (Decimal(int(tokens)) / Decimal("1000")) * Decimal(str(cost_per_1k))
+        return total.quantize(Decimal("0.0001"))
+
+    async def check_budget_status(self, cfg: AIModelConfig) -> dict[str, Any]:
+        """Check whether invoking `cfg` is permitted under settings.AI_DAILY_BUDGET_INR."""
+        raw_budget = Decimal(str(settings.AI_DAILY_BUDGET_INR or 0))
+        model_cost = Decimal(str(cfg.cost_per_1k_tokens_inr or 0))
+        if raw_budget <= 0 or model_cost <= 0:
+            return {
+                "enforced": False,
+                "exceeded": False,
+                "budget_inr": raw_budget,
+                "spent_today_inr": Decimal("0.0000"),
+                "remaining_inr": raw_budget,
+            }
+        spent = await self.get_daily_spend_inr()
+        remaining = max(Decimal("0.0000"), raw_budget - spent)
+        return {
+            "enforced": True,
+            "exceeded": spent >= raw_budget,
+            "budget_inr": raw_budget,
+            "spent_today_inr": spent,
+            "remaining_inr": remaining,
+        }
+
     async def select_candidates(
         self,
         complexity: str = "LOW",
@@ -930,6 +1084,24 @@ class MultiModelRouter:
         tier = complexity.upper()
         all_models = await self.list_models()
         enabled = [m for m in all_models if m.is_enabled]
+
+        target_provider = (preferred_provider or "").strip().lower() or (
+            settings.AI_PROVIDER.strip().lower() if settings.AI_PROVIDER and settings.AI_PROVIDER.strip().lower() != "mock" else ""
+        )
+        if target_provider and target_provider != "mock":
+            has_provider = any(m.provider == target_provider for m in enabled)
+            has_selected = bool(selected_model_id) and any(
+                m.provider == target_provider and m.model_id == selected_model_id for m in enabled
+            )
+            if not has_provider or (selected_model_id and not has_selected):
+                synth = self._runtime_provider_config(
+                    target_provider,
+                    complexity=tier,
+                    selected_model_id=selected_model_id,
+                )
+                if synth is not None:
+                    enabled.insert(0, synth)
+
         if not enabled:
             return []
 
@@ -982,7 +1154,8 @@ class MultiModelRouter:
         start = time.perf_counter()
         tier = complexity.upper()
 
-        if settings.AI_PII_REDACTION:
+        enforce_pii_redaction = bool(settings.AI_PII_REDACTION) or settings.ENVIRONMENT.strip().lower() == "production"
+        if enforce_pii_redaction:
             p_res = inspect_and_redact_pii(user_prompt)
             f_res = inspect_and_redact_pii(grounded_facts)
             redacted_prompt = p_res["redacted_text"]
@@ -1050,7 +1223,7 @@ class MultiModelRouter:
                 break
 
             if not is_provider_authorized(cfg.provider):
-                err_cat = "MISSING_API_KEY" if cfg.provider in ("google", "openai") else "MISCONFIGURED"
+                err_cat = "MISSING_API_KEY" if cfg.provider in ("google", "openai", "anthropic", "xai", "perplexity") else "MISCONFIGURED"
                 if last_error_category is None or (preferred_provider and cfg.provider == preferred_provider):
                     last_error_category = err_cat
                 fallback_used = True
@@ -1063,6 +1236,21 @@ class MultiModelRouter:
                 })
                 continue
 
+            budget_status = await self.check_budget_status(cfg)
+            if budget_status["exceeded"]:
+                last_error_category = "BUDGET_EXCEEDED"
+                fallback_used = True
+                fallback_reason = (
+                    f"Daily AI budget ₹{budget_status['budget_inr']:.2f} exhausted "
+                    f"(spent ₹{budget_status['spent_today_inr']:.4f} today)"
+                )
+                attempt_log.append({
+                    "provider": cfg.provider,
+                    "model_id": cfg.model_id,
+                    "outcome": "BUDGET_EXCEEDED",
+                })
+                continue
+
             call_res = await self._invoke_external(
                 cfg,
                 redacted_prompt,
@@ -1071,7 +1259,8 @@ class MultiModelRouter:
                 timeout_ms_override=timeout_ms_override,
             )
             if call_res.ok and call_res.text:
-                if verify_numeric_grounding(call_res.text, redacted_facts):
+                grounding_audit = inspect_numeric_grounding(call_res.text, redacted_facts)
+                if grounding_audit["grounded"]:
                     output_text = call_res.text
                     chosen_model_id = cfg.model_id
                     chosen_provider = cfg.provider
@@ -1091,7 +1280,13 @@ class MultiModelRouter:
                 else:
                     last_error_category = "GROUNDING_MISMATCH"
                     fallback_used = True
-                    fallback_reason = f"{cfg.provider}:{cfg.model_id} rejected — altered INR numeric grounding"
+                    bad_parts = []
+                    if grounding_audit["ungrounded_inr"]:
+                        bad_parts.append("INR " + ", ".join(grounding_audit["ungrounded_inr"]))
+                    if grounding_audit["ungrounded_percentages"]:
+                        bad_parts.append("PCT " + ", ".join(f"{p}%" for p in grounding_audit["ungrounded_percentages"]))
+                    detail = "; ".join(bad_parts) or "altered numeric figures"
+                    fallback_reason = f"{cfg.provider}:{cfg.model_id} rejected — ungrounded figures ({detail})"
                     attempt_log.append({
                         "provider": cfg.provider,
                         "model_id": cfg.model_id,
@@ -1131,7 +1326,7 @@ class MultiModelRouter:
                 grounding_verified = verify_numeric_grounding(output_text, redacted_facts)
 
         elapsed_ms = max(1, int((time.perf_counter() - start) * 1000))
-        is_gen = chosen_provider != "mock"
+        is_gen = bool(success and chosen_provider != "mock")
         if not success:
             quality_score = Decimal("0.00")
         elif grounding_verified and not fallback_used:
@@ -1236,7 +1431,39 @@ class MultiModelRouter:
                         )
                         if resp.status_code == 200:
                             data = resp.json()
-                            txt = data["candidates"][0]["content"]["parts"][0]["text"]
+                            feedback = data.get("promptFeedback") or {}
+                            if feedback.get("blockReason"):
+                                return ExternalCallResult(
+                                    ok=False,
+                                    error_category="SAFETY_BLOCKED",
+                                    error_detail=str(feedback.get("blockReason")),
+                                    attempts=attempt,
+                                )
+                            candidates_list = data.get("candidates") or []
+                            if not candidates_list:
+                                return ExternalCallResult(
+                                    ok=False,
+                                    error_category="EMPTY_RESPONSE",
+                                    error_detail="No candidates returned by Gemini",
+                                    attempts=attempt,
+                                )
+                            first = candidates_list[0] or {}
+                            if first.get("finishReason") in ("SAFETY", "RECITATION", "PROHIBITED_CONTENT"):
+                                return ExternalCallResult(
+                                    ok=False,
+                                    error_category="SAFETY_BLOCKED",
+                                    error_detail=str(first.get("finishReason")),
+                                    attempts=attempt,
+                                )
+                            parts = ((first.get("content") or {}).get("parts")) or []
+                            txt = "".join(str(p.get("text", "")) for p in parts if isinstance(p, dict) and p.get("text")).strip()
+                            if not txt:
+                                return ExternalCallResult(
+                                    ok=False,
+                                    error_category="EMPTY_RESPONSE",
+                                    error_detail="Empty text content from Gemini",
+                                    attempts=attempt,
+                                )
                             usage = data.get("usageMetadata") or {}
                             return ExternalCallResult(
                                 ok=True,
@@ -1248,6 +1475,10 @@ class MultiModelRouter:
                             )
                         if resp.status_code in (401, 403):
                             return ExternalCallResult(ok=False, error_category="AUTHENTICATION_FAILED", error_detail=f"HTTP {resp.status_code}", attempts=attempt)
+                        if resp.status_code == 404:
+                            return ExternalCallResult(ok=False, error_category="MODEL_NOT_FOUND", error_detail=f"HTTP 404 ({cfg.model_id})", attempts=attempt)
+                        if resp.status_code == 400:
+                            return ExternalCallResult(ok=False, error_category="BAD_REQUEST", error_detail=resp.text[:140], attempts=attempt)
                         if resp.status_code == 429:
                             last_err_cat = "RATE_LIMITED"
                             last_err_detail = "HTTP 429"
@@ -1273,7 +1504,10 @@ class MultiModelRouter:
                         )
                         if resp.status_code == 200:
                             data = resp.json()
-                            txt = data["choices"][0]["message"]["content"]
+                            choices = data.get("choices") or []
+                            txt = (((choices[0] or {}).get("message") or {}).get("content") or "").strip() if choices else ""
+                            if not txt:
+                                return ExternalCallResult(ok=False, error_category="EMPTY_RESPONSE", error_detail="Empty content from OpenAI", attempts=attempt)
                             usage = data.get("usage") or {}
                             return ExternalCallResult(
                                 ok=True,
@@ -1285,6 +1519,10 @@ class MultiModelRouter:
                             )
                         if resp.status_code in (401, 403):
                             return ExternalCallResult(ok=False, error_category="AUTHENTICATION_FAILED", error_detail=f"HTTP {resp.status_code}", attempts=attempt)
+                        if resp.status_code == 404:
+                            return ExternalCallResult(ok=False, error_category="MODEL_NOT_FOUND", error_detail=f"HTTP 404 ({cfg.model_id})", attempts=attempt)
+                        if resp.status_code == 400:
+                            return ExternalCallResult(ok=False, error_category="BAD_REQUEST", error_detail=resp.text[:140], attempts=attempt)
                         if resp.status_code == 429:
                             last_err_cat = "RATE_LIMITED"
                             last_err_detail = "HTTP 429"
@@ -1325,7 +1563,18 @@ class MultiModelRouter:
                                 total_tokens=(usage.get("input_tokens") or 0) + (usage.get("output_tokens") or 0),
                                 attempts=attempt,
                             )
-                        last_err_cat = "AUTHENTICATION_FAILED" if resp.status_code in (401, 403) else f"HTTP_{resp.status_code}"
+                        if resp.status_code in (401, 403):
+                            return ExternalCallResult(ok=False, error_category="AUTHENTICATION_FAILED", error_detail=f"HTTP {resp.status_code}", attempts=attempt)
+                        if resp.status_code == 404:
+                            return ExternalCallResult(ok=False, error_category="MODEL_NOT_FOUND", error_detail=f"HTTP 404 ({cfg.model_id})", attempts=attempt)
+                        if resp.status_code == 400:
+                            return ExternalCallResult(ok=False, error_category="BAD_REQUEST", error_detail=resp.text[:140], attempts=attempt)
+                        if resp.status_code == 429:
+                            last_err_cat = "RATE_LIMITED"
+                            last_err_detail = "HTTP 429"
+                        else:
+                            last_err_cat = f"HTTP_{resp.status_code}"
+                            last_err_detail = resp.text[:140]
 
                     elif cfg.provider in ("xai", "perplexity"):
                         api_key = _xai_key() if cfg.provider == "xai" else _perplexity_key()
@@ -1357,7 +1606,18 @@ class MultiModelRouter:
                                 total_tokens=usage.get("total_tokens"),
                                 attempts=attempt,
                             )
-                        last_err_cat = "AUTHENTICATION_FAILED" if resp.status_code in (401, 403) else f"HTTP_{resp.status_code}"
+                        if resp.status_code in (401, 403):
+                            return ExternalCallResult(ok=False, error_category="AUTHENTICATION_FAILED", error_detail=f"HTTP {resp.status_code}", attempts=attempt)
+                        if resp.status_code == 404:
+                            return ExternalCallResult(ok=False, error_category="MODEL_NOT_FOUND", error_detail=f"HTTP 404 ({cfg.model_id})", attempts=attempt)
+                        if resp.status_code == 400:
+                            return ExternalCallResult(ok=False, error_category="BAD_REQUEST", error_detail=resp.text[:140], attempts=attempt)
+                        if resp.status_code == 429:
+                            last_err_cat = "RATE_LIMITED"
+                            last_err_detail = "HTTP 429"
+                        else:
+                            last_err_cat = f"HTTP_{resp.status_code}"
+                            last_err_detail = resp.text[:140]
 
                     elif cfg.provider == "ollama":
                         base = (settings.OLLAMA_BASE_URL or "").strip()

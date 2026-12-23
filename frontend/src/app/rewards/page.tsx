@@ -166,7 +166,7 @@ export default function RewardsPage() {
             </Card>
           )}
 
-          <div className="grid md:grid-cols-2 gap-4">
+          <div className={`grid gap-4 ${data.cards.length <= 1 ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2'}`}>
             {data.cards.map((c) => (
               <Card key={c.payment_method_id} className="space-y-4">
                 <div className="flex items-start justify-between gap-2">
