@@ -1,6 +1,6 @@
 from typing import AsyncGenerator
 
-from sqlalchemy import MetaData
+from sqlalchemy import MetaData, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
 from sqlalchemy.pool import NullPool
@@ -70,3 +70,19 @@ async def create_all_tables() -> None:
     import app.db.models_registry  # noqa: F401
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        if not settings.DATABASE_URL.startswith("sqlite"):
+            for stmt in (
+                "ALTER TABLE user_totp ALTER COLUMN secret_b32 TYPE VARCHAR(255)",
+                "ALTER TABLE auth_challenges ALTER COLUMN method TYPE VARCHAR(24)",
+                "ALTER TABLE cash_expense_records ADD COLUMN IF NOT EXISTS idempotency_key VARCHAR(128)",
+                (
+                    "CREATE UNIQUE INDEX IF NOT EXISTS uq_cash_expense_user_idempotency "
+                    "ON cash_expense_records (user_id, idempotency_key) "
+                    "WHERE idempotency_key IS NOT NULL"
+                ),
+            ):
+                try:
+                    async with conn.begin_nested():
+                        await conn.execute(text(stmt))
+                except Exception:
+                    pass

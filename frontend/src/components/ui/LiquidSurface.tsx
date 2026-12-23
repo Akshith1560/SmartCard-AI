@@ -3,6 +3,12 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
 import { bindTiltStudioLight, releaseStudioLight, trackStudioLight } from '@/lib/studioLight'
+import {
+  LIQUID_SURFACE_RESAMPLE_EVENT,
+  type OpticalMode,
+  computeLensBevelGeometry,
+  detectCurrentOpticalMode,
+} from '@/lib/liquidGlass'
 
 type LiquidSurfaceProps = React.HTMLAttributes<HTMLElement> & {
   as?: React.ElementType
@@ -21,38 +27,29 @@ type LiquidSurfaceProps = React.HTMLAttributes<HTMLElement> & {
 const lensCache = new Map<string, string>()
 const MAX_LENS_CACHE = 32
 
-function isConstrainedDevice(): boolean {
-  if (typeof window === 'undefined') return true
-  const coarseMobile = window.matchMedia('(pointer: coarse)').matches && window.innerWidth < 768
-  const lowCores = typeof navigator.hardwareConcurrency === 'number' && navigator.hardwareConcurrency <= 4
-  const lowMem =
-    typeof (navigator as Navigator & { deviceMemory?: number }).deviceMemory === 'number' &&
-    ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8) <= 4
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  return coarseMobile || lowCores || lowMem || reducedMotion
-}
-
 // Red and green encode the horizontal and vertical direction of refraction.
 // A neutral centre leaves content untouched. The curved rim bends it inward.
-function makeLensMap(width: number, height: number, radius: number) {
-  const key = [width, height, radius].join(':')
+function makeLensMap(width: number, height: number, rawRadius: string | number): string {
+  const geom = computeLensBevelGeometry(width, height, rawRadius)
+  if (!geom) return ''
+  const key = [geom.width, geom.height, Math.round(geom.radius * 10) / 10].join(':')
   const cached = lensCache.get(key)
   if (cached) return cached
+
   const canvas = document.createElement('canvas')
-  const resolution = Math.min(1, 384 / Math.max(width, height))
-  canvas.width = Math.max(1, Math.round(width * resolution))
-  canvas.height = Math.max(1, Math.round(height * resolution))
+  canvas.width = geom.canvasWidth
+  canvas.height = geom.canvasHeight
   const context = canvas.getContext('2d')
   if (!context) return ''
+
   const pixels = context.createImageData(canvas.width, canvas.height)
-  const bevel = Math.min(12, height / 4, width / 4)
-  const corner = Math.min(radius, width / 2, height / 2)
+  const { bevel, radius: corner, resolution } = geom
   for (let iy = 0; iy < canvas.height; iy++) {
     for (let ix = 0; ix < canvas.width; ix++) {
-      const x = (ix + 0.5) / resolution - width / 2
-      const y = (iy + 0.5) / resolution - height / 2
-      const dx = Math.abs(x) - width / 2 + corner
-      const dy = Math.abs(y) - height / 2 + corner
+      const x = (ix + 0.5) / resolution - geom.width / 2
+      const y = (iy + 0.5) / resolution - geom.height / 2
+      const dx = Math.abs(x) - geom.width / 2 + corner
+      const dy = Math.abs(y) - geom.height / 2 + corner
       const nx = Math.max(dx, 0)
       const ny = Math.max(dy, 0)
       const length = Math.hypot(nx, ny)
@@ -107,6 +104,7 @@ export const LiquidSurface = React.forwardRef<HTMLElement, LiquidSurfaceProps>(f
   const ref = useRef<HTMLElement | null>(null)
   const id = 'lens-' + React.useId().replace(/:/g, '')
   const [map, setMap] = useState('')
+  const [opticalMode, setOpticalMode] = useState<OpticalMode>('frosted')
   const [scrolled, setScrolled] = useState(false)
 
   useEffect(() => {
@@ -119,27 +117,27 @@ export const LiquidSurface = React.forwardRef<HTMLElement, LiquidSurfaceProps>(f
 
   useEffect(() => {
     const node = ref.current
-    if (!node || !tiltLight) return
+    if (!node || !tiltLight || opticalMode === 'solid') return
     return bindTiltStudioLight(node)
-  }, [tiltLight])
+  }, [tiltLight, opticalMode])
 
   useEffect(() => {
     const node = ref.current
-    if (!node || !window.ResizeObserver || !CSS.supports('backdrop-filter', 'url("#lens")')) return
-    if (isConstrainedDevice()) {
-      setMap('')
-      return
-    }
+    if (!node || typeof window === 'undefined') return
     const transparency = window.matchMedia('(prefers-reduced-transparency: reduce)')
     const contrast = window.matchMedia('(prefers-contrast: more)')
+    const forcedColors = window.matchMedia('(forced-colors: active)')
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
     let lastSize = ''
     let frame = 0
+
     const sample = () => {
       if (frame) window.cancelAnimationFrame(frame)
       frame = window.requestAnimationFrame(() => {
         frame = 0
-        if (transparency.matches || contrast.matches ||
-          document.documentElement.matches('.reduced-transparency,.high-contrast')) {
+        const mode = detectCurrentOpticalMode()
+        setOpticalMode(mode)
+        if (mode !== 'refraction') {
           lastSize = ''
           setMap('')
           return
@@ -147,32 +145,48 @@ export const LiquidSurface = React.forwardRef<HTMLElement, LiquidSurfaceProps>(f
         const width = node.offsetWidth
         const height = node.offsetHeight
         const rawRadius = getComputedStyle(node).borderTopLeftRadius
-        const radius = rawRadius.endsWith('%')
-          ? Math.min(width, height) * (parseFloat(rawRadius) / 100)
-          : parseFloat(rawRadius) || 0
-        const key = [width, height, radius].join(',')
-        if (!width || !height || key === lastSize) return
+        const geom = computeLensBevelGeometry(width, height, rawRadius)
+        if (!geom) return
+        const key = [geom.width, geom.height, Math.round(geom.radius * 10) / 10].join(',')
+        if (key === lastSize) return
         lastSize = key
-        setMap(makeLensMap(width, height, radius))
+        setMap(makeLensMap(geom.width, geom.height, geom.radius))
       })
     }
-    const observer = new ResizeObserver(sample)
-    observer.observe(node)
-    const preferenceObserver = new MutationObserver(sample)
-    preferenceObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
+
+    const observer = typeof window.ResizeObserver === 'function' ? new ResizeObserver(sample) : null
+    observer?.observe(node)
+    const preferenceObserver =
+      typeof window.MutationObserver === 'function' ? new MutationObserver(sample) : null
+    preferenceObserver?.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class'],
+    })
     transparency.addEventListener('change', sample)
     contrast.addEventListener('change', sample)
-    window.addEventListener('liquid-surface-resample', sample)
+    forcedColors.addEventListener('change', sample)
+    reducedMotion.addEventListener('change', sample)
+    window.addEventListener(LIQUID_SURFACE_RESAMPLE_EVENT, sample)
     sample()
+
     return () => {
       if (frame) window.cancelAnimationFrame(frame)
-      observer.disconnect()
-      preferenceObserver.disconnect()
+      observer?.disconnect()
+      preferenceObserver?.disconnect()
       transparency.removeEventListener('change', sample)
       contrast.removeEventListener('change', sample)
-      window.removeEventListener('liquid-surface-resample', sample)
+      forcedColors.removeEventListener('change', sample)
+      reducedMotion.removeEventListener('change', sample)
+      window.removeEventListener(LIQUID_SURFACE_RESAMPLE_EVENT, sample)
     }
   }, [])
+
+  const surfaceLensVar =
+    opticalMode === 'solid'
+      ? 'none'
+      : opticalMode === 'refraction' && map
+        ? `url("#${id}")`
+        : 'saturate(1.25)'
 
   return (
     <Surface {...props}
@@ -183,29 +197,36 @@ export const LiquidSurface = React.forwardRef<HTMLElement, LiquidSurfaceProps>(f
       }}
       data-liquid-surface=""
       data-size={size}
+      data-optical-mode={opticalMode}
       data-fluid={fluid || undefined}
       data-scrolled={adaptiveScroll && scrolled ? 'true' : undefined}
       className={cn(
         'liquid-surface transition-shadow duration-200',
-        adaptiveScroll && scrolled && 'shadow-[0_10px_32px_rgba(15,23,42,0.14)] bg-white/80 dark:bg-zinc-950/75',
         className,
       )}
-      style={{ ...style, '--surface-lens': map ? `url("#${id}")` : 'saturate(1.25)' } as React.CSSProperties}
+      style={{ ...style, '--surface-lens': surfaceLensVar } as React.CSSProperties}
       onPointerMove={(event: React.PointerEvent<HTMLElement>) => {
-        if (event.pointerType === 'mouse') trackStudioLight(event.currentTarget, event.clientX, event.clientY)
+        if (opticalMode !== 'solid' && event.pointerType === 'mouse') {
+          trackStudioLight(event.currentTarget, event.clientX, event.clientY)
+        }
         onPointerMove?.(event)
       }}
       onPointerDown={(event: React.PointerEvent<HTMLElement>) => {
-        if (event.pointerType === 'touch') trackStudioLight(event.currentTarget, event.clientX, event.clientY)
+        if (opticalMode !== 'solid' && event.pointerType === 'touch') {
+          trackStudioLight(event.currentTarget, event.clientX, event.clientY)
+        }
         onPointerDown?.(event)
       }}
       onPointerUp={(event: React.PointerEvent<HTMLElement>) => {
         if (event.pointerType === 'touch') releaseStudioLight(event.currentTarget)
         onPointerUp?.(event)
       }}
-      onPointerLeave={(event: React.PointerEvent<HTMLElement>) => { releaseStudioLight(event.currentTarget); onPointerLeave?.(event) }}
+      onPointerLeave={(event: React.PointerEvent<HTMLElement>) => {
+        releaseStudioLight(event.currentTarget)
+        onPointerLeave?.(event)
+      }}
     >
-      <LensDefinition id={id} map={map} strength={size === 'compact' ? 13 : 21} />
+      <LensDefinition id={id} map={opticalMode === 'refraction' ? map : ''} strength={size === 'compact' ? 13 : 21} />
       {children}
     </Surface>
   )
@@ -213,10 +234,45 @@ export const LiquidSurface = React.forwardRef<HTMLElement, LiquidSurfaceProps>(f
 
 export function LiquidGlassDefinitions() {
   const [map, setMap] = useState('')
+
   useEffect(() => {
-    if (!isConstrainedDevice() && CSS.supports('backdrop-filter', 'url("#lens")')) {
-      setMap(makeLensMap(68, 34, 17))
+    if (typeof window === 'undefined') return
+    const transparency = window.matchMedia('(prefers-reduced-transparency: reduce)')
+    const contrast = window.matchMedia('(prefers-contrast: more)')
+    const forcedColors = window.matchMedia('(forced-colors: active)')
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+
+    const sync = () => {
+      const mode = detectCurrentOpticalMode()
+      if (mode === 'refraction') {
+        setMap(makeLensMap(68, 34, 17))
+      } else {
+        setMap('')
+      }
+    }
+
+    const preferenceObserver =
+      typeof window.MutationObserver === 'function' ? new MutationObserver(sync) : null
+    preferenceObserver?.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class'],
+    })
+    transparency.addEventListener('change', sync)
+    contrast.addEventListener('change', sync)
+    forcedColors.addEventListener('change', sync)
+    reducedMotion.addEventListener('change', sync)
+    window.addEventListener(LIQUID_SURFACE_RESAMPLE_EVENT, sync)
+    sync()
+
+    return () => {
+      preferenceObserver?.disconnect()
+      transparency.removeEventListener('change', sync)
+      contrast.removeEventListener('change', sync)
+      forcedColors.removeEventListener('change', sync)
+      reducedMotion.removeEventListener('change', sync)
+      window.removeEventListener(LIQUID_SURFACE_RESAMPLE_EVENT, sync)
     }
   }, [])
+
   return <LensDefinition id="sc-control-lens" map={map} strength={10} />
 }

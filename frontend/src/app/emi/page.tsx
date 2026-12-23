@@ -50,7 +50,7 @@ export default function EmiPage() {
       title="EMI Intelligence"
       subtitle="Compare Full Payment vs No-Cost EMI vs Regular EMI after interest, processing fee & 18% GST"
     >
-      <div className="grid lg:grid-cols-12 gap-6">
+      <div className="grid lg:grid-cols-12 gap-6 items-start">
         <Card className="lg:col-span-5 space-y-4 h-fit">
           <h2 className="text-lg font-bold flex items-center gap-2">
             <Calculator className="w-5 h-5 text-primary-500" />
@@ -169,6 +169,27 @@ export default function EmiPage() {
               </ul>
             </Card>
           </div>
+
+          <Card className="space-y-2.5">
+            <h4 className="text-sm font-semibold text-[rgb(var(--text-primary))]">True-Cost Delta Summary</h4>
+            <div className="grid sm:grid-cols-2 gap-3 text-xs tabular-nums">
+              <div className="rounded-[12px] hairline-border bg-[rgb(var(--bg-surface-sub))] p-3">
+                <p className="text-[rgb(var(--text-secondary))]">Extra Cost of No-Cost EMI vs Full Pay</p>
+                <p className="font-bold text-sm mt-0.5 text-[rgb(var(--text-primary))]">
+                  {formatINR(Math.max(0, amount + noCost.total_emi_cost - result.full_payment_net_cost))}
+                </p>
+              </div>
+              <div className="rounded-[12px] hairline-border bg-[rgb(var(--bg-surface-sub))] p-3">
+                <p className="text-[rgb(var(--text-secondary))]">Extra Cost of Regular EMI vs Full Pay</p>
+                <p className="font-bold text-sm mt-0.5 text-warning-600 dark:text-amber-400">
+                  {formatINR(Math.max(0, amount + result.total_emi_cost - result.full_payment_net_cost))}
+                </p>
+              </div>
+            </div>
+            <p className="text-[11px] text-[rgb(var(--text-secondary))]">
+              Includes reducing-balance interest, bank processing fee, 18% GST on fees/interest, and any foregone upfront instant discount.
+            </p>
+          </Card>
         </div>}
       </div>
     </AppShell>

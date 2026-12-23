@@ -428,9 +428,30 @@ export default function PlatformStudioPage() {
             )}
 
             {!simRes ? (
-              <p className="text-xs text-[rgb(var(--text-secondary))]">
-                Configure merchant, amount, caps, and fees on the left, then click Run Sensitivity Simulation to compute deterministic Decimal impact.
-              </p>
+              <div className="space-y-4">
+                <div className="rounded-[14px] hairline-border bg-[rgb(var(--bg-surface-sub))] p-4 space-y-2">
+                  <p className="text-sm font-semibold text-[rgb(var(--text-primary))]">
+                    Deterministic Sensitivity Analysis Ready
+                  </p>
+                  <p className="text-xs text-[rgb(var(--text-secondary))] leading-relaxed">
+                    Configure merchant, amount, promo caps, and gateway fees on the left — or launch a preset scenario below — to compare baseline vs. post-rule net rupees.
+                  </p>
+                </div>
+                <div className="grid sm:grid-cols-3 gap-3 text-xs">
+                  <div className="rounded-[12px] hairline-border bg-[rgb(var(--bg-surface))] p-3 space-y-1">
+                    <p className="font-semibold text-[rgb(var(--text-primary))]">Cap Split Math</p>
+                    <p className="text-[11px] text-[rgb(var(--text-secondary))]">Models per-transaction caps alongside remaining monthly cycle limits.</p>
+                  </div>
+                  <div className="rounded-[12px] hairline-border bg-[rgb(var(--bg-surface))] p-3 space-y-1">
+                    <p className="font-semibold text-[rgb(var(--text-primary))]">Fee + 18% GST</p>
+                    <p className="text-[11px] text-[rgb(var(--text-secondary))]">Flags immediately when convenience fees and GST outweigh cashback.</p>
+                  </div>
+                  <div className="rounded-[12px] hairline-border bg-[rgb(var(--bg-surface))] p-3 space-y-1">
+                    <p className="font-semibold text-[rgb(var(--text-primary))]">Point Devaluation</p>
+                    <p className="text-[11px] text-[rgb(var(--text-secondary))]">Stress-tests issuer reward point value drops on card rails.</p>
+                  </div>
+                </div>
+              </div>
             ) : (
               <div className={`space-y-4 text-xs transition-opacity ${isResultStale ? 'opacity-50' : 'opacity-100'}`}>
                 <div className="flex items-center justify-between gap-2 flex-wrap">

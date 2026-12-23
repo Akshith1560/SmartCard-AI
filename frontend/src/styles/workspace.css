@@ -95,52 +95,51 @@ html.high-contrast .smart-symbol-secondary { opacity: 1; }
 /* Interaction lens: geometry stays tied to the native input's fixed 40px thumb.
    Only the visual lens expands, so minimum/maximum positions do not drift. */
 .smart-range .lg-range-thumb {
-  background: rgb(248 250 252 / .97);
-  border: 1.25px solid rgb(255 255 255 / .98);
+  background: linear-gradient(180deg, rgb(246 248 252 / .98) 0%, rgb(235 238 244 / .98) 100%);
+  border: 1.5px solid rgb(255 255 255 / 1);
   box-shadow:
-    inset 0 1px 1.5px rgb(255 255 255 / 1),
-    inset 0 -1px 2px rgb(15 23 42 / .07),
+    inset 0 1px 1px rgb(255 255 255 / 1),
     0 2px 8px -1px rgb(15 23 42 / .16),
-    0 1px 2px rgb(15 23 42 / .08);
+    0 1px 2px rgb(15 23 42 / .07);
   transition:
-    background 260ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 260ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1),
-    backdrop-filter 260ms cubic-bezier(0.22, 1, 0.36, 1);
+    background 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .dark .smart-range .lg-range-thumb {
-  background: rgb(226 234 246 / .94);
-  border-color: rgb(255 255 255 / .85);
+  background: linear-gradient(180deg, rgb(235 240 248 / .96) 0%, rgb(212 220 234 / .96) 100%);
+  border-color: rgb(255 255 255 / .92);
   box-shadow:
-    inset 0 1px 1.5px rgb(255 255 255 / .92),
+    inset 0 1px 1.5px rgb(255 255 255 / .95),
     0 3px 10px -1px rgb(0 0 0 / .45);
 }
 .smart-range[data-dragging] .lg-range-thumb {
   background: linear-gradient(
     180deg,
-    rgb(255 255 255 / .46) 0%,
-    rgb(255 255 255 / .05) 44%,
-    rgb(255 255 255 / .28) 100%
+    rgb(255 255 255 / .18) 0%,
+    rgb(255 255 255 / .02) 48%,
+    rgb(255 255 255 / .20) 100%
   );
-  border-color: rgb(255 255 255 / .92);
+  border: 1.5px solid rgb(180 192 208 / .58);
   box-shadow:
-    inset 0 2px 3px rgb(255 255 255 / .98),
-    inset 0 -2.5px 4px rgb(255 255 255 / .88),
-    inset 0 0 0 1px rgb(255 255 255 / .65),
-    0 10px 24px -6px rgb(15 23 42 / .20),
+    inset 0 2px 3px rgb(255 255 255 / .95),
+    inset 0 -3px 5px rgb(255 255 255 / .92),
+    inset 2px 0 4px rgb(15 23 42 / .08),
+    inset -2px 0 4px rgb(15 23 42 / .08),
+    0 10px 24px -6px rgb(15 23 42 / .18),
     0 3px 8px -2px rgb(15 23 42 / .10);
-  -webkit-backdrop-filter: blur(0.6px) saturate(1.55);
-  backdrop-filter: blur(0.6px) saturate(1.55);
+  -webkit-backdrop-filter: saturate(1.45);
+  backdrop-filter: saturate(1.45);
 }
 .smart-range[data-dragging][data-has-fill] .lg-range-thumb {
-  border-color: rgb(56 152 255 / .56);
+  border-color: rgb(14 138 255 / .42);
   box-shadow:
-    inset 0 2px 3px rgb(255 255 255 / .98),
-    inset 0 -2.5px 4px rgb(255 255 255 / .88),
-    inset 2.5px 0 5px rgb(0 122 255 / .36),
-    inset -2px 0 4px rgb(56 189 248 / .24),
-    0 10px 26px -6px rgb(0 122 255 / .24),
-    0 4px 10px -2px rgb(15 23 42 / .14);
+    inset 0 2px 3px rgb(255 255 255 / .96),
+    inset 0 -3px 5px rgb(255 255 255 / .92),
+    inset 3px 0 6px rgb(0 122 255 / .34),
+    inset -2.5px 0 5px rgb(56 189 248 / .24),
+    0 12px 26px -6px rgb(0 122 255 / .22),
+    0 4px 10px -2px rgb(15 23 42 / .12);
 }
 .dark .smart-range[data-dragging] .lg-range-thumb {
   background: linear-gradient(
@@ -164,11 +163,7 @@ html.high-contrast .smart-symbol-secondary { opacity: 1; }
     0 12px 28px -6px rgb(0 122 255 / .34),
     0 4px 12px -2px rgb(0 0 0 / .48);
 }
-@supports (backdrop-filter: url("#sc-control-lens")) {
-  .smart-range[data-dragging] .lg-range-thumb {
-    backdrop-filter: url("#sc-control-lens") blur(0.6px) saturate(1.55);
-  }
-}
+
 .segment-track { position: relative; scroll-padding-inline: 8px; }
 .smart-segment-lens {
   --lens-fill: rgb(255 255 255 / .42);
@@ -252,19 +247,19 @@ html:is(.high-contrast,.reduced-transparency) .segment-track[data-moving] .smart
   z-index: 20;
   background: linear-gradient(
     180deg,
-    rgb(255 255 255 / .78) 0%,
-    rgb(245 250 255 / .52) 48%,
-    rgb(255 255 255 / .68) 100%
+    rgb(255 255 255 / .54) 0%,
+    rgb(245 250 255 / .24) 48%,
+    rgb(255 255 255 / .42) 100%
   );
-  border-color: rgb(255 255 255 / .96);
+  border-color: rgb(255 255 255 / .98);
   box-shadow:
-    inset 0 2px 3px rgb(255 255 255 / .98),
-    inset 0 -2px 4px rgb(255 255 255 / .76),
-    inset 0 0 0 1px rgb(255 255 255 / .82),
+    inset 0 2px 3px rgb(255 255 255 / 1),
+    inset 0 -2.5px 4px rgb(255 255 255 / .88),
+    inset 0 0 0 1px rgb(255 255 255 / .78),
     0 14px 30px -8px rgb(15 23 42 / .22),
     0 4px 12px -2px rgb(15 23 42 / .12);
-  -webkit-backdrop-filter: blur(7px) saturate(1.65);
-  backdrop-filter: blur(7px) saturate(1.65);
+  -webkit-backdrop-filter: blur(6px) saturate(1.75);
+  backdrop-filter: blur(6px) saturate(1.75);
 }
 .dark .smart-segment-track[data-moving] .smart-continuous-lens {
   background: linear-gradient(
@@ -283,11 +278,7 @@ html:is(.high-contrast,.reduced-transparency) .segment-track[data-moving] .smart
   -webkit-backdrop-filter: blur(8px) saturate(1.65);
   backdrop-filter: blur(8px) saturate(1.65);
 }
-@supports (backdrop-filter: url("#sc-control-lens")) {
-  .smart-segment-track[data-moving] .smart-continuous-lens {
-    backdrop-filter: url("#sc-control-lens") blur(7px) saturate(1.65);
-  }
-}
+
 /* Sidebar/dock rest on one optical surface; selection is a thin overlay. */
 .smart-spatial-sidebar, .smart-spatial-header, .smart-spatial-dock {
   backdrop-filter: var(--lens-filter);
@@ -361,7 +352,7 @@ html:is(.high-contrast,.reduced-transparency) :is(.smart-spatial-sidebar,.smart-
   opacity: .85; transition: opacity 220ms ease;
 }
 .lg-range-thumb::before { background: radial-gradient(18px 12px at 32% 14%, rgb(255 255 255 / .85), transparent 70%), linear-gradient(180deg, rgb(255 255 255 / .35), transparent 55%); opacity: 1; }
-.dark :is(.liquid-surface,.studio-light)::before { opacity: .6; }
+.dark :is(.liquid-surface,.studio-light)::before { opacity: .34; }
 /* Buttons on solid colour: light is a top sheen plus a pointer specular, nothing heavier. */
 .studio-light { overflow: hidden; }
 .studio-light > * { position: relative; z-index: 1; }
@@ -397,7 +388,7 @@ html:is(.high-contrast,.reduced-transparency) :is(.liquid-surface,.studio-light,
 }
 .dark :is(.liquid-surface,.studio-light,.lg-range-thumb)::after { opacity: .65; }
 @media (prefers-reduced-motion: no-preference) {
-  .liquid-surface, .studio-light, .lg-range-thumb { transition-property: --lg-angle, background-color, box-shadow, transform, width, height; }
+  .liquid-surface, .studio-light { transition-property: --lg-angle, background-color, box-shadow, transform, width, height; }
   .liquid-surface, .studio-light { transition-duration: 260ms; transition-timing-function: var(--ease-out); }
 }
 @media (prefers-contrast: more), (prefers-reduced-transparency: reduce) { .liquid-surface::after, .studio-light::after, .lg-range-thumb::after { display: none; } }
@@ -411,9 +402,11 @@ html:is(.high-contrast,.reduced-transparency) :is(.liquid-surface,.studio-light,
 @keyframes glass-rim-orbit { to { --rim-phase: 360deg; } }
 @property --rim-phase { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
 @media (prefers-reduced-motion: no-preference) and (prefers-contrast: no-preference) {
-  html:not(.high-contrast):not(.reduced-transparency) :is(.smart-continuous-lens,.smart-spatial-header,.smart-range[data-dragging] .lg-range-thumb)::after {
+  html:not(.high-contrast):not(.reduced-transparency) :is(.smart-continuous-lens,.smart-spatial-header)::after {
     content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; padding: 1px;
     background: conic-gradient(from calc(var(--lg-angle, 0deg) + var(--rim-phase)), transparent 8%, rgb(255 255 255 / .85) 16%, transparent 26% 58%, rgb(205 223 255 / .65) 66%, transparent 77%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
     mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
     animation: glass-rim-orbit 9s linear infinite;
   }
@@ -437,13 +430,17 @@ html:is(.high-contrast,.reduced-transparency) :is(.liquid-surface,.studio-light,
 
 .smart-color-canvas, .shell-underlay {
   background:
-    radial-gradient(110% 75% at 50% 0%, rgb(56 152 255 / .09) 0%, rgb(139 92 246 / .04) 48%, transparent 82%),
+    radial-gradient(95% 65% at 12% 4%, rgb(56 189 248 / .18) 0%, transparent 62%),
+    radial-gradient(85% 65% at 88% 8%, rgb(217 70 239 / .14) 0%, transparent 60%),
+    radial-gradient(90% 70% at 50% 24%, rgb(99 102 241 / .10) 0%, rgb(16 185 129 / .06) 52%, transparent 84%),
     rgb(var(--bg-canvas));
   background-attachment: scroll;
 }
 .dark :is(.smart-color-canvas,.shell-underlay) {
   background:
-    radial-gradient(120% 80% at 50% 0%, rgb(56 189 248 / .22) 0%, rgb(139 92 246 / .16) 45%, rgb(236 72 153 / .08) 72%, transparent 92%),
+    radial-gradient(95% 70% at 15% 5%, rgb(56 189 248 / .28) 0%, transparent 62%),
+    radial-gradient(85% 70% at 86% 10%, rgb(217 70 239 / .24) 0%, transparent 60%),
+    radial-gradient(100% 75% at 50% 22%, rgb(99 102 241 / .22) 0%, rgb(16 185 129 / .12) 55%, transparent 90%),
     rgb(var(--bg-canvas));
   background-attachment: scroll;
 }
@@ -468,7 +465,7 @@ html:is(.high-contrast,.reduced-transparency) :is(.liquid-surface,.studio-light,
 .smart-spatial-header.liquid-surface[data-size="large"] { --lens-fill: rgb(248 251 255 / .98); }
 .dark :is(.liquid-header,.smart-spatial-header).liquid-surface[data-size="large"] { --lens-fill: rgb(17 22 31 / .98); }
 .dark .workspace-ambient-light { visibility: visible; background: radial-gradient(ellipse, rgb(56 189 248 / .24), rgb(168 85 247 / .16) 48%, transparent 72%); }
-.dark .liquid-surface::before, .dark .studio-light::before { opacity: .25; }
+/* Dark specular opacity unified above at 0.34 for consistent light/dark rim balance. */
 
 /* A cool rim stays visible against the light canvas while the bevel catches white light. */
 @media (prefers-contrast: no-preference) and (forced-colors: none) {
@@ -510,4 +507,48 @@ html:is(.high-contrast,.reduced-transparency) :is(.liquid-surface,.studio-light,
     0 0 0 0.5px rgba(125, 211, 252, 0.18),
     0 16px 38px -12px rgba(0, 0, 0, 0.72),
     0 0 22px -10px rgba(56, 189, 248, 0.22);
+}
+html:is(.high-contrast,.reduced-transparency) .apple-glass-header-rim,
+html.dark:is(.high-contrast,.reduced-transparency) .apple-glass-header-rim {
+  border: 1px solid rgb(var(--separator) / .64) !important;
+  box-shadow: 0 4px 14px -6px var(--glass-shadow) !important;
+  background-color: rgb(var(--bg-surface)) !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html.high-contrast .apple-glass-header-rim,
+html.dark.high-contrast .apple-glass-header-rim {
+  border-color: rgb(var(--text-primary) / .55) !important;
+}
+@media (prefers-contrast: more), (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .apple-glass-header-rim,
+  .dark .apple-glass-header-rim {
+    border: 1px solid rgb(var(--separator) / .64) !important;
+    box-shadow: 0 4px 14px -6px var(--glass-shadow) !important;
+    background-color: rgb(var(--bg-surface)) !important;
+    background-image: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}
+
+/* Interactive 3D Hero Stage & Holographic Card Utilities */
+.smart-3d-preserve {
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+}
+.smart-backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+@keyframes smart-aurora-pulse {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.72; }
+  50% { transform: translate3d(8px, -10px, 0) scale(1.08); opacity: 0.94; }
+}
+.smart-aurora-pulse {
+  animation: smart-aurora-pulse 7s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .smart-aurora-pulse { animation: none; }
 }

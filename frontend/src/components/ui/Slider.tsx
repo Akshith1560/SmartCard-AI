@@ -1,7 +1,16 @@
 'use client'
 
 import React from 'react'
-import { motion, useReducedMotion } from 'framer-motion'
+import {
+  animate,
+  motion,
+  useMotionValue,
+  useReducedMotion,
+  useSpring,
+  useTransform,
+  useVelocity,
+  type AnimationPlaybackControls,
+} from 'framer-motion'
 import { cn } from '@/lib/utils'
 
 interface SliderProps {
@@ -18,78 +27,155 @@ interface SliderProps {
   className?: string
 }
 
-/**
- * Slow, steady, viscous Apple iOS 26 Liquid Glass spring physics:
- * Matches the deliberate, velvety glide & settle of Apple's Liquid Glass slider.
- */
-const SLIDER_GLIDE_SPRING = {
+const TAP_GLIDE_SPRING = {
   type: 'spring' as const,
-  stiffness: 145,
+  stiffness: 155,
   damping: 24,
-  mass: 1.15,
+  mass: 1.05,
 }
 
-const SLIDER_DRAG_SPRING = {
+const RELEASE_SNAP_SPRING = {
+  type: 'spring' as const,
+  stiffness: 420,
+  damping: 34,
+}
+
+const BLOAT_SPRING = {
   type: 'spring' as const,
   stiffness: 340,
-  damping: 32,
+  damping: 24,
   mass: 0.72,
 }
 
-const SLIDER_BLOAT_SPRING = {
-  type: 'spring' as const,
-  stiffness: 175,
-  damping: 22,
-  mass: 1.0,
+function clamp(n: number, lo: number, hi: number) {
+  return Math.max(lo, Math.min(hi, n))
 }
 
-/**
- * Hyper-realistic Apple iOS 26 Liquid Glass Slider:
- * - At rest: compact opaque frosted white pill flush over the sleek rounded rail.
- * - On drag, tap, or keyboard step: swells smoothly into a crystal-clear refractive
- *   Liquid Glass droplet with velocity-driven horizontal stretch/squash, blue caustic
- *   rim refraction, and slow steady glide over the track before settling back to rest.
- * - Native <input type="range"> underneath preserves full keyboard, touch, and ARIA support.
- */
-export function Slider({ label, value, onChange, onCommit, min, max, step = 1, format, hint, className }: SliderProps) {
+function snapToStep(raw: number, min: number, max: number, step: number) {
+  if (step <= 0) return clamp(raw, min, max)
+  const snapped = Math.round((raw - min) / step) * step + min
+  const decimals = (step.toString().split('.')[1] || '').length
+  return clamp(Number(snapped.toFixed(decimals)), min, max)
+}
+
+export function Slider({
+  label,
+  value,
+  onChange,
+  onCommit,
+  min,
+  max,
+  step = 1,
+  format,
+  hint,
+  className,
+}: SliderProps) {
   const id = React.useId()
   const reduceMotion = useReducedMotion()
+  const railRef = React.useRef<HTMLDivElement>(null)
+  const outputRef = React.useRef<HTMLOutputElement>(null)
+  const activeAnimRef = React.useRef<AnimationPlaybackControls | null>(null)
+  const rafEmitRef = React.useRef<number | null>(null)
+  const pendingEmitValRef = React.useRef<number | null>(null)
+
   const [dragging, setDragging] = React.useState(false)
   const [gliding, setGliding] = React.useState(false)
-  const [stretch, setStretch] = React.useState(0)
+  const [railWidth, setRailWidth] = React.useState(0)
+  const [hasFill, setHasFill] = React.useState(() => (max > min ? ((value - min) / (max - min)) * 100 > 0.5 : false))
 
-  const previous = React.useRef({ value, time: 0 })
-  const prevValueRef = React.useRef(value)
+  const isDraggingRef = React.useRef(false)
+  const pointerIdRef = React.useRef<number | null>(null)
+  const startClientXRef = React.useRef(0)
+  const movedDuringDragRef = React.useRef(false)
+  const latestValueRef = React.useRef(value)
+  latestValueRef.current = value
+
   const commitTimerRef = React.useRef<number | null>(null)
   const settleTimerRef = React.useRef<number | null>(null)
-  const stretchDecayRef = React.useRef<number | null>(null)
   const lastCommittedRef = React.useRef<number>(value)
   const onCommitRef = React.useRef(onCommit)
   onCommitRef.current = onCommit
+  const onChangeRef = React.useRef(onChange)
+  onChangeRef.current = onChange
+  const formatRef = React.useRef(format)
+  formatRef.current = format
 
-  React.useEffect(() => {
-    return () => {
-      if (commitTimerRef.current !== null) window.clearTimeout(commitTimerRef.current)
-      if (settleTimerRef.current !== null) window.clearTimeout(settleTimerRef.current)
-      if (stretchDecayRef.current !== null) window.clearTimeout(stretchDecayRef.current)
+  const span = Math.max(1e-9, max - min)
+  const valuePct = max > min ? clamp(((value - min) / span) * 100, 0, 100) : 0
+
+  // Direct GPU MotionValues — 120fps tracking with zero React re-render stalls
+  const posPct = useMotionValue(valuePct)
+  const rubberX = useMotionValue(0)
+  const smoothRubberX = useSpring(rubberX, { stiffness: 440, damping: 30, mass: 0.55 })
+
+  // Velocity-coupled Apple liquid jelly deformation:
+  // Plump rounded cushion (56x38) when slowing/reversing; visibly stretches wide & sleek
+  // horizontally (up to 1.24x width, 0.82x height) during brisk drags — matching Apple's video.
+  const rawVelocity = useVelocity(posPct)
+  const smoothVelocity = useSpring(rawVelocity, { stiffness: 220, damping: 18, mass: 0.55 })
+
+  const jellyScaleX = useTransform(smoothVelocity, (v) => {
+    if (reduceMotion) return 1
+    const speed = Math.min(1, Math.abs(v) / 140)
+    return 1 + speed * 0.24
+  })
+  const jellyScaleY = useTransform(smoothVelocity, (v) => {
+    if (reduceMotion) return 1
+    const speed = Math.min(1, Math.abs(v) / 140)
+    return 1 - speed * 0.18
+  })
+
+  const fillWidth = useTransform(posPct, (p) => `${clamp(p, 0, 100)}%`)
+  const thumbX = useTransform([posPct, smoothRubberX], ([p, r]: number[]) => {
+    return (clamp(p, 0, 100) / 100) * railWidth + r
+  })
+
+  const stopActiveAnim = React.useCallback(() => {
+    if (activeAnimRef.current) {
+      activeAnimRef.current.stop()
+      activeAnimRef.current = null
     }
   }, [])
 
-  // Trigger slow, steady bloat + glide whenever value changes via tap or keyboard
-  React.useEffect(() => {
-    if (prevValueRef.current !== value) {
-      prevValueRef.current = value
-      if (!reduceMotion) {
-        setGliding(true)
-        if (settleTimerRef.current !== null) window.clearTimeout(settleTimerRef.current)
-        settleTimerRef.current = window.setTimeout(() => {
-          setGliding(false)
-        }, 520)
-      }
-    }
-  }, [value, reduceMotion])
+  React.useLayoutEffect(() => {
+    const node = railRef.current
+    if (!node) return
+    const update = () => setRailWidth(node.clientWidth)
+    update()
+    const ro = new ResizeObserver(update)
+    ro.observe(node)
+    return () => ro.disconnect()
+  }, [])
 
-  const flushCommit = (nextVal: number) => {
+  React.useEffect(() => {
+    return posPct.on('change', (p) => {
+      const nextFill = p > 0.5
+      setHasFill((prev) => (prev === nextFill ? prev : nextFill))
+    })
+  }, [posPct])
+
+  React.useEffect(() => {
+    if (isDraggingRef.current) return
+    const current = posPct.get()
+    if (Math.abs(current - valuePct) < 0.1) {
+      stopActiveAnim()
+      posPct.set(valuePct)
+      return
+    }
+    stopActiveAnim()
+    if (reduceMotion) {
+      posPct.set(valuePct)
+      return
+    }
+    setGliding(true)
+    activeAnimRef.current = animate(posPct, valuePct, TAP_GLIDE_SPRING)
+    if (settleTimerRef.current !== null) window.clearTimeout(settleTimerRef.current)
+    settleTimerRef.current = window.setTimeout(() => {
+      setGliding(false)
+    }, 460)
+  }, [valuePct, posPct, reduceMotion, stopActiveAnim])
+
+  const flushCommit = React.useCallback((nextVal: number) => {
     if (commitTimerRef.current !== null) {
       window.clearTimeout(commitTimerRef.current)
       commitTimerRef.current = null
@@ -97,9 +183,9 @@ export function Slider({ label, value, onChange, onCommit, min, max, step = 1, f
     if (!onCommitRef.current || lastCommittedRef.current === nextVal) return
     lastCommittedRef.current = nextVal
     onCommitRef.current(nextVal)
-  }
+  }, [])
 
-  const scheduleDebouncedCommit = (nextVal: number) => {
+  const scheduleDebouncedCommit = React.useCallback((nextVal: number) => {
     if (!onCommitRef.current) return
     if (commitTimerRef.current !== null) {
       window.clearTimeout(commitTimerRef.current)
@@ -109,33 +195,169 @@ export function Slider({ label, value, onChange, onCommit, min, max, step = 1, f
       if (lastCommittedRef.current === nextVal) return
       lastCommittedRef.current = nextVal
       onCommitRef.current?.(nextVal)
-    }, 220)
+    }, 180)
+  }, [])
+
+  const emitValueSmooth = React.useCallback(
+    (snapped: number) => {
+      latestValueRef.current = snapped
+      if (outputRef.current) {
+        outputRef.current.textContent = formatRef.current ? formatRef.current(snapped) : String(snapped)
+      }
+      pendingEmitValRef.current = snapped
+      if (rafEmitRef.current === null) {
+        rafEmitRef.current = window.requestAnimationFrame(() => {
+          rafEmitRef.current = null
+          const v = pendingEmitValRef.current
+          if (v !== null) {
+            pendingEmitValRef.current = null
+            onChangeRef.current(v)
+            scheduleDebouncedCommit(v)
+          }
+        })
+      }
+    },
+    [scheduleDebouncedCommit]
+  )
+
+  const finishInteraction = React.useCallback(
+    (shouldCommit: boolean) => {
+      if (!isDraggingRef.current) return
+      isDraggingRef.current = false
+      pointerIdRef.current = null
+      rubberX.set(0)
+
+      if (rafEmitRef.current !== null) {
+        window.cancelAnimationFrame(rafEmitRef.current)
+        rafEmitRef.current = null
+      }
+      if (pendingEmitValRef.current !== null) {
+        const pending = pendingEmitValRef.current
+        pendingEmitValRef.current = null
+        onChangeRef.current(pending)
+      }
+
+      const finalSnapped = latestValueRef.current
+      const finalPct = max > min ? clamp(((finalSnapped - min) / span) * 100, 0, 100) : 0
+
+      stopActiveAnim()
+      if (!movedDuringDragRef.current && !reduceMotion) {
+        setGliding(true)
+        activeAnimRef.current = animate(posPct, finalPct, TAP_GLIDE_SPRING)
+        if (settleTimerRef.current !== null) window.clearTimeout(settleTimerRef.current)
+        settleTimerRef.current = window.setTimeout(() => {
+          setGliding(false)
+        }, 420)
+      } else if (!reduceMotion) {
+        activeAnimRef.current = animate(posPct, finalPct, RELEASE_SNAP_SPRING)
+      } else {
+        posPct.set(finalPct)
+      }
+
+      setDragging(false)
+      if (shouldCommit) {
+        flushCommit(finalSnapped)
+      }
+    },
+    [flushCommit, max, min, posPct, reduceMotion, rubberX, span, stopActiveAnim]
+  )
+
+  React.useEffect(() => {
+    if (!dragging) return
+    const onWinUp = () => finishInteraction(true)
+    const onWinCancel = () => finishInteraction(false)
+    window.addEventListener('pointerup', onWinUp, { passive: true })
+    window.addEventListener('pointercancel', onWinCancel, { passive: true })
+    window.addEventListener('blur', onWinCancel, { passive: true })
+    return () => {
+      window.removeEventListener('pointerup', onWinUp)
+      window.removeEventListener('pointercancel', onWinCancel)
+      window.removeEventListener('blur', onWinCancel)
+    }
+  }, [dragging, finishInteraction])
+
+  React.useEffect(() => {
+    return () => {
+      stopActiveAnim()
+      if (rafEmitRef.current !== null) window.cancelAnimationFrame(rafEmitRef.current)
+      if (commitTimerRef.current !== null) window.clearTimeout(commitTimerRef.current)
+      if (settleTimerRef.current !== null) window.clearTimeout(settleTimerRef.current)
+    }
+  }, [stopActiveAnim])
+
+  const clientXToMetrics = (clientX: number) => {
+    const rail = railRef.current
+    if (!rail) return { pct: valuePct, overshootPx: 0 }
+    const rect = rail.getBoundingClientRect()
+    const w = Math.max(1, rect.width)
+    const dx = clientX - rect.left
+    const pct = clamp((dx / w) * 100, 0, 100)
+    let overshootPx = 0
+    if (dx < 0) {
+      overshootPx = -Math.min(5, Math.sqrt(Math.abs(dx)) * 0.65)
+    } else if (dx > w) {
+      overshootPx = Math.min(5, Math.sqrt(dx - w) * 0.65)
+    }
+    return { pct, overshootPx }
   }
 
-  const endInteraction = () => {
-    setDragging(false)
-    setStretch(0)
-    if (stretchDecayRef.current !== null) {
-      window.clearTimeout(stretchDecayRef.current)
-      stretchDecayRef.current = null
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return
+    e.preventDefault()
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId)
+    } catch {
+      /* synthetic or unsupported capture */
+    }
+    if (settleTimerRef.current !== null) {
+      window.clearTimeout(settleTimerRef.current)
+      settleTimerRef.current = null
+    }
+    setGliding(false)
+    stopActiveAnim()
+
+    pointerIdRef.current = e.pointerId
+    isDraggingRef.current = true
+    movedDuringDragRef.current = false
+    startClientXRef.current = e.clientX
+    setDragging(true)
+
+    const { pct, overshootPx } = clientXToMetrics(e.clientX)
+    const snapped = snapToStep(min + (pct / 100) * span, min, max, step)
+    rubberX.set(overshootPx)
+
+    if (reduceMotion) {
+      posPct.set(pct)
+    } else {
+      activeAnimRef.current = animate(posPct, pct, TAP_GLIDE_SPRING)
+    }
+
+    if (snapped !== latestValueRef.current) {
+      emitValueSmooth(snapped)
     }
   }
 
-  const pct = max > min ? Math.max(0, Math.min(100, ((value - min) / (max - min)) * 100)) : 0
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isDraggingRef.current) return
+    if (pointerIdRef.current !== null && pointerIdRef.current !== e.pointerId) return
+    if (Math.abs(e.clientX - startClientXRef.current) > 2) {
+      movedDuringDragRef.current = true
+    }
+
+    stopActiveAnim()
+
+    const { pct, overshootPx } = clientXToMetrics(e.clientX)
+    posPct.set(pct)
+    rubberX.set(overshootPx)
+
+    const snapped = snapToStep(min + (pct / 100) * span, min, max, step)
+    if (snapped !== latestValueRef.current) {
+      emitValueSmooth(snapped)
+    }
+  }
+
   const text = format ? format(value) : String(value)
   const isBloated = !reduceMotion && (dragging || gliding)
-  const hasFill = pct > 0.5
-
-  // Organic droplet geometry: compact frosted pill at rest, crystal bloated cushion when active,
-  // subtly elongating horizontally and compressing vertically during brisk movement
-  const thumbWidth = isBloated ? 54 + stretch * 10 : 38
-  const thumbHeight = isBloated ? 34 - stretch * 3 : 24
-
-  const motionTransition = reduceMotion
-    ? { duration: 0 }
-    : dragging
-      ? SLIDER_DRAG_SPRING
-      : SLIDER_GLIDE_SPRING
 
   return (
     <div className={cn('space-y-1.5', className)}>
@@ -143,20 +365,23 @@ export function Slider({ label, value, onChange, onCommit, min, max, step = 1, f
         <label htmlFor={id} className="text-xs sm:text-sm font-medium text-[rgb(var(--text-primary))]">
           {label}
         </label>
-        <output htmlFor={id} className="text-sm font-semibold tabular-nums text-[rgb(var(--accent-primary))]">
+        <output ref={outputRef} htmlFor={id} className="text-sm font-semibold tabular-nums text-[rgb(var(--accent-primary))]">
           {text}
         </output>
       </div>
       <div
-        className="lg-range-control smart-range"
+        className="lg-range-control smart-range select-none touch-none cursor-pointer"
         data-dragging={isBloated || undefined}
         data-has-fill={hasFill || undefined}
-        style={{ '--p': `${pct}%`, '--lens-stretch': stretch, '--lg-angle': `${315 + pct * 3.6}deg` } as React.CSSProperties}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={() => finishInteraction(true)}
+        onPointerCancel={() => finishInteraction(false)}
       >
         <input
           id={id}
           type="range"
-          className="lg-range"
+          className="lg-range pointer-events-none"
           min={min}
           max={max}
           step={step}
@@ -168,63 +393,40 @@ export function Slider({ label, value, onChange, onCommit, min, max, step = 1, f
           aria-valuetext={text}
           onChange={(e) => {
             const next = Number(e.currentTarget.value)
-            const now = performance.now()
-            const elapsed = Math.max(16, now - previous.current.time)
-            const velocity = Math.min(1, ((Math.abs(next - previous.current.value) / Math.max(1, max - min)) * 1000) / elapsed)
-            if (!reduceMotion) {
-              setStretch(velocity)
-              if (stretchDecayRef.current !== null) window.clearTimeout(stretchDecayRef.current)
-              stretchDecayRef.current = window.setTimeout(() => {
-                setStretch(0)
-              }, 110)
-            }
-            previous.current = { value: next, time: now }
+            latestValueRef.current = next
             onChange(next)
             scheduleDebouncedCommit(next)
           }}
-          onPointerDown={(e) => {
-            previous.current = { value: Number(e.currentTarget.value), time: performance.now() }
-            setDragging(true)
-            e.currentTarget.setPointerCapture?.(e.pointerId)
-          }}
-          onPointerCancel={endInteraction}
-          onLostPointerCapture={endInteraction}
-          onBlur={endInteraction}
-          onPointerUp={(e) => {
-            endInteraction()
-            flushCommit(Number(e.currentTarget.value))
-          }}
-          onTouchEnd={(e) => {
-            endInteraction()
-            flushCommit(Number(e.currentTarget.value))
-          }}
           onKeyUp={(e) => {
-            if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'].includes(e.key))
+            if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'].includes(e.key)) {
               flushCommit(Number((e.target as HTMLInputElement).value))
+            }
           }}
         />
-        <div className="lg-range-rail" aria-hidden="true">
-          <motion.span
-            className="lg-range-fill"
-            initial={false}
-            animate={{ width: `${pct}%` }}
-            transition={motionTransition}
-          />
+        <div ref={railRef} className="lg-range-rail" aria-hidden="true">
+          <motion.span className="lg-range-fill" style={{ width: fillWidth }} />
           <motion.span
             className="lg-range-thumb"
             initial={false}
+            style={{
+              left: 0,
+              x: thumbX,
+              y: '-50%',
+              translateX: '-50%',
+              scaleX: isBloated ? jellyScaleX : 1,
+              scaleY: isBloated ? jellyScaleY : 1,
+              willChange: 'transform, width, height',
+            }}
             animate={{
-              left: `${pct}%`,
-              width: thumbWidth,
-              height: thumbHeight,
+              width: isBloated ? 56 : 38,
+              height: isBloated ? 38 : 24,
             }}
             transition={
               reduceMotion
                 ? { duration: 0 }
                 : {
-                    left: motionTransition,
-                    width: SLIDER_BLOAT_SPRING,
-                    height: SLIDER_BLOAT_SPRING,
+                    width: BLOAT_SPRING,
+                    height: BLOAT_SPRING,
                   }
             }
           />

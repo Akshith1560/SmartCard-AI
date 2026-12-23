@@ -8,8 +8,10 @@ from app.models.passkeys import Passkey, PasskeyChallenge  # noqa: F401
 from app.models.auth_methods import (  # noqa: F401
     AuthChallenge,
     UserApiKey,
+    UserPhoneVerification,
     UserQuickPin,
     UserRecoveryCode,
+    UserSession,
     UserTotp,
 )
 from app.models.banks import Bank, CardBenefit, CardProduct, RewardProgramme, RewardValuation  # noqa: F401

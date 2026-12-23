@@ -25,6 +25,7 @@ from typing import Optional
 from uuid import UUID
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -173,29 +174,68 @@ class ExperiencePlatformService:
         }
 
     # Feature 125: Shared Household Purchase Planner
+    async def get_household_readonly(self, user: User) -> dict:
+        """Read-only household view: never mutates the database on GET."""
+        res = await self.db.execute(select(HouseholdGroup).where(HouseholdGroup.owner_user_id == user.id))
+        hh = res.scalars().first()
+        if hh:
+            return await self.serialize_household(hh)
+        first_name = (user.full_name or "My").split()[0]
+        return {
+            "id": None,
+            "initialized": False,
+            "name": f"{first_name}'s Household",
+            "invite_code": f"FAM-{str(user.id)[:6].upper()}",
+            "privacy_notice": "Only consenting members share planned spend totals — card numbers & personal balances stay strictly private.",
+            "members": [
+                {
+                    "id": None,
+                    "display_name": user.full_name,
+                    "role": "OWNER",
+                    "preferred_payment_summary": "UPI / Debit / Credit",
+                    "consent_share_plans": True,
+                }
+            ],
+            "planned_purchases": [],
+            "summary": {
+                "planned_spend_inr": 0.0,
+                "projected_household_savings_inr": 0.0,
+            },
+        }
+
     async def get_or_create_household(self, user: User) -> HouseholdGroup:
         res = await self.db.execute(select(HouseholdGroup).where(HouseholdGroup.owner_user_id == user.id))
         hh = res.scalars().first()
-        if not hh:
-            hh = HouseholdGroup(
-                owner_user_id=user.id,
-                name=f"{user.full_name.split()[0]}'s Household",
-                invite_code=f"FAM-{str(user.id)[:6].upper()}",
-            )
-            self.db.add(hh)
-            await self.db.flush()
-            self.db.add(
-                HouseholdMember(
-                    household_id=hh.id,
-                    user_id=user.id,
-                    display_name=user.full_name,
-                    role="OWNER",
-                    preferred_payment_summary="UPI / Debit / Credit",
-                    consent_share_plans=True,
+        if hh:
+            return hh
+        first_name = (user.full_name or "My").split()[0]
+        try:
+            async with self.db.begin_nested():
+                hh = HouseholdGroup(
+                    owner_user_id=user.id,
+                    name=f"{first_name}'s Household",
+                    invite_code=f"FAM-{str(user.id)[:6].upper()}",
                 )
-            )
-            await self.db.flush()
-        return hh
+                self.db.add(hh)
+                await self.db.flush()
+                self.db.add(
+                    HouseholdMember(
+                        household_id=hh.id,
+                        user_id=user.id,
+                        display_name=user.full_name,
+                        role="OWNER",
+                        preferred_payment_summary="UPI / Debit / Credit",
+                        consent_share_plans=True,
+                    )
+                )
+                await self.db.flush()
+            return hh
+        except IntegrityError:
+            res = await self.db.execute(select(HouseholdGroup).where(HouseholdGroup.owner_user_id == user.id))
+            existing = res.scalars().first()
+            if existing:
+                return existing
+            raise
 
     async def serialize_household(self, hh: HouseholdGroup) -> dict:
         members = (

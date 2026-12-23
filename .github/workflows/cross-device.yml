@@ -26,8 +26,8 @@ jobs:
       NEXT_PUBLIC_API_URL: http://127.0.0.1:8000
       TEST_ENGINE: ${{ matrix.engine }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: '20'
       - run: npm ci
@@ -49,7 +49,7 @@ jobs:
         run: tail -n 60 /tmp/smartcard-next.log || true
       - name: Save measured results and selected screenshots
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: cross-device-${{ matrix.engine }}
           path: frontend/cross-device-evidence/

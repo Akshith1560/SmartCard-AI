@@ -29,8 +29,13 @@ const results = []
 const dir = 'cross-device-evidence'
 await mkdir(dir, { recursive: true })
 const browser = await browserType.launch({ headless: true })
-const headers = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS',
-  'access-control-allow-headers': '*' }
+const headers = {
+  'access-control-allow-origin': 'http://127.0.0.1:3000',
+  'access-control-allow-credentials': 'true',
+  'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
+  'access-control-allow-headers': 'Authorization, Content-Type, Accept, Cache-Control, Pragma',
+  'vary': 'Origin',
+}
 try {
   for (const [name, options] of profiles) {
     const { defaultBrowserType, ...contextOptions } = options
@@ -61,6 +66,7 @@ try {
         if (u.pathname.endsWith('/assistant/chat')) return route.fulfill({ status: 200, headers,
           json: { reply: '**Fixture response**\n' + 'Synthetic layout test sentence. '.repeat(90),
             intent: 'test', recommendations: null, knowledge: { mode: 'test_fixture', retrieved_at: '2026-12-08T00:00:00Z', sources: [] } } })
+        if (u.pathname.endsWith('/assistant/capabilities')) return route.fulfill({ status: 200, headers, json: { connected_ai_configured: false, shopping_search_configured: false, public_reference_available: true } })
         if (u.pathname.endsWith('/auth/me')) return route.fulfill({ status: 401, headers, json: { detail: 'Fixture guest' } })
         return route.fulfill({ status: 503, headers, json: { detail: 'Intentional isolated test outage' } })
       }
