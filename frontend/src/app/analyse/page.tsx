@@ -53,6 +53,21 @@ export default function AnalysePage() {
   const followLatest = useRef(true)
   const [publicLookup, setPublicLookup] = useState(false)
   const [connectedAI, setConnectedAI] = useState(false)
+  const [capabilities, setCapabilities] = useState<Awaited<ReturnType<typeof assistantApi.capabilities>> | null>(null)
+  useEffect(() => {
+    if (mode !== 'chat') return
+    let active = true
+    assistantApi.capabilities().then(result => {
+      if (!active) return
+      setCapabilities(result)
+      if (!result.connected_ai_configured) setConnectedAI(false)
+    }).catch(() => {
+      if (!active) return
+      setCapabilities(null)
+      setConnectedAI(false)
+    })
+    return () => { active = false }
+  }, [mode])
   const [messages, setMessages] = useState<ChatMsg[]>([
     {
       role: 'assistant',
@@ -93,7 +108,9 @@ export default function AnalysePage() {
     try {
       const resp = await assistantApi.chat(
         text,
-        updated.map((m) => ({ role: m.role, content: m.content }))
+        messages.slice(-8).map((m) => ({ role: m.role, content: m.content.slice(0, 2000) })),
+        publicLookup,
+        connectedAI && !!capabilities?.connected_ai_configured
       )
       setMessages([
         ...updated,
@@ -362,6 +379,9 @@ export default function AnalysePage() {
                 '₹25,000 on Amazon',
                 'Is UPI better than debit?',
                 '₹30,000 laptop EMI worth it?',
+                'Best phone under ₹25,000?',
+                'Explain cloud computing',
+                'Tell me about yourself',
               ].map((prompt) => (
                 <button
                   key={prompt}
@@ -377,7 +397,8 @@ export default function AnalysePage() {
 
           <div className="px-4 py-2 text-xs border-b border-black/[0.06] dark:border-white/[0.08] flex flex-wrap gap-3 items-center">
             <label className="inline-flex gap-2 items-center"><input type="checkbox" checked={publicLookup} onChange={e => setPublicLookup(e.target.checked)} /> Public knowledge &amp; shopping lookup</label>
-            <label className="inline-flex gap-2 items-center"><input type="checkbox" checked={connectedAI} onChange={e => setConnectedAI(e.target.checked)} /> Connected AI (if enabled)</label>
+            <label className="inline-flex gap-2 items-center"><input type="checkbox" checked={connectedAI && !!capabilities?.connected_ai_configured} disabled={!capabilities?.connected_ai_configured} onChange={e => setConnectedAI(e.target.checked)} /> Connected AI {capabilities?.connected_ai_configured ? "(configured)" : "(unavailable)"}</label>
+            <span className="text-[rgb(var(--text-secondary))]">Shopping search: {capabilities?.shopping_search_configured ? "configured (not live-verified)" : capabilities ? "not configured" : "status unavailable"}</span>
             <p className="w-full text-[rgb(var(--text-secondary))]">Optional external services receive only a public question, not wallet records or chat history. Never enter private account details. AI use may count toward provider limits.</p>
           </div>
           <div ref={chatLog} role="log" aria-label="Assistant conversation" aria-live="polite" aria-relevant="additions text" onScroll={() => {

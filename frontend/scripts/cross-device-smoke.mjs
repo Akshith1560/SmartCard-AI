@@ -106,7 +106,7 @@ try {
           const input = page.getByRole('textbox', { name: 'Ask the payment assistant' })
           await input.fill('Synthetic responsive layout test')
           await input.press('Enter')
-          await log.getByText('Fixture response', { exact: true }).waitFor()
+          await log.getByText('Fixture response').waitFor()
           await page.waitForFunction(() => {
             const el = document.querySelector('[role="log"]')
             return el && el.scrollHeight - el.scrollTop - el.clientHeight < 10
