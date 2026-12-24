@@ -8,9 +8,10 @@
 ## 1. Repository & Sync Rules
 
 - **Authoritative Upstream:** `https://github.com/Akshith1560/SmartCard-AI`
-  - `main`: Baseline merged production history (`3b082ff`, PRs #1–#3, CI runs `#1`–`#7` `success`)
-  - `feature/wallet-liquid-glass`: Active Railway production deployment target (`39d3635`, Open PR #4)
-  - `sync/knowledge-reconciliation-spatial-3d`: Authoritative documentation reconciliation + adaptive WebGL2 Spatial 3D + provider UX branch (`ae776a0`+) created cleanly on top of `39d3635`
+  - `main`: Authoritative production baseline (`1c8196d` as of 2026-12-24; V1.0 Feature Freeze **2026-12-26**, Private V1.0 Release **2027-01-02**; Alembic head `73c9e2a41054`)
+  - **Primary Zero-Card Production Stack:** Vercel Hobby (`frontend/`), Render Free Web Service (`backend/`, Docker `sh /app/start.sh`), and Neon Free PostgreSQL 18 (`neondb`, AWS Singapore `ap-southeast-1`)
+  - **Rollback Stack:** Railway (`backend`, `frontend`, Postgres 18) retained untouched as rollback until full V1.0 certification
+  - **Active Open PR:** `#23` (`test/cross-device-release-hardening` → `main`, deferred post-V1.0 freeze)
 - **History Discipline:** Never force-push shared branches, overwrite newer upstream code with older cold backups, or silently drop existing comments/tests.
 - **Zero-Secret Discipline:** Never commit `.env`, API keys (`GEMINI_API_KEY`, `OPENAI_API_KEY`, `SECRET_KEY`), DB credentials, or internal session tokens to Git, docs, frontend code, or logs.
 
