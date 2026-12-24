@@ -59,27 +59,34 @@ try {
         }
       } catch {}
     })
-    await context.route('**/*', async route => {
-      const req = route.request(), u = new URL(req.url())
-      if (u.hostname === '127.0.0.1' && u.port === '8000') {
-        if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
-        if (u.pathname.endsWith('/assistant/chat')) return route.fulfill({ status: 200, headers,
-          json: { reply: '**Fixture response**\n' + 'Synthetic layout test sentence. '.repeat(90),
-            intent: 'test', recommendations: null, knowledge: { mode: 'test_fixture', retrieved_at: '2026-12-08T00:00:00Z', sources: [] } } })
-        if (u.pathname.endsWith('/assistant/capabilities')) return route.fulfill({ status: 200, headers, json: { connected_ai_configured: false, shopping_search_configured: false, public_reference_available: true } })
-        if (u.pathname.endsWith('/auth/me')) return route.fulfill({ status: 401, headers, json: { detail: 'Fixture guest' } })
-        return route.fulfill({ status: 503, headers, json: { detail: 'Intentional isolated test outage' } })
+    await context.route(
+      u => !(u.hostname === '127.0.0.1' && u.port === '3000') && u.protocol !== 'data:' && u.protocol !== 'blob:',
+      async route => {
+        const req = route.request(), u = new URL(req.url())
+        if (u.hostname === '127.0.0.1' && u.port === '8000') {
+          const corsHeaders = {
+            ...headers,
+            'access-control-allow-origin': req.headers()['origin'] || 'http://127.0.0.1:3000',
+            ...(req.headers()['access-control-request-headers']
+              ? { 'access-control-allow-headers': req.headers()['access-control-request-headers'] }
+              : {}),
+          }
+          if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: corsHeaders })
+          if (u.pathname.endsWith('/assistant/chat')) return route.fulfill({ status: 200, headers: corsHeaders,
+            json: { reply: '**Fixture response**\n' + 'Synthetic layout test sentence. '.repeat(90),
+              intent: 'test', recommendations: null, knowledge: { mode: 'test_fixture', retrieved_at: '2026-12-08T00:00:00Z', sources: [] } } })
+          if (u.pathname.endsWith('/assistant/capabilities')) return route.fulfill({ status: 200, headers: corsHeaders, json: { connected_ai_configured: false, shopping_search_configured: false, public_reference_available: true } })
+          if (u.pathname.endsWith('/auth/me')) return route.fulfill({ status: 401, headers: corsHeaders, json: { detail: 'Fixture guest' } })
+          return route.fulfill({ status: 503, headers: corsHeaders, json: { detail: 'Intentional isolated test outage' } })
+        }
+        return route.abort()
       }
-      if (u.hostname === '127.0.0.1' && u.port === '3000') return route.continue()
-      if (u.protocol === 'data:' || u.protocol === 'blob:') return route.continue()
-      return route.abort()
-    })
-    const page = await context.newPage()
-    page.setDefaultTimeout(8000)
-    let errors = []
-    page.on('pageerror', error => errors.push(error.message.slice(0, 160)))
+    )
     for (const path of routes) {
-      errors = []
+      const page = await context.newPage()
+      page.setDefaultTimeout(8000)
+      const errors = []
+      page.on('pageerror', error => errors.push(error.message.slice(0, 160)))
       const result = { engine, profile: name, path, theme }
       try {
         const response = await page.goto('http://127.0.0.1:3000' + path, { waitUntil: 'load', timeout: 25000 })
@@ -138,6 +145,8 @@ try {
         result.pass = false
         result.error = String(error.message || error).slice(0, 300)
         await page.screenshot({ path: dir + '/' + name + (path === '/' ? '-home' : path.replaceAll('/', '-')) + '-failure.png' }).catch(() => {})
+      } finally {
+        await page.close().catch(() => {})
       }
       results.push(result)
       console.log('DEVICE_RESULT ' + JSON.stringify(result))
