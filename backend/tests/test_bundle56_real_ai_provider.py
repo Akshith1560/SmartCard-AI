@@ -178,6 +178,7 @@ async def test_bundle56_assistant_reports_transparent_ai_provenance_on_rate_limi
     monkeypatch.setattr(settings, "AI_PROVIDER", "google")
     monkeypatch.setattr(settings, "ASSISTANT_ENABLE_GENERATIVE", True)
     monkeypatch.setattr(settings, "ASSISTANT_GENERATIVE_DAILY_REQUESTS", 10)
+    monkeypatch.setattr(settings, "ASSISTANT_GENERATIVE_DAILY_REQUESTS", 10)
     monkeypatch.setattr(httpx, "AsyncClient", lambda *a, **kw: _FakeAsyncClient(rate_limit_post, *a, **kw))
 
     db = db_session
