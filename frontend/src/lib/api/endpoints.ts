@@ -114,6 +114,7 @@ export const notificationsApi = {
 }
 
 export const assistantApi = {
+  capabilities: () => apiRequest<{ connected_ai_configured: boolean; shopping_search_configured: boolean; public_reference_available: boolean }>('/assistant/capabilities'),
   chat: (message: string, conversation_history: { role: string; content: string }[] = [], allow_public_lookup = false, use_connected_ai = false) =>
     apiRequest<{
       reply: string
