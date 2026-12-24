@@ -1,8 +1,8 @@
 'use client'
 
 import React, { useCallback, useRef, useState } from 'react'
-import { AnimatePresence, motion, useMotionTemplate, useMotionValue, useSpring } from 'framer-motion'
-import { useHydratedReducedMotion } from '@/lib/useHydratedReducedMotion'
+import Image from 'next/image'
+import { AnimatePresence, motion, useMotionTemplate, useMotionValue, useReducedMotion, useSpring } from 'framer-motion'
 import { Rotate3d, ShieldCheck, Sparkles, Wifi } from 'lucide-react'
 
 interface HeroCardSpec {
@@ -133,7 +133,7 @@ const ORBITAL_CARD_VARIANTS = {
 }
 
 export function Interactive3DHeroStage() {
-  const prefersReducedMotion = useHydratedReducedMotion()
+  const prefersReducedMotion = useReducedMotion()
   const stageRef = useRef<HTMLDivElement>(null)
   const [[activeIndex, direction], setCardState] = useState<[number, number]>([0, 1])
   const [isFlipped, setIsFlipped] = useState(false)
@@ -257,10 +257,12 @@ export function Interactive3DHeroStage() {
               background: HERO_CARDS[prevIndex].cardGradient,
             }}
           >
-            <img
+            <Image
               src={HERO_CARDS[prevIndex].artwork}
               alt=""
-              className="w-full h-full object-cover opacity-90"
+              fill
+              sizes="150px"
+              className="object-cover opacity-90"
             />
           </motion.button>
 
@@ -280,10 +282,12 @@ export function Interactive3DHeroStage() {
               background: HERO_CARDS[nextIndex].cardGradient,
             }}
           >
-            <img
+            <Image
               src={HERO_CARDS[nextIndex].artwork}
               alt=""
-              className="w-full h-full object-cover opacity-90"
+              fill
+              sizes="150px"
+              className="object-cover opacity-90"
             />
           </motion.button>
 
@@ -326,10 +330,13 @@ export function Interactive3DHeroStage() {
                     className="absolute inset-0 rounded-[22px] overflow-hidden smart-backface-hidden shadow-[0_24px_60px_-15px_rgba(15,23,42,0.55)] border border-white/35"
                     style={{ background: activeCard.cardGradient }}
                   >
-                    <img
+                    <Image
                       src={activeCard.artwork}
                       alt={activeCard.name}
-                      className="w-full h-full object-cover"
+                      fill
+                      priority
+                      sizes="(max-width: 640px) 86vw, 330px"
+                      className="object-cover"
                     />
                     {/* Prismatic Arrival Light-Sweep Flash */}
                     {!prefersReducedMotion && (

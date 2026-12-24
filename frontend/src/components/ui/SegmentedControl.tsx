@@ -123,7 +123,7 @@ export function SegmentedControl<T extends string>({
       })
     }
     return () => observer.disconnect()
-  }, [value, signature, measure, wrap])
+  }, [value, signature, measure, wrap, reduceMotion])
 
   React.useLayoutEffect(() => {
     const outer = viewport.current

@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -115,7 +115,7 @@ export default function AuthPage() {
   const passwordStrength =
     password.length >= 12 ? 'Strong' : password.length >= 8 ? 'Moderate' : 'Weak'
 
-  const finishSignIn = () => {
+  const finishSignIn = useCallback(() => {
     const nextParam = new URLSearchParams(window.location.search).get('next')
     if (nextParam === 'wallet') {
       router.push('/wallet/add')
@@ -126,14 +126,14 @@ export default function AuthPage() {
       return
     }
     router.push('/dashboard')
-  }
+  }, [router])
 
-  const completeTokenSignIn = async (tokens: { access_token: string; refresh_token: string }) => {
+  const completeTokenSignIn = useCallback(async (tokens: { access_token: string; refresh_token: string }) => {
     setStoredTokens(tokens.access_token, tokens.refresh_token)
     await useAuthStore.getState().initialize()
     if (!useAuthStore.getState().isAuthenticated) throw new Error('Unable to verify your session.')
     finishSignIn()
-  }
+  }, [finishSignIn])
 
   const isMfaError = (err: unknown): boolean =>
     err instanceof Error && /two-factor authentication code required/i.test(err.message)
@@ -190,7 +190,7 @@ export default function AuthPage() {
     return () => {
       active = false
     }
-  }, [router])
+  }, [completeTokenSignIn])
 
   const handlePasskey = async (enroll = false) => {
     setLocalError(null)
