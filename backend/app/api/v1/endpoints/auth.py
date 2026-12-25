@@ -253,6 +253,7 @@ async def refresh_token(payload: RefreshTokenRequest, db: AsyncSession = Depends
         user_id = decoded.get("sub")
         if not user_id:
             raise HTTPException(status_code=401, detail="Invalid refresh token.")
+        parsed_user_id = UUID(str(user_id))
     except HTTPException:
         raise
     except Exception:
@@ -267,7 +268,7 @@ async def refresh_token(payload: RefreshTokenRequest, db: AsyncSession = Depends
                 raise HTTPException(status_code=401, detail="Session has been revoked.")
             sess.last_seen_at = int(time.time())
 
-    res = await db.execute(select(User).where(User.id == UUID(user_id)))
+    res = await db.execute(select(User).where(User.id == parsed_user_id))
     user = res.scalar_one_or_none()
     if not user or not user.is_active or not session_version_matches(decoded, user):
         raise HTTPException(status_code=401, detail="Account not found or inactive.")

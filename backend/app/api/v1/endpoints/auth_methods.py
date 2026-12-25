@@ -13,7 +13,8 @@ from urllib.parse import quote, urlencode
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials
-from jose import JWTError, jwt
+import jwt
+from jwt.exceptions import PyJWTError as JWTError
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -226,7 +227,7 @@ def _sign_oauth_state(provider: str, redirect_uri: str, code_verifier: Optional[
 
 def _verify_oauth_state(state: str, provider: str) -> tuple[str, Optional[str]]:
     try:
-        payload = jwt.decode(state, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+        payload = jwt.decode(state, settings.SECRET_KEY, algorithms=[settings.ALGORITHM], options={"require": ["exp"]})
     except JWTError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

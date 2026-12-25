@@ -10,7 +10,8 @@ import bcrypt
 from cryptography.fernet import Fernet, InvalidToken
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import APIKeyHeader, HTTPAuthorizationCredentials, HTTPBearer
-from jose import JWTError, jwt
+import jwt
+from jwt.exceptions import PyJWTError as JWTError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -82,7 +83,7 @@ def create_refresh_token(data: dict[str, Any]) -> str:
 
 def decode_token(token: str) -> dict[str, Any]:
     """Decode and validate a JWT token. Raises JWTError on failure."""
-    return jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+    return jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM], options={"require": ["exp"]})
 
 
 def session_version_matches(payload: dict[str, Any], user: Any) -> bool:
@@ -197,8 +198,9 @@ async def get_current_user(
             user_id: Optional[str] = payload.get("sub")
             if user_id is None:
                 raise credentials_exception
+            parsed_user_id = UUID(str(user_id))
             sid: Optional[str] = payload.get("sid")
-        except JWTError:
+        except (JWTError, ValueError, TypeError):
             raise credentials_exception
 
         if not await _validate_session_not_revoked(sid, db):
@@ -208,7 +210,7 @@ async def get_current_user(
                 headers={"WWW-Authenticate": "Bearer"},
             )
 
-        result = await db.execute(select(User).where(User.id == UUID(user_id)))
+        result = await db.execute(select(User).where(User.id == parsed_user_id))
         user = result.scalar_one_or_none()
         if user is None or not user.is_active or not session_version_matches(payload, user):
             raise credentials_exception
