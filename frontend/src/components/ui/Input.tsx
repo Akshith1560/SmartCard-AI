@@ -46,7 +46,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
             maxLength={maxLength}
             value={value}
             className={cn(
-              'w-full min-h-[44px] rounded-[12px] control-border bg-[rgb(var(--bg-surface))] px-3.5 text-sm text-[rgb(var(--text-primary))] placeholder:text-[rgb(var(--text-tertiary))] transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-primary-500/25 focus:border-primary-600 dark:focus:border-primary-500',
+              'w-full min-h-[44px] rounded-full control-border bg-white px-4 text-sm text-[rgb(var(--text-primary))] placeholder:text-[rgb(var(--text-tertiary))] transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-primary-500/25 focus:border-primary-600 dark:focus:border-primary-500',
               leftIcon && 'pl-10',
               rightElement && 'pr-10',
               error && 'border-danger-500 focus:border-danger-500 focus:ring-danger-500/20',

@@ -21,9 +21,9 @@ export interface ButtonProps extends Omit<HTMLMotionProps<'button'>, 'children'>
 
 const variantStyles: Record<ButtonVariant, string> = {
   primary:
-    'bg-primary-600 dark:bg-primary-500 text-white hover:bg-primary-700 dark:hover:bg-primary-400 shadow-primary/35 border border-transparent',
+    'bg-primary-600 dark:bg-primary-500 text-white hover:bg-primary-700 dark:hover:bg-primary-400 border border-transparent',
   accent:
-    'bg-accent-600 dark:bg-accent-500 text-white dark:text-zinc-950 font-semibold hover:bg-accent-700 dark:hover:bg-accent-400 shadow-accent/30 border border-transparent',
+    'bg-accent-600 dark:bg-accent-500 text-white dark:text-zinc-950 font-semibold hover:bg-accent-700 dark:hover:bg-accent-400 border border-transparent',
   secondary:
     'bg-black/[0.06] text-[rgb(var(--text-primary))] hover:bg-black/[0.10] dark:bg-white/[0.10] dark:hover:bg-white/[0.16] border border-transparent',
   outline:
@@ -37,7 +37,7 @@ const variantStyles: Record<ButtonVariant, string> = {
 /**
  * Apple HIG Pill / Concentric Touch Targets:
  * - Minimum 44px height on standard & large actions for effortless tap accuracy on phones
- * - Studio light inside buttons responds to mouse on desktop and tactile press on mobile
+ * - Press state: transform scale(0.95) — the system-wide micro-interaction (Apple DESIGN.md)
  */
 const sizeStyles: Record<ButtonSize, string> = {
   sm: 'min-h-[40px] px-4 text-xs rounded-full gap-1.5',
@@ -70,7 +70,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     return (
       <motion.button
         ref={ref}
-        whileTap={reduceMotion || disabled || isLoading ? undefined : { scale: 0.965 }}
+        whileTap={reduceMotion || disabled || isLoading ? undefined : { scale: 0.95 }}
         transition={APPLE_SPRING_SNAPPY}
         disabled={disabled || isLoading}
         onPointerMove={(event) => {

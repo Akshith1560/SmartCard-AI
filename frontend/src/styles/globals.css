@@ -8,22 +8,22 @@
 :root {
   color-scheme: light;
 
-  /* System Grouped Backgrounds */
-  --bg-canvas: 242 242 247;          /* #F2F2F7 systemGroupedBackground */
-  --bg-surface: 255 255 255;         /* #FFFFFF secondarySystemGroupedBackground */
-  --bg-surface-sub: 248 248 250;     /* subtle grouped row highlight */
+  /* Apple DESIGN.md semantic surfaces */
+  --bg-canvas: 255 255 255;          /* #FFFFFF Apple canvas (pure white) */
+  --bg-surface: 245 245 247;         /* #F5F5F7 Apple canvas-parchment */
+  --bg-surface-sub: 250 250 250;     /* subtle grouped row highlight */
   --bg-control: 229 229 234;         /* #E5E5EA systemGray5 segmented track */
 
   /* Semantic Labels (WCAG >= 4.5:1) */
-  --text-primary: 29 29 31;          /* #1D1D1F Apple label */
+  --text-primary: 29 29 31;          /* #1D1D1F Apple ink / body */
   --text-secondary: 99 99 102;       /* #636366 accessible secondary label */
   --text-tertiary: 142 142 147;      /* #8E8E93 systemGray */
 
-  /* Semantic Accents */
-  --accent-primary: 0 113 227;       /* #0071E3 Cupertino Blue */
+  /* Semantic Accents — Apple Action Blue #0066cc is the single interactive color */
+  --accent-primary: 0 102 204;       /* #0066CC Apple Action Blue (primary) */
   --accent-indigo: 88 86 214;        /* #5856D6 systemIndigo */
   --accent-green: 27 158 62;         /* high-contrast green on light */
-  --accent-orange: 178 89 0;         /* WCAG AA >= 4.5:1 amber on light */
+  --accent-orange: 164 79 0;         /* #A44F00 amber-orange, WCAG AA >= 4.5:1 on #F5F5F7 parchment */
   --accent-red: 215 0 21;            /* high-contrast red on light */
 
   /* Hairlines & Materials */
@@ -45,10 +45,10 @@
   color-scheme: dark;
 
   /* Vibrant Midnight Aurora Dark Mode Hierarchy */
-  --bg-canvas: 8 11 22;              /* rich midnight obsidian-indigo */
-  --bg-surface: 17 22 38;            /* elevated deep slate-indigo card */
-  --bg-surface-sub: 26 33 56;        /* luminous grouped row highlight */
-  --bg-control: 28 36 60;            /* crisp dark segmented track */
+  --bg-canvas: 12 12 14;              /* #0C0C0E near-black void (Apple surface-black family) */
+  --bg-surface: 26 26 30;             /* #1A1A1E dark tile (Apple surface-tile-1 family) */
+  --bg-surface-sub: 34 34 38;         /* luminous grouped row highlight */
+  --bg-control: 28 36 60;             /* crisp dark segmented track */
 
   /* High-clarity off-white labels with zero halation */
   --text-primary: 244 247 255;
