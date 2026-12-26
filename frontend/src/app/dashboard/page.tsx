@@ -83,18 +83,18 @@ export default function DashboardPage() {
     >
       {/* Hero Quick Action — High-Contrast Liquid Glass Surface */}
       <Card
-        variant="glass"
-        className="relative overflow-hidden border border-primary-500/20 dark:border-white/15 bg-gradient-to-br from-white/95 via-white/90 to-primary-50/60 dark:from-zinc-900/95 dark:via-zinc-900/92 dark:to-primary-950/55"
+        variant="default"
+        className="relative overflow-hidden rounded-[18px] border border-white/10 bg-[#000000] text-white"
       >
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1.5 min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-primary-700 dark:text-sky-300">
+            <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-white/65">
               Before You Pay
             </p>
-            <h2 className="text-title-2 sm:text-title-1 text-slate-900 dark:text-zinc-50 leading-snug">
+            <h2 className="text-title-2 sm:text-title-1 text-white leading-snug">
               About to make a purchase? Find the smartest way to pay in seconds.
             </h2>
-            <p className="text-footnote sm:text-sm text-slate-700 dark:text-zinc-300 max-w-2xl">
+            <p className="text-footnote sm:text-sm text-white/70 max-w-2xl">
               Compares your credit cards, debit cards, UPI, wallets, and active offers after fees &amp; caps.
             </p>
           </div>

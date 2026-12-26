@@ -43,6 +43,7 @@ import { isDemoModeEnabled, useAuthStore } from '@/lib/stores/authStore'
 import { Badge } from '@/components/ui/Badge'
 import { Sheet } from '@/components/ui/Sheet'
 import { AppleGlobalNav } from '@/components/layout/AppleGlobalNav'
+import { SmartCardFooter } from '@/components/layout/SmartCardFooter'
 import { LiveActivityCapsule } from '@/components/layout/LiveActivityCapsule'
 import { LiquidSurface } from '@/components/ui/LiquidSurface'
 import { SFSymbol } from '@/components/ui/SFSymbol'
@@ -386,6 +387,7 @@ export function AppShell({
           </motion.div>
           </div>
         </main>
+        <SmartCardFooter />
       </div>
       </div>
 

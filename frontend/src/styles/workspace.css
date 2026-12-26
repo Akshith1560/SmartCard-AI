@@ -467,6 +467,32 @@ html:is(.high-contrast,.reduced-transparency) :is(.liquid-surface,.studio-light,
 .dark .workspace-ambient-light { visibility: visible; background: radial-gradient(ellipse, rgb(56 189 248 / .24), rgb(168 85 247 / .16) 48%, transparent 72%); }
 /* Dark specular opacity unified above at 0.34 for consistent light/dark rim balance. */
 
+/* Product workspaces use Apple's quiet neutral canvas, reserving black for showcases. */
+.shell-underlay,
+.smart-color-canvas {
+  background: rgb(var(--bg-surface));
+  background-attachment: scroll;
+}
+.dark :is(.shell-underlay, .smart-color-canvas) {
+  background: rgb(var(--bg-canvas));
+}
+
+.shell-underlay .data-card,
+.shell-underlay [data-card-surface] {
+  border-radius: 18px;
+  border: 1px solid rgb(var(--separator) / var(--separator-alpha));
+  background-color: rgb(var(--bg-surface-sub));
+  box-shadow: none;
+}
+
+@media (hover: hover) {
+  .shell-underlay .data-card:hover,
+  .shell-underlay [data-card-surface][data-interactive]:hover {
+    border-color: rgb(var(--separator) / 0.2);
+    box-shadow: 0 8px 24px -20px rgb(0 0 0 / 0.24);
+  }
+}
+
 /* A cool rim stays visible against the light canvas while the bevel catches white light. */
 @media (prefers-contrast: no-preference) and (forced-colors: none) {
   @media not (prefers-reduced-transparency: reduce) {

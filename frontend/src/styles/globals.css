@@ -662,3 +662,36 @@ html[data-render-tier="lite"] :is(.backdrop-blur-2xl, .backdrop-blur-3xl) {
   -webkit-backdrop-filter: blur(10px) saturate(1.2) !important;
   backdrop-filter: blur(10px) saturate(1.2) !important;
 }
+
+/* SmartCard AI product finish: calm grouped canvases, crisp data, and quiet borders. */
+:root {
+  --bg-canvas: 255 255 255;
+  --bg-surface: 245 245 247;
+  --bg-surface-sub: 255 255 255;
+  --separator-alpha: 0.12;
+  --control-border-alpha: 0.18;
+}
+
+.dark {
+  --bg-canvas: 0 0 0;
+  --bg-surface: 28 28 30;
+  --bg-surface-sub: 18 18 20;
+  --separator-alpha: 0.18;
+  --control-border-alpha: 0.24;
+}
+
+.data-card,
+.data-card.hairline-border,
+.inset-panel {
+  border-radius: 18px;
+  border-color: rgb(var(--separator) / var(--separator-alpha));
+  box-shadow: none;
+}
+
+:where(button, a, [role="tab"], [role="switch"]) {
+  -webkit-tap-highlight-color: transparent;
+}
+
+::selection {
+  background: rgb(var(--accent-primary) / 0.2);
+}
