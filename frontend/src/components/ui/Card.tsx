@@ -16,13 +16,13 @@ interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
  */
 const variantClasses: Record<CardVariant, string> = {
   default:
-    'bg-[rgb(var(--bg-surface))] shadow-card hairline-border',
+    'bg-white border border-black/[0.06] dark:border-white/[0.08]',
   elevated:
-    'bg-[rgb(var(--bg-surface))] shadow-card-lg hairline-border',
+    'bg-white border border-black/[0.06] dark:border-white/[0.08]',
   glass:
-    'bg-[rgb(var(--bg-surface))] shadow-card hairline-border',
+    'bg-[rgb(var(--bg-surface))] border border-black/[0.06] dark:border-white/[0.08]',
   bordered:
-    'bg-[rgb(var(--bg-surface-sub))] hairline-border',
+    'bg-[rgb(var(--bg-surface-sub))] border border-black/[0.06] dark:border-white/[0.08]',
 }
 
 export function Card({
@@ -35,9 +35,9 @@ export function Card({
   return (
     <div
       className={cn(
-        'rounded-[24px] p-5 sm:p-6 transition-all duration-200 ease-apple',
+        'rounded-lg p-6 transition-all duration-200 ease-apple',
         variantClasses[variant],
-        interactive && 'hover:shadow-card-md hover:-translate-y-0.5 active:translate-y-0 cursor-pointer',
+        interactive && 'hover:bg-black/[0.02] dark:hover:bg-white/[0.02] cursor-pointer',
         className
       )}
       {...props}

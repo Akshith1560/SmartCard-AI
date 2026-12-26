@@ -16,12 +16,12 @@ const config: Config = {
           200: '#c2d8ff',
           300: '#97bdff',
           400: '#5e9bff',
-          500: '#0a84ff',
-          600: '#0071e3',
-          700: '#005bb5',
-          800: '#044890',
-          900: '#0a3a70',
-          950: '#072448',
+          500: '#0071e3',   /* Apple primary-focus #0071e3 */
+          600: '#0066cc',   /* Apple primary Action Blue #0066cc */
+          700: '#004c90',
+          800: '#003b6d',
+          900: '#00294e',
+          950: '#051c35',
         },
         indigoTint: {
           500: '#5856d6',
@@ -57,11 +57,11 @@ const config: Config = {
           700: '#a80010',
         },
         surface: {
-          DEFAULT: '#f2f2f7',
-          card: '#ffffff',
+          DEFAULT: '#f5f5f7', /* Apple canvas-parchment */
+          card: '#ffffff',    /* Apple canvas */
           dark: '#000000',
-          darkCard: '#1c1c1e',
-          darkElevated: '#2c2c2e',
+          darkCard: '#1a1a1e',
+          darkElevated: '#26262e',
         },
       },
       fontFamily: {
@@ -86,19 +86,26 @@ const config: Config = {
         ],
       },
       borderRadius: {
+        none: '0px',
+        xs: '5px',
+        sm: '8px',
+        md: '11px',
+        lg: '18px',
+        pill: '9999px',
+        full: '9999px',
         xl: '0.875rem',
         '2xl': '1.125rem',
         '3xl': '1.375rem',
         '4xl': '1.75rem',
       },
       boxShadow: {
-        card: '0 1px 2px 0 rgb(0 0 0 / 0.04), 0 0 0 1px rgb(60 60 67 / 0.08)',
-        'card-md': '0 4px 14px -2px rgb(0 0 0 / 0.06), 0 0 0 1px rgb(60 60 67 / 0.1)',
-        'card-lg': '0 14px 32px -6px rgb(0 0 0 / 0.08), 0 0 0 1px rgb(60 60 67 / 0.08)',
+        /* Apple DESIGN.md: no shadows on cards, buttons, or text.
+           Shadow is reserved for product imagery only. */
+        'product-shadow': 'rgba(0, 0, 0, 0.22) 3px 5px 30px 0',
+        /* Soft hairline ring used on utility cards instead of drop shadow */
+        'hairline-ring': '0 0 0 1px rgba(0, 0, 0, 0.08)',
         glass: '0 8px 32px 0 rgb(0 0 0 / 0.07), inset 0 1px 0 0 rgb(255 255 255 / 0.65)',
         'glass-dark': '0 12px 36px 0 rgb(0 0 0 / 0.45), inset 0 1px 0 0 rgb(255 255 255 / 0.09)',
-        primary: '0 2px 10px 0 rgb(0 113 227 / 0.25)',
-        accent: '0 2px 10px 0 rgb(27 158 62 / 0.22)',
       },
       transitionTimingFunction: {
         apple: 'cubic-bezier(0.22, 1, 0.36, 1)',
