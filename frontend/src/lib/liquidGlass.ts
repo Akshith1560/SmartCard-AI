@@ -1,9 +1,11 @@
 /**
  * Canonical Liquid Glass optical policy and accessibility preference helpers.
  *
- * Shared by `LiquidSurface`, `LiquidGlassDefinitions`, `Providers`, and Settings
- * so light/dark optical refraction, frosted fallbacks, reduced-transparency,
- * and high-contrast solid surfaces stay deterministic across Chromium and WebKit.
+ * Mobile 120 FPS Update (2026-12-23):
+ * - Detects coarse-pointer touch devices in BOTH portrait and landscape so phones
+ *   never trigger main-thread SVG feDisplacementMap normal-map canvas loops.
+ * - Shared by `OpticalModeProvider`, `LiquidSurface`, `LiquidGlassDefinitions`,
+ *   `Providers`, and Settings.
  */
 
 export const REDUCED_TRANSPARENCY_STORAGE_KEY = 'smartcard-reduced-transparency'
@@ -107,7 +109,10 @@ export function supportsBackdropUrlFilter(): boolean {
 export function detectConstrainedGlassDevice(): boolean {
   if (typeof window === 'undefined') return true
   const mm = typeof window.matchMedia === 'function' ? window.matchMedia.bind(window) : null
-  const coarseMobile = Boolean(mm?.('(pointer: coarse)').matches) && window.innerWidth < 768
+  // Any primary touch device (portrait OR landscape phones/tablets) stays on fast frosted/solid glass
+  // to preserve locked 60-120fps scrolling without main-thread feDisplacementMap canvas loops.
+  const coarseTouch = Boolean(mm?.('(pointer: coarse)').matches) || Boolean(mm?.('(hover: none)').matches)
+  const narrowViewport = window.innerWidth < 900
   const lowCores =
     typeof navigator !== 'undefined' &&
     typeof navigator.hardwareConcurrency === 'number' &&
@@ -117,7 +122,10 @@ export function detectConstrainedGlassDevice(): boolean {
     typeof (navigator as Navigator & { deviceMemory?: number }).deviceMemory === 'number' &&
     ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8) <= 4
   const reducedMotion = Boolean(mm?.('(prefers-reduced-motion: reduce)').matches)
-  return coarseMobile || lowCores || lowMem || reducedMotion
+  const saveData =
+    typeof navigator !== 'undefined' &&
+    Boolean((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData)
+  return coarseTouch || narrowViewport || lowCores || lowMem || reducedMotion || saveData
 }
 
 export function detectAccessibilitySurfacePreferences(): AccessibilitySurfacePreferences {
@@ -157,10 +165,6 @@ export function dispatchLiquidSurfaceResample(): void {
   }
 }
 
-/**
- * Hydrates persisted reduced-transparency and high-contrast preferences onto `<html>`
- * so solid high-contrast/reduced-transparency surfaces stay consistent across reloads.
- */
 export function hydrateAccessibilitySurfacePreferences(): {
   reducedTransparency: boolean
   highContrast: boolean
@@ -183,10 +187,6 @@ export function hydrateAccessibilitySurfacePreferences(): {
   return { reducedTransparency, highContrast }
 }
 
-/**
- * Applies and persists a surface accessibility preference and notifies all mounted
- * Liquid Glass surfaces to resample immediately.
- */
 export function setAccessibilitySurfacePreference(
   kind: 'reduced-transparency' | 'high-contrast',
   enabled: boolean

@@ -1,15 +1,114 @@
 'use client'
 
-import React, { useEffect, useRef, useState } from 'react'
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
 import { bindTiltStudioLight, releaseStudioLight, trackStudioLight } from '@/lib/studioLight'
 import {
   LIQUID_SURFACE_RESAMPLE_EVENT,
   type OpticalMode,
   computeLensBevelGeometry,
+  detectConstrainedGlassDevice,
   detectCurrentOpticalMode,
 } from '@/lib/liquidGlass'
 
+// ============================================================================
+// Singleton OpticalMode Context (replaces per-surface global observers)
+// ============================================================================
+interface OpticalContextValue {
+  opticalMode: OpticalMode
+  isConstrained: boolean
+  scrolled: boolean
+}
+
+const OpticalModeContext = createContext<OpticalContextValue | null>(null)
+
+export function OpticalModeProvider({ children }: { children: React.ReactNode }) {
+  const [opticalMode, setOpticalMode] = useState<OpticalMode>('frosted')
+  const [isConstrained, setIsConstrained] = useState(true)
+  const [scrolled, setScrolled] = useState(false)
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const transparency = window.matchMedia('(prefers-reduced-transparency: reduce)')
+    const contrast = window.matchMedia('(prefers-contrast: more)')
+    const forcedColors = window.matchMedia('(forced-colors: active)')
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const pointerCoarse = window.matchMedia('(pointer: coarse)')
+
+    let raf = 0
+    const sync = () => {
+      if (raf) window.cancelAnimationFrame(raf)
+      raf = window.requestAnimationFrame(() => {
+        raf = 0
+        setOpticalMode(detectCurrentOpticalMode())
+        setIsConstrained(detectConstrainedGlassDevice())
+      })
+    }
+
+    const preferenceObserver =
+      typeof window.MutationObserver === 'function' ? new MutationObserver(sync) : null
+    preferenceObserver?.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class', 'data-render-tier'],
+    })
+
+    // Single passive scroll threshold watcher for all adaptiveScroll surfaces
+    let scrollTicking = false
+    const onScroll = () => {
+      if (scrollTicking) return
+      scrollTicking = true
+      window.requestAnimationFrame(() => {
+        scrollTicking = false
+        const next = window.scrollY > 24
+        setScrolled((prev) => (prev === next ? prev : next))
+      })
+    }
+
+    transparency.addEventListener('change', sync)
+    contrast.addEventListener('change', sync)
+    forcedColors.addEventListener('change', sync)
+    reducedMotion.addEventListener('change', sync)
+    pointerCoarse.addEventListener('change', sync)
+    window.addEventListener(LIQUID_SURFACE_RESAMPLE_EVENT, sync)
+    window.addEventListener('scroll', onScroll, { passive: true })
+
+    sync()
+    onScroll()
+
+    return () => {
+      if (raf) window.cancelAnimationFrame(raf)
+      preferenceObserver?.disconnect()
+      transparency.removeEventListener('change', sync)
+      contrast.removeEventListener('change', sync)
+      forcedColors.removeEventListener('change', sync)
+      reducedMotion.removeEventListener('change', sync)
+      pointerCoarse.removeEventListener('change', sync)
+      window.removeEventListener(LIQUID_SURFACE_RESAMPLE_EVENT, sync)
+      window.removeEventListener('scroll', onScroll)
+    }
+  }, [])
+
+  return (
+    <OpticalModeContext.Provider value={{ opticalMode, isConstrained, scrolled }}>
+      {children}
+    </OpticalModeContext.Provider>
+  )
+}
+
+export function useOpticalMode(): OpticalContextValue {
+  const ctx = useContext(OpticalModeContext)
+  if (ctx) return ctx
+  // Safe fallback if rendered in isolated unit tests outside Providers
+  return {
+    opticalMode: typeof window === 'undefined' ? 'frosted' : detectCurrentOpticalMode(),
+    isConstrained: typeof window === 'undefined' ? true : detectConstrainedGlassDevice(),
+    scrolled: false,
+  }
+}
+
+// ============================================================================
+// LiquidSurface Component
+// ============================================================================
 type LiquidSurfaceProps = React.HTMLAttributes<HTMLElement> & {
   as?: React.ElementType
   type?: 'button' | 'submit' | 'reset'
@@ -17,7 +116,7 @@ type LiquidSurfaceProps = React.HTMLAttributes<HTMLElement> & {
   fluid?: boolean
   /** Deepens shadow & contrast automatically when page content scrolls behind floating navigation glass. */
   adaptiveScroll?: boolean
-  /** Enables subtle DeviceOrientation specular rim shift on mobile devices. */
+  /** Enables subtle DeviceOrientation specular rim shift (desktop/high-tier only; disabled on mobile for 120fps). */
   tiltLight?: boolean
   /** Passed through when `as` is a framer-motion component, so the surface can morph between sizes. */
   layout?: boolean | 'position' | 'size'
@@ -27,8 +126,6 @@ type LiquidSurfaceProps = React.HTMLAttributes<HTMLElement> & {
 const lensCache = new Map<string, string>()
 const MAX_LENS_CACHE = 32
 
-// Red and green encode the horizontal and vertical direction of refraction.
-// A neutral centre leaves content untouched. The curved rim bends it inward.
 function makeLensMap(width: number, height: number, rawRadius: string | number): string {
   const geom = computeLensBevelGeometry(width, height, rawRadius)
   if (!geom) return ''
@@ -103,45 +200,31 @@ export const LiquidSurface = React.forwardRef<HTMLElement, LiquidSurfaceProps>(f
 }, forwardedRef) {
   const ref = useRef<HTMLElement | null>(null)
   const id = 'lens-' + React.useId().replace(/:/g, '')
+  const { opticalMode, isConstrained, scrolled } = useOpticalMode()
   const [map, setMap] = useState('')
-  const [opticalMode, setOpticalMode] = useState<OpticalMode>('frosted')
-  const [scrolled, setScrolled] = useState(false)
 
-  useEffect(() => {
-    if (!adaptiveScroll) return
-    const onScroll = () => setScrolled(window.scrollY > 24)
-    onScroll()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
-  }, [adaptiveScroll])
-
+  // Disable continuous DeviceOrientation paint invalidations on constrained mobile devices
   useEffect(() => {
     const node = ref.current
-    if (!node || !tiltLight || opticalMode === 'solid') return
+    if (!node || !tiltLight || opticalMode === 'solid' || isConstrained) return
     return bindTiltStudioLight(node)
-  }, [tiltLight, opticalMode])
+  }, [tiltLight, opticalMode, isConstrained])
 
+  // Only attach ResizeObserver & compute normal map when desktop refraction is actually active
   useEffect(() => {
     const node = ref.current
     if (!node || typeof window === 'undefined') return
-    const transparency = window.matchMedia('(prefers-reduced-transparency: reduce)')
-    const contrast = window.matchMedia('(prefers-contrast: more)')
-    const forcedColors = window.matchMedia('(forced-colors: active)')
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    if (opticalMode !== 'refraction') {
+      setMap('')
+      return
+    }
+
     let lastSize = ''
     let frame = 0
-
     const sample = () => {
       if (frame) window.cancelAnimationFrame(frame)
       frame = window.requestAnimationFrame(() => {
         frame = 0
-        const mode = detectCurrentOpticalMode()
-        setOpticalMode(mode)
-        if (mode !== 'refraction') {
-          lastSize = ''
-          setMap('')
-          return
-        }
         const width = node.offsetWidth
         const height = node.offsetHeight
         const rawRadius = getComputedStyle(node).borderTopLeftRadius
@@ -156,30 +239,13 @@ export const LiquidSurface = React.forwardRef<HTMLElement, LiquidSurfaceProps>(f
 
     const observer = typeof window.ResizeObserver === 'function' ? new ResizeObserver(sample) : null
     observer?.observe(node)
-    const preferenceObserver =
-      typeof window.MutationObserver === 'function' ? new MutationObserver(sample) : null
-    preferenceObserver?.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ['class'],
-    })
-    transparency.addEventListener('change', sample)
-    contrast.addEventListener('change', sample)
-    forcedColors.addEventListener('change', sample)
-    reducedMotion.addEventListener('change', sample)
-    window.addEventListener(LIQUID_SURFACE_RESAMPLE_EVENT, sample)
     sample()
 
     return () => {
       if (frame) window.cancelAnimationFrame(frame)
       observer?.disconnect()
-      preferenceObserver?.disconnect()
-      transparency.removeEventListener('change', sample)
-      contrast.removeEventListener('change', sample)
-      forcedColors.removeEventListener('change', sample)
-      reducedMotion.removeEventListener('change', sample)
-      window.removeEventListener(LIQUID_SURFACE_RESAMPLE_EVENT, sample)
     }
-  }, [])
+  }, [opticalMode])
 
   const surfaceLensVar =
     opticalMode === 'solid'
@@ -189,7 +255,8 @@ export const LiquidSurface = React.forwardRef<HTMLElement, LiquidSurfaceProps>(f
         : 'saturate(1.25)'
 
   return (
-    <Surface {...props}
+    <Surface
+      {...props}
       ref={(node: HTMLElement | null) => {
         ref.current = node
         if (typeof forwardedRef === 'function') forwardedRef(node)
@@ -200,29 +267,26 @@ export const LiquidSurface = React.forwardRef<HTMLElement, LiquidSurfaceProps>(f
       data-optical-mode={opticalMode}
       data-fluid={fluid || undefined}
       data-scrolled={adaptiveScroll && scrolled ? 'true' : undefined}
-      className={cn(
-        'liquid-surface transition-shadow duration-200',
-        className,
-      )}
+      className={cn('liquid-surface', className)}
       style={{ ...style, '--surface-lens': surfaceLensVar } as React.CSSProperties}
       onPointerMove={(event: React.PointerEvent<HTMLElement>) => {
-        if (opticalMode !== 'solid' && event.pointerType === 'mouse') {
+        if (opticalMode !== 'solid' && !isConstrained && event.pointerType === 'mouse') {
           trackStudioLight(event.currentTarget, event.clientX, event.clientY)
         }
         onPointerMove?.(event)
       }}
       onPointerDown={(event: React.PointerEvent<HTMLElement>) => {
-        if (opticalMode !== 'solid' && event.pointerType === 'touch') {
+        if (opticalMode !== 'solid' && !isConstrained && event.pointerType === 'touch') {
           trackStudioLight(event.currentTarget, event.clientX, event.clientY)
         }
         onPointerDown?.(event)
       }}
       onPointerUp={(event: React.PointerEvent<HTMLElement>) => {
-        if (event.pointerType === 'touch') releaseStudioLight(event.currentTarget)
+        if (!isConstrained && event.pointerType === 'touch') releaseStudioLight(event.currentTarget)
         onPointerUp?.(event)
       }}
       onPointerLeave={(event: React.PointerEvent<HTMLElement>) => {
-        releaseStudioLight(event.currentTarget)
+        if (!isConstrained) releaseStudioLight(event.currentTarget)
         onPointerLeave?.(event)
       }}
     >
@@ -233,46 +297,16 @@ export const LiquidSurface = React.forwardRef<HTMLElement, LiquidSurfaceProps>(f
 })
 
 export function LiquidGlassDefinitions() {
+  const { opticalMode } = useOpticalMode()
   const [map, setMap] = useState('')
 
   useEffect(() => {
-    if (typeof window === 'undefined') return
-    const transparency = window.matchMedia('(prefers-reduced-transparency: reduce)')
-    const contrast = window.matchMedia('(prefers-contrast: more)')
-    const forcedColors = window.matchMedia('(forced-colors: active)')
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
-
-    const sync = () => {
-      const mode = detectCurrentOpticalMode()
-      if (mode === 'refraction') {
-        setMap(makeLensMap(68, 34, 17))
-      } else {
-        setMap('')
-      }
+    if (opticalMode === 'refraction') {
+      setMap(makeLensMap(68, 34, 17))
+    } else {
+      setMap('')
     }
-
-    const preferenceObserver =
-      typeof window.MutationObserver === 'function' ? new MutationObserver(sync) : null
-    preferenceObserver?.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ['class'],
-    })
-    transparency.addEventListener('change', sync)
-    contrast.addEventListener('change', sync)
-    forcedColors.addEventListener('change', sync)
-    reducedMotion.addEventListener('change', sync)
-    window.addEventListener(LIQUID_SURFACE_RESAMPLE_EVENT, sync)
-    sync()
-
-    return () => {
-      preferenceObserver?.disconnect()
-      transparency.removeEventListener('change', sync)
-      contrast.removeEventListener('change', sync)
-      forcedColors.removeEventListener('change', sync)
-      reducedMotion.removeEventListener('change', sync)
-      window.removeEventListener(LIQUID_SURFACE_RESAMPLE_EVENT, sync)
-    }
-  }, [])
+  }, [opticalMode])
 
   return <LensDefinition id="sc-control-lens" map={map} strength={10} />
 }

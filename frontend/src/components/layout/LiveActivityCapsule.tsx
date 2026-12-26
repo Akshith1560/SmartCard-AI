@@ -1,8 +1,10 @@
 'use client'
 
+import { useHydratedReducedMotion } from '@/lib/useHydratedReducedMotion'
+
 import React, { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { AnimatePresence, motion } from 'framer-motion'
 import { Activity, AlertCircle, AlertTriangle, CheckCircle2, ChevronDown, Loader2, Sparkles, Wifi, WifiOff, X } from 'lucide-react'
 import { useActivityStore } from '@/lib/stores/activityStore'
 import { Symbol, SymbolReplace } from '@/components/ui/Symbol'
@@ -24,7 +26,7 @@ interface HealthSnapshot {
  * Note: This is a responsive web UI capsule (not native iOS ActivityKit).
  */
 export function LiveActivityCapsule() {
-  const reduceMotion = useReducedMotion()
+  const reduceMotion = useHydratedReducedMotion()
   const { user, isDemoMode, isAuthenticated } = useAuthStore()
   const { currentResult } = useRecommendationStore()
   const [expanded, setExpanded] = useState(false)

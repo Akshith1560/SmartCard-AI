@@ -349,7 +349,7 @@ function TrustTransparencyContent() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [setTab])
 
   const runTranslate = async () => {
     setTcLoading(true)

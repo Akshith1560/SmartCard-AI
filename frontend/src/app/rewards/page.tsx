@@ -88,15 +88,16 @@ const FALLBACK_REWARDS: RewardsOverviewData = {
   ],
 }
 
+const EMPTY_REWARDS: RewardsOverviewData = {
+  total_points: 0,
+  total_realisable_value_inr: 0,
+  total_annual_fees_inr: 0,
+  net_annual_portfolio_value_inr: 0,
+  cards: [],
+  expiring_alerts: [],
+}
+
 export default function RewardsPage() {
-  const EMPTY_REWARDS: RewardsOverviewData = {
-    total_points: 0,
-    total_realisable_value_inr: 0,
-    total_annual_fees_inr: 0,
-    net_annual_portfolio_value_inr: 0,
-    cards: [],
-    expiring_alerts: [],
-  }
   const [data, setData] = useState<RewardsOverviewData>(EMPTY_REWARDS)
   const [loading, setLoading] = useState(true)
   const [isFallback, setIsFallback] = useState(false)

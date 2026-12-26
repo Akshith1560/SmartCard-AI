@@ -23,7 +23,7 @@
   --accent-primary: 0 113 227;       /* #0071E3 Cupertino Blue */
   --accent-indigo: 88 86 214;        /* #5856D6 systemIndigo */
   --accent-green: 27 158 62;         /* high-contrast green on light */
-  --accent-orange: 178 89 0;         /* WCAG AA >= 4.5:1 amber on light */
+  --accent-orange: 178 89 0;        /* high-contrast amber on light */
   --accent-red: 215 0 21;            /* high-contrast red on light */
 
   /* Hairlines & Materials */
@@ -661,4 +661,65 @@ html[data-render-tier="lite"] .workspace-ambient-light {
 html[data-render-tier="lite"] :is(.backdrop-blur-2xl, .backdrop-blur-3xl) {
   -webkit-backdrop-filter: blur(10px) saturate(1.2) !important;
   backdrop-filter: blur(10px) saturate(1.2) !important;
+}
+
+
+/* ==========================================================================
+   SmartCard AI — Mobile 120 FPS & GPU Compositor Optimization Patch
+   ========================================================================== */
+
+/* Off-screen card virtualization for buttery scrolling on long feeds */
+.sc-scroll-card {
+  contain: layout style paint;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 220px;
+}
+
+/* Clamp heavy backdrop blurs across ALL glass surfaces in lite/balanced tiers */
+html[data-render-tier="lite"] .liquid-surface,
+html[data-render-tier="lite"] .smart-continuous-lens,
+html[data-render-tier="lite"] .glass,
+html[data-render-tier="lite"] .glass-dark {
+  -webkit-backdrop-filter: blur(6px) saturate(1.15) !important;
+  backdrop-filter: blur(6px) saturate(1.15) !important;
+}
+
+html[data-render-tier="balanced"] .liquid-surface,
+html[data-render-tier="balanced"] .smart-continuous-lens {
+  -webkit-backdrop-filter: blur(10px) saturate(1.25) !important;
+  backdrop-filter: blur(10px) saturate(1.25) !important;
+}
+
+/* Touch / coarse-pointer mobile devices: lock single-pass lightweight blur for 120 FPS */
+@media (hover: none), (pointer: coarse) {
+  :root {
+    --lens-filter: saturate(1.2) blur(8px);
+  }
+
+  .liquid-surface,
+  .smart-continuous-lens,
+  .glass,
+  .glass-dark {
+    -webkit-backdrop-filter: blur(8px) saturate(1.2) !important;
+    backdrop-filter: blur(8px) saturate(1.2) !important;
+    transition-property: transform, opacity, border-color, background-color !important;
+  }
+
+  .backdrop-blur-2xl,
+  .backdrop-blur-3xl,
+  .backdrop-blur-xl {
+    -webkit-backdrop-filter: blur(8px) !important;
+    backdrop-filter: blur(8px) !important;
+  }
+}
+
+/* Strict accessibility: Reduced Transparency disables backdrop-filter entirely */
+@media (prefers-reduced-transparency: reduce) {
+  .liquid-surface,
+  .smart-continuous-lens,
+  .glass,
+  .glass-dark {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
 }

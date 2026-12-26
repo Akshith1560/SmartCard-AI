@@ -20,7 +20,7 @@ body {
 .smart-spatial-header {
   --lens-fill: rgb(248 250 255 / .72);
   -webkit-backdrop-filter: saturate(1.35) blur(8px);
-  backdrop-filter: var(--lens-filter) blur(8px);
+  backdrop-filter: saturate(1.35) blur(8px);
 }
 .dark .smart-spatial-header { --lens-fill: rgb(18 23 32 / .76); }
 .smart-spatial-dock {
@@ -54,7 +54,7 @@ html:is(.high-contrast,.reduced-transparency) :is(.smart-spatial-sidebar,.smart-
   --lens-fill: rgb(248 250 255 / .58);
   background-image: linear-gradient(155deg, rgb(255 255 255 / .22), transparent 38%, rgb(96 129 174 / .07) 85%);
   -webkit-backdrop-filter: saturate(1.35) blur(12px);
-  backdrop-filter: var(--lens-filter) blur(12px);
+  backdrop-filter: saturate(1.35) blur(12px);
 }
 .dark .smart-spatial-sidebar {
   --lens-fill: rgb(26 33 45 / .64);
@@ -63,7 +63,7 @@ html:is(.high-contrast,.reduced-transparency) :is(.smart-spatial-sidebar,.smart-
 .smart-spatial-dock {
   background-image: linear-gradient(160deg, rgb(255 255 255 / .18), transparent 52%, rgb(136 164 203 / .09));
   -webkit-backdrop-filter: saturate(1.35) blur(9px);
-  backdrop-filter: var(--lens-filter) blur(9px);
+  backdrop-filter: saturate(1.35) blur(9px);
 }
 .smart-dock-selection {
   --lens-fill: rgb(255 255 255 / .43);
@@ -233,8 +233,7 @@ html:is(.high-contrast,.reduced-transparency) .segment-track[data-moving] .smart
   transition:
     background 280ms cubic-bezier(0.22, 1, 0.36, 1),
     border-color 280ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 280ms cubic-bezier(0.22, 1, 0.36, 1),
-    backdrop-filter 280ms cubic-bezier(0.22, 1, 0.36, 1);
+    box-shadow 280ms cubic-bezier(0.22, 1, 0.36, 1), 1, 0.36, 1);
 }
 .dark .smart-continuous-lens {
   background: rgb(38 47 68 / .94);
@@ -303,13 +302,13 @@ html:is(.high-contrast,.reduced-transparency) .segment-track[data-moving] .smart
 .smart-spatial-dock.liquid-surface, .smart-spatial-dock.liquid-surface[data-size] {
   --lens-fill: rgb(248 250 255 / .88);
   -webkit-backdrop-filter: saturate(1.5) blur(22px);
-  backdrop-filter: var(--lens-filter) blur(22px);
+  backdrop-filter: saturate(1.35) blur(22px);
 }
 .dark .smart-spatial-dock.liquid-surface, .dark .smart-spatial-dock.liquid-surface[data-size] { --lens-fill: rgb(30 38 50 / .90); }
 .smart-spatial-header.liquid-surface, .smart-spatial-header.liquid-surface[data-size="large"] {
   --lens-fill: rgb(248 251 255 / .90);
   -webkit-backdrop-filter: saturate(1.5) blur(20px);
-  backdrop-filter: var(--lens-filter) blur(20px);
+  backdrop-filter: saturate(1.35) blur(20px);
 }
 .dark .smart-spatial-header.liquid-surface, .dark .smart-spatial-header.liquid-surface[data-size="large"] { --lens-fill: rgb(17 22 31 / .90); }
 
@@ -374,7 +373,7 @@ html:is(.high-contrast,.reduced-transparency) :is(.smart-spatial-sidebar,.smart-
 html:is(.high-contrast,.reduced-transparency) :is(.liquid-surface,.studio-light,.lg-range-thumb)::before { display: none; }
 
 /* The open island carries text, so it is near-opaque; only its rim and edge light stay glassy. */
-.island-open.liquid-surface[data-size] { --lens-fill: rgb(var(--bg-surface) / .95); -webkit-backdrop-filter: saturate(1.4) blur(24px); backdrop-filter: var(--lens-filter) blur(24px); }
+.island-open.liquid-surface[data-size] { --lens-fill: rgb(var(--bg-surface) / .95); -webkit-backdrop-filter: saturate(1.4) blur(24px); backdrop-filter: saturate(1.35) blur(24px); }
 
 /* ── Studio light ring: a bright arc that circles the border toward the pointer ── */
 @property --lg-angle { syntax: '<angle>'; inherits: true; initial-value: 315deg; }
@@ -476,7 +475,7 @@ html:is(.high-contrast,.reduced-transparency) :is(.liquid-surface,.studio-light,
       background-image: linear-gradient(155deg, rgb(255 255 255 / .50), transparent 58%, rgb(109 157 215 / .13));
       box-shadow: inset 0 1px 1px #fff, inset -1px -1px 2px rgb(87 124 164 / .20), 0 8px 24px -12px rgb(56 88 133 / .39);
       -webkit-backdrop-filter: blur(18px) saturate(1.45);
-      backdrop-filter: var(--lens-filter) blur(18px) saturate(1.45);
+      backdrop-filter: saturate(1.35) blur(18px) saturate(1.45);
     }
 
     html:not(.dark):not(.high-contrast):not(.reduced-transparency) .smart-segment-track .smart-continuous-lens {

@@ -1,7 +1,9 @@
 'use client'
 
+import { useHydratedReducedMotion } from '@/lib/useHydratedReducedMotion'
+
 import React, { useId } from 'react'
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { AnimatePresence, motion } from 'framer-motion'
 import type { LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { APPLE_SPRING_BOUNCE, APPLE_SPRING_SNAPPY } from '@/lib/applePrinciples'
@@ -73,7 +75,7 @@ export function SFSymbol({
   className,
   label,
 }: SFSymbolProps) {
-  const reduceMotion = useReducedMotion()
+  const reduceMotion = useHydratedReducedMotion()
   const gradId = 'sf-grad-' + useId().replace(/:/g, '')
   const px = SIZE_MAP[scale]
   const strokeWidth = STROKE_MAP[weight]

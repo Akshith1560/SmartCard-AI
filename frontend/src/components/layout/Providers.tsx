@@ -4,7 +4,7 @@ import React, { useEffect } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { ThemeProvider as NextThemesProvider } from 'next-themes'
 import { MotionConfig } from 'framer-motion'
-import { LiquidGlassDefinitions } from '@/components/ui/LiquidSurface'
+import { LiquidGlassDefinitions, OpticalModeProvider } from '@/components/ui/LiquidSurface'
 import { ConnectionStatusBanner } from '@/components/layout/ConnectionStatusBanner'
 import { useSpatialQualityStore } from '@/lib/stores/spatialQualityStore'
 import { startAdaptiveRenderingEngine } from '@/lib/performance/adaptiveRendering'
@@ -35,10 +35,12 @@ export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <NextThemesProvider attribute="class" defaultTheme="system" enableSystem>
       <MotionConfig reducedMotion="user">
-        <PerformanceEngines />
-        <LiquidGlassDefinitions />
-        {children}
-        <ConnectionStatusBanner />
+        <OpticalModeProvider>
+          <PerformanceEngines />
+          <LiquidGlassDefinitions />
+          {children}
+          <ConnectionStatusBanner />
+        </OpticalModeProvider>
       </MotionConfig>
     </NextThemesProvider>
   )

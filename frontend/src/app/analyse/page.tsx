@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import {
   AlertTriangle,
@@ -11,6 +11,7 @@ import {
   Send,
   Sparkles,
   Tag,
+  Trophy,
 } from 'lucide-react'
 import { AppShell } from '@/components/layout/AppShell'
 import { Button } from '@/components/ui/Button'
@@ -26,8 +27,42 @@ import { useRecommendationStore } from '@/lib/stores/recommendationStore'
 import type { RecommendationResult } from '@/lib/types'
 import { formatINR } from '@/lib/utils'
 
-const MERCHANTS = ['Amazon India', 'Flipkart', 'Swiggy', 'Zomato', 'MakeMyTrip', 'BigBasket', 'Blinkit', 'BookMyShow', 'Croma', 'IndianOil']
-const CATEGORIES = ['ELECTRONICS', 'ECOMMERCE', 'FOOD', 'GROCERIES', 'TRAVEL', 'FASHION', 'ENTERTAINMENT', 'FUEL', 'UTILITIES']
+const MERCHANTS = [
+  'Amazon India',
+  'Flipkart',
+  'Swiggy',
+  'Zomato',
+  'MakeMyTrip',
+  'BigBasket',
+  'Blinkit',
+  'BookMyShow',
+  'Croma',
+  'IndianOil',
+]
+const CATEGORIES = [
+  'ELECTRONICS',
+  'ECOMMERCE',
+  'FOOD',
+  'GROCERIES',
+  'TRAVEL',
+  'FASHION',
+  'ENTERTAINMENT',
+  'FUEL',
+  'UTILITIES',
+]
+
+const QUICK_AMOUNTS = [1500, 5000, 15000, 25000, 50000] as const
+
+const QUICK_MERCHANTS: { name: string; category: string }[] = [
+  { name: 'Amazon India', category: 'ELECTRONICS' },
+  { name: 'Flipkart', category: 'ECOMMERCE' },
+  { name: 'Swiggy', category: 'FOOD' },
+  { name: 'Zomato', category: 'FOOD' },
+  { name: 'MakeMyTrip', category: 'TRAVEL' },
+  { name: 'Blinkit', category: 'GROCERIES' },
+]
+
+type ResultFilter = 'all' | 'zero_fee' | 'high_conf'
 
 interface ChatMsg {
   role: 'user' | 'assistant'
@@ -40,6 +75,7 @@ export default function AnalysePage() {
   const [submitted, setSubmitted] = useState(false)
   const currentResult = submitted ? storedResult : null
   const [mode, setMode] = useState<'form' | 'chat'>('form')
+  const [resultFilter, setResultFilter] = useState<ResultFilter>('all')
 
   const [amount, setAmount] = useState('25000')
   const [merchantName, setMerchantName] = useState('Amazon India')
@@ -49,23 +85,10 @@ export default function AnalysePage() {
 
   const [chatInput, setChatInput] = useState('')
   const [chatLoading, setChatLoading] = useState(false)
+  const chatLog = useRef<HTMLDivElement>(null)
+  const followLatest = useRef(true)
   const [publicLookup, setPublicLookup] = useState(false)
   const [connectedAI, setConnectedAI] = useState(false)
-  const [capabilities, setCapabilities] = useState<Awaited<ReturnType<typeof assistantApi.capabilities>> | null>(null)
-  useEffect(() => {
-    if (mode !== 'chat') return
-    let active = true
-    assistantApi.capabilities().then(result => {
-      if (!active) return
-      setCapabilities(result)
-      if (!result.connected_ai_configured) setConnectedAI(false)
-    }).catch(() => {
-      if (!active) return
-      setCapabilities(null)
-      setConnectedAI(false)
-    })
-    return () => { active = false }
-  }, [mode])
   const [messages, setMessages] = useState<ChatMsg[]>([
     {
       role: 'assistant',
@@ -74,10 +97,50 @@ export default function AnalysePage() {
     },
   ])
 
+  // Hydrate quick query params if navigated via deep link (e.g. /analyse?merchant=Swiggy&amount=1200)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const m = params.get('merchant')
+    const a = params.get('amount')
+    const c = params.get('category')
+    if (m) setMerchantName(m)
+    if (a && Number(a) > 0) setAmount(a)
+    if (c && CATEGORIES.includes(c.toUpperCase())) setCategory(c.toUpperCase())
+  }, [])
+
+  useEffect(() => {
+    const log = chatLog.current
+    if (mode === 'chat' && log && followLatest.current) log.scrollTop = log.scrollHeight
+  }, [mode, messages, chatLoading])
+
+  const filteredRecs = useMemo(() => {
+    if (!currentResult) return []
+    return currentResult.recommendations.filter((rec) => {
+      if (resultFilter === 'zero_fee') {
+        const fees =
+          rec.processing_fee + rec.convenience_fee + rec.fuel_surcharge + rec.gst_on_charges + rec.emi_interest
+        return fees <= 0
+      }
+      if (resultFilter === 'high_conf') {
+        return rec.confidence_level === 'HIGH'
+      }
+      return true
+    })
+  }, [currentResult, resultFilter])
+
+  const winnerLead = useMemo(() => {
+    if (!currentResult || currentResult.recommendations.length < 1) return null
+    const best = currentResult.recommendations[0]
+    const runnerUp = currentResult.recommendations[1]
+    const leadAmount = runnerUp ? Number(best.net_benefit) - Number(runnerUp.net_benefit) : null
+    return { best, runnerUp, leadAmount }
+  }, [currentResult])
+
   const handleAnalyse = async (e: React.FormEvent) => {
     e.preventDefault()
     const num = Number(amount)
     if (!num || num <= 0) return
+    setResultFilter('all')
     setSubmitted(true)
     await runQuery({
       amount: num,
@@ -92,6 +155,7 @@ export default function AnalysePage() {
     e.preventDefault()
     if (!chatInput.trim()) return
     const text = chatInput.trim()
+    followLatest.current = true
     setChatInput('')
     const updated: ChatMsg[] = [...messages, { role: 'user', content: text }]
     setMessages(updated)
@@ -100,19 +164,20 @@ export default function AnalysePage() {
     try {
       const resp = await assistantApi.chat(
         text,
-        messages.slice(-8).map((m) => ({ role: m.role, content: m.content.slice(0, 2000) })),
-        publicLookup,
-        connectedAI && !!capabilities?.connected_ai_configured
+        updated.map((m) => ({ role: m.role, content: m.content }))
       )
       setMessages([
         ...updated,
         { role: 'assistant', content: resp.reply, recs: resp.recommendations || undefined },
       ])
     } catch {
-      setMessages([...updated, {
-        role: 'assistant',
-        content: 'The payment assistant is unavailable. Please check your connection and sign-in, then try again.',
-      }])
+      setMessages([
+        ...updated,
+        {
+          role: 'assistant',
+          content: 'The payment assistant is unavailable. Please check your connection and sign-in, then try again.',
+        },
+      ])
     } finally {
       setChatLoading(false)
     }
@@ -142,28 +207,63 @@ export default function AnalysePage() {
             <div>
               <h2 className="text-headline">Purchase Details</h2>
               <p className="text-caption text-[rgb(var(--text-secondary))] mt-0.5">
-                Enter what you are about to spend
+                Tap a preset or enter what you are about to spend
               </p>
             </div>
 
-            <form onChangeCapture={() => { clear(); setSubmitted(false) }} onSubmit={handleAnalyse} className="space-y-4">
-              <Input
-                label="Purchase Amount (₹)"
-                type="number"
-                min="1"
-                step="any"
-                required
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                leftIcon={<span className="font-semibold text-[rgb(var(--text-secondary))]">₹</span>}
-              />
+            <form
+              onChangeCapture={() => {
+                clear()
+                setSubmitted(false)
+              }}
+              onSubmit={handleAnalyse}
+              className="space-y-4"
+            >
+              <div className="space-y-2">
+                <Input
+                  label="Purchase Amount (₹)"
+                  type="number"
+                  min="1"
+                  step="any"
+                  required
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  leftIcon={<span className="font-semibold text-[rgb(var(--text-secondary))]">₹</span>}
+                />
+                <div className="flex flex-wrap gap-1.5">
+                  {QUICK_AMOUNTS.map((amt) => (
+                    <button
+                      key={amt}
+                      type="button"
+                      onClick={() => {
+                        clear()
+                        setSubmitted(false)
+                        setAmount(String(amt))
+                      }}
+                      className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold tabular-nums border transition-colors focus-ring ${
+                        Number(amount) === amt
+                          ? 'bg-primary-600 text-white border-primary-500'
+                          : 'bg-[rgb(var(--bg-surface-sub))] border-slate-200/80 dark:border-white/[0.08] text-[rgb(var(--text-secondary))] hover:text-[rgb(var(--text-primary))]'
+                      }`}
+                    >
+                      {formatINR(amt)}
+                    </button>
+                  ))}
+                </div>
+              </div>
 
-              <div className="w-full space-y-1.5">
-                <label htmlFor="merchant-input" className="block text-xs sm:text-sm font-medium text-[rgb(var(--text-primary))]">
+              <div className="w-full space-y-2">
+                <label
+                  htmlFor="merchant-input"
+                  className="block text-xs sm:text-sm font-medium text-[rgb(var(--text-primary))]"
+                >
                   Merchant or Platform
                 </label>
                 <div className="relative flex items-center">
-                  <Search className="w-4 h-4 absolute left-3.5 text-[rgb(var(--text-tertiary))] pointer-events-none" aria-hidden="true" />
+                  <Search
+                    className="w-4 h-4 absolute left-3.5 text-[rgb(var(--text-tertiary))] pointer-events-none"
+                    aria-hidden="true"
+                  />
                   <input
                     id="merchant-input"
                     list="smartcard-merchants"
@@ -177,6 +277,27 @@ export default function AnalysePage() {
                       <option key={m} value={m} />
                     ))}
                   </datalist>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {QUICK_MERCHANTS.map((item) => (
+                    <button
+                      key={item.name}
+                      type="button"
+                      onClick={() => {
+                        clear()
+                        setSubmitted(false)
+                        setMerchantName(item.name)
+                        setCategory(item.category)
+                      }}
+                      className={`rounded-full px-2.5 py-1 text-[11px] font-medium border transition-colors focus-ring ${
+                        merchantName.toLowerCase() === item.name.toLowerCase()
+                          ? 'bg-primary-500/15 border-primary-500/40 text-primary-700 dark:text-primary-300'
+                          : 'bg-[rgb(var(--bg-surface-sub))] border-slate-200/80 dark:border-white/[0.08] text-[rgb(var(--text-secondary))] hover:text-[rgb(var(--text-primary))]'
+                      }`}
+                    >
+                      {item.name}
+                    </button>
+                  ))}
                 </div>
               </div>
 
@@ -236,15 +357,21 @@ export default function AnalysePage() {
                 <div className="grid sm:grid-cols-3 gap-3 text-xs">
                   <div className="rounded-[12px] hairline-border bg-[rgb(var(--bg-surface-sub))] p-3 space-y-1">
                     <p className="font-semibold text-[rgb(var(--text-primary))]">Cap &amp; Exclusion Audit</p>
-                    <p className="text-[11px] text-[rgb(var(--text-secondary))]">Enforces minimum spends, per-order caps &amp; merchant MCC exclusions.</p>
+                    <p className="text-[11px] text-[rgb(var(--text-secondary))]">
+                      Enforces minimum spends, per-order caps &amp; merchant MCC exclusions.
+                    </p>
                   </div>
                   <div className="rounded-[12px] hairline-border bg-[rgb(var(--bg-surface-sub))] p-3 space-y-1">
                     <p className="font-semibold text-[rgb(var(--text-primary))]">Fees + 18% GST</p>
-                    <p className="text-[11px] text-[rgb(var(--text-secondary))]">Deducts surcharges, forex markups &amp; GST from headline discounts.</p>
+                    <p className="text-[11px] text-[rgb(var(--text-secondary))]">
+                      Deducts surcharges, forex markups &amp; GST from headline discounts.
+                    </p>
                   </div>
                   <div className="rounded-[12px] hairline-border bg-[rgb(var(--bg-surface-sub))] p-3 space-y-1">
                     <p className="font-semibold text-[rgb(var(--text-primary))]">Realisable Value</p>
-                    <p className="text-[11px] text-[rgb(var(--text-secondary))]">Values points conservatively so instant savings beat inflated claims.</p>
+                    <p className="text-[11px] text-[rgb(var(--text-secondary))]">
+                      Values points conservatively so instant savings beat inflated claims.
+                    </p>
                   </div>
                 </div>
 
@@ -265,6 +392,7 @@ export default function AnalysePage() {
                           setAmount(preset.amount)
                           setMerchantName(preset.merchant)
                           setCategory(preset.cat)
+                          setResultFilter('all')
                           setSubmitted(true)
                           void runQuery({
                             amount: Number(preset.amount),
@@ -284,10 +412,45 @@ export default function AnalysePage() {
 
             {!isLoading && currentResult && (
               <>
+                {/* Top Winner Spotlight Strip */}
+                {winnerLead && (
+                  <div className="sc-scroll-card relative overflow-hidden rounded-2xl border border-primary-500/40 bg-gradient-to-r from-indigo-600/10 via-sky-500/10 to-emerald-500/10 dark:from-indigo-500/15 dark:via-sky-500/10 dark:to-emerald-500/15 p-4 sm:p-5">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-start gap-3 min-w-0">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-600 text-white shadow-sm">
+                          <Trophy className="w-5 h-5" aria-hidden="true" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-[11px] font-bold uppercase tracking-wider text-primary-600 dark:text-primary-300">
+                            SmartCard Verdict · #1 Winner
+                          </p>
+                          <p className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white truncate">
+                            {winnerLead.best.rail_label || winnerLead.best.payment_method?.nickname || 'UPI / Direct Payment'}
+                          </p>
+                          {winnerLead.leadAmount !== null && winnerLead.leadAmount > 0 && (
+                            <p className="text-xs font-medium text-emerald-700 dark:text-emerald-300 tabular-nums">
+                              Beats #2 runner-up by +{formatINR(winnerLead.leadAmount)} in real net rupees
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <p className="text-xl sm:text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                          +{formatINR(winnerLead.best.net_benefit)}
+                        </p>
+                        <p className="text-xs text-[rgb(var(--text-secondary))] tabular-nums">
+                          {Number(winnerLead.best.effective_benefit_pct).toFixed(2)}% net yield
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <div>
                     <h2 className="text-headline">
-                      Ranked Payment Options ({currentResult.recommendations.length})
+                      Ranked Payment Options ({filteredRecs.length}
+                      {resultFilter !== 'all' ? ` of ${currentResult.recommendations.length}` : ''})
                     </h2>
                     <p className="text-caption text-[rgb(var(--text-secondary))]">
                       For {formatINR(currentResult.amount)} at {currentResult.merchant_name || 'General Merchant'}
@@ -322,14 +485,52 @@ export default function AnalysePage() {
                   </div>
                 </div>
 
+                {/* Quick Result Filter Pills */}
+                {currentResult.recommendations.length > 1 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {(
+                      [
+                        ['all', 'All Options'],
+                        ['zero_fee', 'Zero-Fee Only'],
+                        ['high_conf', 'High Confidence'],
+                      ] as const
+                    ).map(([key, label]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => setResultFilter(key)}
+                        className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors focus-ring ${
+                          resultFilter === key
+                            ? 'bg-primary-600 text-white'
+                            : 'bg-black/[0.05] dark:bg-white/[0.08] text-[rgb(var(--text-secondary))] hover:text-[rgb(var(--text-primary))]'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
                 <div className="space-y-4">
-                  {currentResult.recommendations.map((rec) => (
+                  {filteredRecs.map((rec) => (
                     <RecommendationCard
                       key={rec.id}
                       rec={rec}
                       purchaseAmount={Number(currentResult.amount)}
                     />
                   ))}
+                  {filteredRecs.length === 0 && (
+                    <Card variant="bordered" className="text-center py-6 space-y-2">
+                      <p className="text-sm font-medium">No ranked options match this filter.</p>
+                      <button
+                        type="button"
+                        onClick={() => setResultFilter('all')}
+                        className="text-xs font-semibold text-primary-600 dark:text-primary-400 hover:underline"
+                      >
+                        Show all {currentResult.recommendations.length} options
+                      </button>
+                    </Card>
+                  )}
                 </div>
 
                 {currentResult.excluded_offers.length > 0 && (
@@ -353,7 +554,7 @@ export default function AnalysePage() {
         </div>
       ) : (
         /* Apple Messages-Inspired Conversational Assistant */
-        <Card className="max-w-3xl mx-auto flex flex-col h-[72vh] p-0 overflow-hidden">
+        <Card className="max-w-3xl mx-auto flex flex-col h-[72vh] min-h-[560px] supports-[height:100dvh]:h-[72dvh] p-0 overflow-hidden">
           <div className="p-4 border-b border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-3 flex-wrap">
             <div className="flex items-center gap-2.5">
               <div className="w-9 h-9 rounded-[11px] gradient-primary text-white flex items-center justify-center shrink-0">
@@ -371,9 +572,6 @@ export default function AnalysePage() {
                 '₹25,000 on Amazon',
                 'Is UPI better than debit?',
                 '₹30,000 laptop EMI worth it?',
-                'Best phone under ₹25,000?',
-                'Explain cloud computing',
-                'Tell me about yourself',
               ].map((prompt) => (
                 <button
                   key={prompt}
@@ -388,19 +586,35 @@ export default function AnalysePage() {
           </div>
 
           <div className="px-4 py-2 text-xs border-b border-black/[0.06] dark:border-white/[0.08] flex flex-wrap gap-3 items-center">
-            <label className="inline-flex gap-2 items-center"><input type="checkbox" checked={publicLookup} onChange={e => setPublicLookup(e.target.checked)} /> Public knowledge &amp; shopping lookup</label>
-            <label className="inline-flex gap-2 items-center"><input type="checkbox" checked={connectedAI && !!capabilities?.connected_ai_configured} disabled={!capabilities?.connected_ai_configured} onChange={e => setConnectedAI(e.target.checked)} /> Connected AI {capabilities?.connected_ai_configured ? "(configured)" : "(unavailable)"}</label>
-            <span className="text-[rgb(var(--text-secondary))]">Shopping search: {capabilities?.shopping_search_configured ? "configured (not live-verified)" : capabilities ? "not configured" : "status unavailable"}</span>
-            <p className="w-full text-[rgb(var(--text-secondary))]">Optional external services receive only a public question, not wallet records or chat history. Never enter private account details. AI use may count toward provider limits.</p>
+            <label className="inline-flex gap-2 items-center">
+              <input type="checkbox" checked={publicLookup} onChange={(e) => setPublicLookup(e.target.checked)} /> Public knowledge &amp; shopping lookup
+            </label>
+            <label className="inline-flex gap-2 items-center">
+              <input type="checkbox" checked={connectedAI} onChange={(e) => setConnectedAI(e.target.checked)} /> Connected AI (if enabled)
+            </label>
+            <p className="w-full text-[rgb(var(--text-secondary))]">
+              Optional external services receive only a public question, not wallet records or chat history. Never enter private account details. AI use may count toward provider limits.
+            </p>
           </div>
-          <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
+          <div
+            ref={chatLog}
+            role="log"
+            aria-label="Assistant conversation"
+            aria-live="polite"
+            aria-relevant="additions text"
+            onScroll={() => {
+              const log = chatLog.current
+              if (log) followLatest.current = log.scrollHeight - log.scrollTop - log.clientHeight < 80
+            }}
+            className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6 space-y-4"
+          >
             {messages.map((msg, i) => (
               <div
                 key={i}
                 className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}
               >
                 <div
-                  className={`max-w-[85%] rounded-[18px] px-4 py-3 text-sm whitespace-pre-line leading-relaxed ${
+                  className={`max-w-[85%] break-words rounded-[18px] px-4 py-3 text-sm whitespace-pre-line leading-relaxed ${
                     msg.role === 'user'
                       ? 'bg-primary-600 dark:bg-primary-500 text-white rounded-br-md'
                       : 'bg-[rgb(var(--bg-surface-sub))] hairline-border text-[rgb(var(--text-primary))] rounded-bl-md'
@@ -418,7 +632,11 @@ export default function AnalysePage() {
                 )}
               </div>
             ))}
-            {chatLoading && <LoadingSkeleton rows={1} />}
+            {chatLoading && (
+              <div role="status" aria-label="Assistant is preparing a response">
+                <LoadingSkeleton rows={1} />
+              </div>
+            )}
           </div>
 
           <form
@@ -426,10 +644,12 @@ export default function AnalysePage() {
             className="p-3.5 sm:p-4 border-t border-black/[0.06] dark:border-white/[0.08] flex items-center gap-2.5"
           >
             <input
+              aria-label="Ask the payment assistant"
               value={chatInput}
               onChange={(e) => setChatInput(e.target.value)}
-              placeholder="Ask e.g. 'Which card for ₹12,000 flight on MakeMyTrip?'"
-              className="flex-1 min-h-[44px] rounded-[12px] hairline-border bg-[rgb(var(--bg-surface))] px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/25 focus:border-primary-600"
+              maxLength={2000}
+              placeholder="Ask a purchase, follow-up or public knowledge question…"
+              className="min-w-0 flex-1 min-h-[44px] rounded-[12px] hairline-border bg-[rgb(var(--bg-surface))] px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/25 focus:border-primary-600"
             />
             <Button type="submit" isLoading={chatLoading} leftIcon={<Send className="w-4 h-4" aria-hidden="true" />}>
               Send
