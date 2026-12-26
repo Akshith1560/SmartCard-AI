@@ -352,7 +352,7 @@ export function AppShell({
         </div>
         </div>
 
-        <main id="main-content" tabIndex={-1} className="relative z-10 flex-1 w-full min-w-0 py-4 sm:py-6 focus:outline-none"
+        <main id="main-content" tabIndex={-1} className="relative z-10 flex-1 w-full min-w-0 min-h-[calc(100vh-3rem)] lg:min-h-0 py-4 sm:py-6 focus:outline-none"
           onPointerMove={event => {
             if (reduceMotion || event.pointerType !== 'mouse' || !ambientLight.current) return
             ambientLight.current.style.transform = `translate3d(${event.clientX - 192}px, ${event.clientY - 192}px, 0)`
