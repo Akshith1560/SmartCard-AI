@@ -161,18 +161,33 @@ async def _resolve_user_from_api_key(raw_key: str, db: AsyncSession):
     return user
 
 
-async def _validate_session_not_revoked(sid: Optional[str], db: AsyncSession) -> bool:
+async def _validate_active_session(
+    sid: Optional[str], user_id: Optional[str], db: AsyncSession
+) -> bool:
+    """Validate persisted session ownership, revocation, and expiry for session-bound JWTs."""
     if not sid:
+        # Legacy JWTs without a session ID remain governed by session_version.
         return True
+    if not user_id:
+        return False
+
+    try:
+        session_user_id = UUID(user_id)
+    except (TypeError, ValueError):
+        return False
+
     from app.models.auth_methods import UserSession
 
-    res = await db.execute(select(UserSession).where(UserSession.id == sid))
+    res = await db.execute(
+        select(UserSession).where(
+            UserSession.id == sid,
+            UserSession.user_id == session_user_id,
+        )
+    )
     session_row = res.scalar_one_or_none()
-    if session_row is None:
-        return True
-    if session_row.revoked_at is not None:
+    if session_row is None or session_row.revoked_at is not None:
         return False
-    return True
+    return session_row.expires_at >= int(time.time())
 
 
 async def get_current_user(
@@ -201,10 +216,10 @@ async def get_current_user(
         except JWTError:
             raise credentials_exception
 
-        if not await _validate_session_not_revoked(sid, db):
+        if not await _validate_active_session(sid, user_id, db):
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Session has been revoked. Please sign in again.",
+                detail="Session is no longer active. Please sign in again.",
                 headers={"WWW-Authenticate": "Bearer"},
             )
 
@@ -250,7 +265,7 @@ async def get_optional_current_user(
             user_id = payload.get("sub")
             if user_id is None:
                 return None
-            if not await _validate_session_not_revoked(payload.get("sid"), db):
+            if not await _validate_active_session(payload.get("sid"), user_id, db):
                 return None
             result = await db.execute(select(User).where(User.id == UUID(user_id)))
             user = result.scalar_one_or_none()

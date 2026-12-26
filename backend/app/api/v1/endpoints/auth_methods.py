@@ -1568,7 +1568,7 @@ async def list_sessions(
 @router.delete("/sessions/{session_id}")
 async def revoke_session(
     session_id: str,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_strong_authenticated_user),
     db: AsyncSession = Depends(get_db),
 ):
     row = (

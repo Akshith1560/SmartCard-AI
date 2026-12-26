@@ -169,7 +169,7 @@ export function AccountSecurityCentre() {
     if (hasSession) {
       void refreshAll()
     }
-  }, [hasSession, refreshAll])
+  }, [hasSession, refreshAll, user])
 
   const isGuest = Boolean(overview?.is_guest || user?.email?.endsWith('@guest.smartcard.ai'))
   const isStrongLocked = Boolean(overview?.requires_strong_auth)
@@ -1077,7 +1077,7 @@ export function AccountSecurityCentre() {
                         type="button"
                         size="sm"
                         variant="outline"
-                        disabled={sessionBusy}
+                        disabled={sessionBusy || isStrongLocked}
                         onClick={() => void handleRevokeSession(s.id)}
                       >
                         Revoke

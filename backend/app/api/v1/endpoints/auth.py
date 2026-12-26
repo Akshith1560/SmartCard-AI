@@ -258,19 +258,30 @@ async def refresh_token(payload: RefreshTokenRequest, db: AsyncSession = Depends
     except Exception:
         raise HTTPException(status_code=401, detail="Invalid or expired refresh token.")
 
-    sid = decoded.get("sid")
-    if sid:
-        sess_res = await db.execute(select(UserSession).where(UserSession.id == sid))
-        sess = sess_res.scalar_one_or_none()
-        if sess is not None:
-            if sess.revoked_at is not None:
-                raise HTTPException(status_code=401, detail="Session has been revoked.")
-            sess.last_seen_at = int(time.time())
+    try:
+        user_uuid = UUID(user_id)
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=401, detail="Invalid refresh token.")
 
-    res = await db.execute(select(User).where(User.id == UUID(user_id)))
+    res = await db.execute(select(User).where(User.id == user_uuid))
     user = res.scalar_one_or_none()
     if not user or not user.is_active or not session_version_matches(decoded, user):
         raise HTTPException(status_code=401, detail="Account not found or inactive.")
+
+    sid = decoded.get("sid")
+    if sid:
+        sess_res = await db.execute(
+            select(UserSession).where(UserSession.id == sid, UserSession.user_id == user.id)
+        )
+        sess = sess_res.scalar_one_or_none()
+        if sess is None:
+            raise HTTPException(status_code=401, detail="Session is no longer active.")
+        if sess.revoked_at is not None:
+            raise HTTPException(status_code=401, detail="Session has been revoked.")
+        now_ts = int(time.time())
+        if sess.expires_at < now_ts:
+            raise HTTPException(status_code=401, detail="Session has expired.")
+        sess.last_seen_at = now_ts
 
     token_data: dict[str, object] = {"sub": str(user.id), "email": user.email, "session_version": user.session_version}
     if sid:
