@@ -594,7 +594,7 @@ export function AppleGlobalNav({
               </Link>
             </div>
 
-            <nav aria-label="Apple global navigation" className="hidden md:flex items-center gap-1 lg:gap-2">
+            <nav aria-label="SmartCard AI navigation" className="hidden md:flex items-center gap-1 lg:gap-2">
               {APPLE_NAV_CATEGORIES.map((cat) => {
                 const isOpen = activeMenu === cat.id
                 const isCurrent = pathname === cat.href || (cat.href !== '/' && pathname.startsWith(`${cat.href}/`))

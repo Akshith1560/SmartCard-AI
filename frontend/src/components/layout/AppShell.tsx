@@ -43,6 +43,7 @@ import { isDemoModeEnabled, useAuthStore } from '@/lib/stores/authStore'
 import { Badge } from '@/components/ui/Badge'
 import { Sheet } from '@/components/ui/Sheet'
 import { AppleGlobalNav } from '@/components/layout/AppleGlobalNav'
+import { SmartCardFooter } from '@/components/layout/SmartCardFooter'
 import { LiveActivityCapsule } from '@/components/layout/LiveActivityCapsule'
 import { LiquidSurface } from '@/components/ui/LiquidSurface'
 import { SFSymbol } from '@/components/ui/SFSymbol'
@@ -351,7 +352,7 @@ export function AppShell({
         </div>
         </div>
 
-        <main id="main-content" tabIndex={-1} className="relative z-10 flex-1 w-full min-w-0 py-4 sm:py-6 focus:outline-none"
+        <main id="main-content" tabIndex={-1} className="relative z-10 flex-1 w-full min-w-0 min-h-[calc(100vh-3rem)] lg:min-h-0 py-4 sm:py-6 focus:outline-none"
           onPointerMove={event => {
             if (reduceMotion || event.pointerType !== 'mouse' || !ambientLight.current) return
             ambientLight.current.style.transform = `translate3d(${event.clientX - 192}px, ${event.clientY - 192}px, 0)`
@@ -386,6 +387,7 @@ export function AppShell({
           </motion.div>
           </div>
         </main>
+        <SmartCardFooter />
       </div>
       </div>
 

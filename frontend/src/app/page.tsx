@@ -351,10 +351,10 @@ function CarouselShelf({
     <section aria-labelledby={id} className="max-w-7xl mx-auto px-4 sm:px-8 py-6 sm:py-8">
       <div className="flex items-end justify-between gap-4 mb-5">
         <h2 id={id} className="text-2xl sm:text-[28px] font-semibold tracking-[-0.028em] leading-tight">
-          <span className="bg-gradient-to-r from-sky-600 via-indigo-600 to-fuchsia-600 dark:from-sky-400 dark:via-indigo-400 dark:to-fuchsia-400 bg-clip-text text-transparent">
+          <span className="font-semibold text-[#1d1d1f] dark:text-white">
             {headingLead}
           </span>{' '}
-          <span className="text-[rgb(var(--text-secondary))] font-semibold">{headingRest}</span>
+          <span className="font-medium text-[#6e6e73] dark:text-[rgb(var(--text-secondary))]">{headingRest}</span>
         </h2>
       </div>
 
@@ -404,166 +404,94 @@ export default function HomePage() {
         >
       <AppleGlobalNav showOpenAppCta />
 
-      {/* Offer Ribbon Banner (Apple Store Top Strip) */}
-      <div className="border-b border-[rgb(var(--separator)/var(--separator-alpha))] bg-[rgb(var(--bg-surface)/0.75)] dark:bg-[rgb(var(--bg-surface)/0.65)] backdrop-blur-md">
+      <div className="border-b border-black/[0.08] dark:border-white/[0.10] bg-[#f5f5f7] dark:bg-[#1c1c1e]">
         <div className="max-w-7xl mx-auto px-4 sm:px-8 py-2.5 text-center text-xs sm:text-[13px] text-[rgb(var(--text-secondary))]">
-          <span>
-            Compare true No-Cost EMI fees, verified bank cashback, and 12 global cards with zero CVV collection.{' '}
-          </span>
-          <Link
-            href="/offers"
-            className="inline-flex items-center gap-0.5 font-semibold text-primary-600 dark:text-primary-400 hover:underline"
-          >
+          <span>Compare true No-Cost EMI fees, verified bank cashback, and 12 global cards with zero CVV collection.{' '}</span>
+          <Link href="/offers" className="inline-flex items-center gap-0.5 font-semibold text-primary-600 dark:text-primary-400 hover:underline">
             Explore live offers <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
           </Link>
         </div>
       </div>
 
-      {/* Colourful Interactive 3D Hero Showcase */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-8 pt-8 sm:pt-12 pb-6">
-        <div className="grid grid-cols-1 lg:grid-cols-12 items-center gap-8 lg:gap-10">
-          <div className="lg:col-span-6 space-y-5">
-            <div className="inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[11px] font-semibold hairline-border bg-[rgb(var(--bg-surface)/0.85)] shadow-sm">
-              <span
-                className={`w-2 h-2 rounded-full ${
-                  liveStatus === 'live'
-                    ? 'bg-emerald-500 animate-pulse'
-                    : liveStatus === 'checking'
-                      ? 'bg-amber-400 animate-pulse'
-                      : 'bg-slate-400'
-                }`}
-              />
-              <span>
-                {liveStatus === 'live'
-                  ? 'Live Production · PostgreSQL 18 Connected'
-                  : liveStatus === 'checking'
-                    ? 'Connecting to live deployment...'
-                    : 'SmartCard AI Platform'}
-              </span>
+      <section className="relative overflow-hidden bg-black text-white">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_78%_32%,rgba(39,73,120,.34),transparent_42%)]" />
+        <div className="relative mx-auto grid max-w-7xl grid-cols-1 items-center gap-8 px-4 pb-10 pt-14 sm:px-8 sm:pb-14 sm:pt-20 lg:grid-cols-12 lg:gap-8 lg:pt-24">
+          <div className="space-y-6 lg:col-span-6">
+            <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-1.5 text-[11px] font-medium text-white/80 backdrop-blur-xl">
+              <span className={`h-2 w-2 rounded-full ${liveStatus === 'live' ? 'bg-emerald-400' : liveStatus === 'checking' ? 'bg-amber-300 animate-pulse' : 'bg-white/40'}`} />
+              <span>{liveStatus === 'live' ? 'SmartCard AI is ready' : liveStatus === 'checking' ? 'Connecting to SmartCard AI' : 'Payment intelligence, made clear'}</span>
             </div>
-
-            <h1 className="text-[clamp(38px,5.2vw,64px)] font-semibold leading-[1.03] tracking-[-0.045em]">
-              <span className="bg-gradient-to-r from-sky-500 via-violet-600 to-fuchsia-500 dark:from-sky-400 dark:via-violet-400 dark:to-fuchsia-400 bg-clip-text text-transparent">
-                SmartCard AI.
-              </span>{' '}
-              <span className="text-[rgb(var(--text-primary))]">
-                The smartest way to pay with every card.
-              </span>
+            <h1 className="max-w-[760px] text-[clamp(3.25rem,7vw,6.5rem)] font-semibold leading-[0.98] tracking-[-0.065em]">
+              SmartCard AI.<br />
+              <span className="text-white/70">The smartest way to pay with every card.</span>
             </h1>
-
-            <p className="text-sm sm:text-base text-[rgb(var(--text-secondary))] max-w-xl leading-relaxed">
+            <p className="max-w-xl text-base leading-relaxed text-white/65 sm:text-lg">
               Tilt, flip, and compare your cards in interactive 3D. Get instant rupee-exact cashback routing, No-Cost EMI truth audits, and verified bank offers with zero CVV collection.
             </p>
-
-            {/* Colourful Interactive Primary CTAs */}
             <div className="flex flex-wrap items-center gap-3 pt-1">
-              <Link
-                href="/analyse"
-                className="inline-flex items-center gap-2 px-5 min-h-[46px] rounded-full bg-gradient-to-r from-sky-500 via-indigo-600 to-fuchsia-600 hover:brightness-110 text-white text-sm font-semibold shadow-[0_12px_28px_-8px_rgba(99,102,241,0.65)] transition-all hover:-translate-y-0.5 focus-ring"
-              >
-                <Sparkles className="w-4 h-4" aria-hidden="true" />
-                <span>Launch Smart Pay</span>
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              <Link href="/analyse" className="inline-flex min-h-[46px] items-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-black transition-colors hover:bg-white/85 focus-ring">
+                <Sparkles className="h-4 w-4" aria-hidden="true" /> Launch Smart Pay <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
-              <Link
-                href="/wallet"
-                className="inline-flex items-center gap-2 px-5 min-h-[46px] rounded-full hairline-border bg-[rgb(var(--bg-surface)/0.9)] hover:bg-[rgb(var(--bg-surface))] text-sm font-semibold text-[rgb(var(--text-primary))] shadow-sm transition-all hover:-translate-y-0.5 focus-ring"
-              >
-                <Wallet className="w-4 h-4 text-indigo-500 dark:text-indigo-400" aria-hidden="true" />
-                <span>Open 3D Wallet</span>
+              <Link href="/wallet" className="inline-flex min-h-[46px] items-center gap-2 rounded-full border border-white/20 bg-white/[0.06] px-5 text-sm font-semibold text-white transition-colors hover:bg-white/[0.12] focus-ring">
+                <Wallet className="h-4 w-4" aria-hidden="true" /> Open 3D Wallet
               </Link>
             </div>
-
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-xs font-medium text-[rgb(var(--text-secondary))]">
-              <Link
-                href="/ai-agents"
-                className="inline-flex items-center gap-1 text-primary-600 dark:text-primary-400 hover:underline"
-              >
-                Ask an AI Specialist <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
-              </Link>
-              <Link
-                href="/card-catalog"
-                className="inline-flex items-center gap-1 text-primary-600 dark:text-primary-400 hover:underline"
-              >
-                Explore 13 Global Cards <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
-              </Link>
+            <div className="flex flex-wrap gap-x-5 gap-y-2 pt-1 text-xs font-medium text-white/55">
+              <Link href="/ai-agents" className="inline-flex items-center gap-1 hover:text-white">Ask an AI Specialist <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" /></Link>
+              <Link href="/card-catalog" className="inline-flex items-center gap-1 hover:text-white">Explore 13 Global Cards <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" /></Link>
             </div>
           </div>
-
-          {/* Right: Live 3D Interactive Credit Card Stage */}
           <div className="lg:col-span-6">
             <Interactive3DHeroStage />
           </div>
         </div>
-
-        {/* Horizontal Category Icon Strip (Apple Store Product Row) */}
-        <div className="mt-8 flex items-center gap-4 sm:gap-6 overflow-x-auto no-scrollbar pb-2">
+        <nav aria-label="Explore SmartCard AI tools" className="relative mx-auto flex max-w-7xl gap-4 overflow-x-auto border-t border-white/10 px-4 py-5 no-scrollbar sm:gap-6 sm:px-8">
           {CATEGORY_STRIP.map((cat) => {
             const Icon = cat.icon
             return (
-              <Link
-                key={cat.href}
-                href={cat.href}
-                className="group shrink-0 flex flex-col items-center gap-2 w-[82px] sm:w-[92px] text-center focus-ring rounded-2xl py-1.5"
-              >
-                <div
-                  className={`w-14 h-14 rounded-[18px] bg-gradient-to-br ${cat.tint} text-white flex items-center justify-center shadow-md group-hover:scale-105 transition-transform duration-200`}
-                >
-                  <SFSymbol icon={Icon} scale="large" weight="medium" effect={cat.effect} />
-                </div>
-                <span className="text-xs font-medium text-[rgb(var(--text-primary))] group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors whitespace-nowrap">
-                  {cat.label}
+              <Link key={cat.href} href={cat.href} className="group flex w-[82px] shrink-0 flex-col items-center gap-2 rounded-xl py-1 text-center focus-ring sm:w-[92px]">
+                <span className="flex h-12 w-12 items-center justify-center rounded-full border border-white/15 bg-white/[0.06] text-white transition-colors group-hover:bg-white/[0.14]">
+                  <SFSymbol icon={Icon} scale="medium" weight="medium" effect={cat.effect} />
                 </span>
+                <span className="text-[11px] font-medium text-white/70 group-hover:text-white">{cat.label}</span>
               </Link>
             )
           })}
+        </nav>
+      </section>
+
+      <section className="bg-[#f5f5f7] py-14 sm:py-20" aria-labelledby="shelf-latest">
+        <div className="mx-auto max-w-7xl px-4 sm:px-8">
+          <div className="mb-8 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+            <div>
+              <p className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-[rgb(var(--text-tertiary))]">One clear view</p>
+              <h2 id="shelf-latest" className="max-w-3xl text-3xl font-semibold leading-tight tracking-[-0.04em] text-[#1d1d1f] sm:text-5xl">The latest. <span className="text-[#6e6e73]">Everything working better together.</span></h2>
+            </div>
+            <Link href="/dashboard" className="inline-flex items-center gap-1 text-sm font-medium text-primary-600 hover:underline">Explore your dashboard <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
+          </div>
+          <div className="grid auto-rows-fr grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {LATEST_SHELF.map((item, index) => {
+              const Icon = item.icon
+              return (
+                <Link key={item.title} href={item.href} className={`group flex min-h-[260px] flex-col justify-between rounded-[18px] border border-black/[0.06] bg-white p-6 text-[#1d1d1f] transition-transform duration-200 hover:-translate-y-1 focus-ring ${index === 0 ? 'md:col-span-2 lg:col-span-2 lg:row-span-2 min-h-[340px]' : index === 3 ? 'md:col-span-2 lg:col-span-1' : ''}`}>
+                  <div className="space-y-3">
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#6e6e73]">{item.eyebrow}</p>
+                    <h3 className="max-w-sm text-2xl font-semibold leading-tight tracking-[-0.035em]">{item.title}</h3>
+                    <p className="max-w-sm text-sm leading-relaxed text-[#6e6e73]">{item.subtitle}</p>
+                  </div>
+                  <div className="mt-7 flex items-center justify-between">
+                    <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#f5f5f7] text-primary-600"><SFSymbol icon={Icon} scale="medium" weight="medium" effect={item.effect} /></span>
+                    <span className="inline-flex items-center gap-1 text-sm font-medium text-primary-600">Discover <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden="true" /></span>
+                  </div>
+                </Link>
+              )
+            })}
+          </div>
         </div>
       </section>
 
-      {/* Shelf 1: The Latest — Colourful Showcase Carousel */}
-      <CarouselShelf
-        id="shelf-latest"
-        headingLead="The latest."
-        headingRest="Wonderful and colourful tools."
-      >
-        {LATEST_SHELF.map((item) => {
-          const Icon = item.icon
-          return (
-            <InteractiveTiltCard
-              key={item.title}
-              className="snap-start rounded-[26px]"
-              glareColor="rgba(255, 255, 255, 0.34)"
-            >
-            <Link
-              href={item.href}
-              className={`w-[84vw] max-w-[320px] sm:w-[340px] sm:max-w-none min-h-[310px] sm:min-h-[340px] rounded-[26px] p-6 bg-gradient-to-br ${item.bg} hairline-border flex flex-col justify-between group transition-all duration-200 shadow-card focus-ring`}
-            >
-              <div className="space-y-2">
-                <p className="text-[11px] font-bold uppercase tracking-wider opacity-75">
-                  {item.eyebrow}
-                </p>
-                <h3 className="text-2xl font-semibold tracking-tight leading-snug">
-                  {item.title}
-                </h3>
-                <p className="text-sm text-[rgb(var(--text-secondary))] leading-relaxed">
-                  {item.subtitle}
-                </p>
-              </div>
-              <div className="flex items-end justify-between pt-6">
-                <div className={`w-14 h-14 rounded-2xl bg-white/75 dark:bg-white/10 backdrop-blur-md flex items-center justify-center ${item.accent}`}>
-                  <SFSymbol icon={Icon} scale="large" weight="semibold" effect={item.effect} renderingMode="gradient" />
-                </div>
-                <span className="w-9 h-9 rounded-full bg-white/90 dark:bg-white/15 text-[rgb(var(--text-primary))] inline-flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform">
-                  <ChevronRight className="w-4 h-4" aria-hidden="true" />
-                </span>
-              </div>
-            </Link>
-            </InteractiveTiltCard>
-          )
-        })}
-      </CarouselShelf>
-
-      {/* Shelf 2: Featured Global Cards (Apple Store Product Cards with Colour Swatches) */}
+      <section className="bg-white py-8 sm:py-12" aria-label="Featured payment cards">
+      {/* Featured cards: issuer terms, fees and rewards at a glance. */}
       <CarouselShelf
         id="shelf-cards"
         headingLead="Featured cards."
@@ -635,35 +563,25 @@ export default function HomePage() {
           </InteractiveTiltCard>
         ))}
       </CarouselShelf>
+      </section>
 
-      {/* Shelf 3: Only at SmartCard AI — Bento Package Cards with (+) Pills */}
-      <CarouselShelf
-        id="shelf-only"
-        headingLead="Only at SmartCard AI."
-        headingRest="The total package."
-      >
-        {ONLY_AT_SMARTCARD.map((item) => (
-          <Link
-            key={item.eyebrow}
-            href={item.href}
-            className={`snap-start shrink-0 w-[82vw] max-w-[310px] sm:w-[320px] sm:max-w-none min-h-[215px] sm:min-h-[230px] rounded-[26px] p-6 bg-gradient-to-br ${item.bg} flex flex-col justify-between group hover:-translate-y-1 transition-all duration-200 shadow-card focus-ring`}
-          >
-            <div className="space-y-2">
-              <p className="text-[11px] font-bold uppercase tracking-wider opacity-80">
-                {item.eyebrow}
-              </p>
-              <h3 className="text-xl font-semibold tracking-tight leading-snug">
-                {item.title}
-              </h3>
-            </div>
-            <div className="flex justify-end pt-4">
-              <span className={`w-9 h-9 rounded-full ${item.pillBg} inline-flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform`}>
-                <Plus className="w-4 h-4" aria-hidden="true" />
-              </span>
-            </div>
-          </Link>
-        ))}
-      </CarouselShelf>
+      <section className="bg-black py-14 text-white sm:py-20" aria-labelledby="shelf-only">
+        <div className="mx-auto max-w-7xl px-4 sm:px-8">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-white/45">Designed around real life</p>
+          <h2 id="shelf-only" className="mb-8 max-w-3xl text-3xl font-semibold leading-tight tracking-[-0.04em] sm:text-5xl">Only at SmartCard AI. <span className="text-white/55">The total package.</span></h2>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {ONLY_AT_SMARTCARD.map((item) => (
+              <Link key={item.eyebrow} href={item.href} className="group flex min-h-[205px] flex-col justify-between rounded-[18px] border border-white/10 bg-[#161617] p-6 transition-colors hover:bg-[#202022] focus-ring">
+                <div className="space-y-3">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-white/50">{item.eyebrow}</p>
+                  <h3 className="text-lg font-medium leading-snug tracking-[-0.02em] text-white/90">{item.title}</h3>
+                </div>
+                <span className="mt-5 inline-flex items-center gap-1 text-sm font-medium text-sky-400">Learn more <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden="true" /></span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
 
       {/* Quick Links Pill Row (Apple Store Style) */}
       <section className="max-w-7xl mx-auto px-4 sm:px-8 pt-4 pb-8 space-y-3">

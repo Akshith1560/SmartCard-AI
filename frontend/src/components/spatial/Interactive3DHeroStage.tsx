@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useCallback, useRef, useState } from 'react'
+import Image from 'next/image'
 import { AnimatePresence, motion, useMotionTemplate, useMotionValue, useReducedMotion, useSpring } from 'framer-motion'
 import { Rotate3d, ShieldCheck, Sparkles, Wifi } from 'lucide-react'
 
@@ -195,7 +196,7 @@ export function Interactive3DHeroStage() {
         ref={stageRef}
         onPointerMove={handlePointerMove}
         onPointerLeave={handlePointerLeave}
-        className="relative mx-auto w-full max-w-[540px] rounded-[32px] p-4 sm:p-6 overflow-hidden hairline-border bg-white/55 dark:bg-slate-950/65 shadow-card"
+        className="relative mx-auto w-full max-w-[540px] overflow-hidden rounded-[22px] border border-white/10 bg-white/[0.035] p-4 text-white shadow-none backdrop-blur-xl sm:p-6"
         style={{
           WebkitBackdropFilter: 'blur(24px) saturate(180%)',
           backdropFilter: 'blur(24px) saturate(180%)',
@@ -256,10 +257,12 @@ export function Interactive3DHeroStage() {
               background: HERO_CARDS[prevIndex].cardGradient,
             }}
           >
-            <img
+            <Image
               src={HERO_CARDS[prevIndex].artwork}
               alt=""
-              className="w-full h-full object-cover opacity-90"
+              fill
+              sizes="150px"
+              className="object-cover opacity-90"
             />
           </motion.button>
 
@@ -279,10 +282,12 @@ export function Interactive3DHeroStage() {
               background: HERO_CARDS[nextIndex].cardGradient,
             }}
           >
-            <img
+            <Image
               src={HERO_CARDS[nextIndex].artwork}
               alt=""
-              className="w-full h-full object-cover opacity-90"
+              fill
+              sizes="150px"
+              className="object-cover opacity-90"
             />
           </motion.button>
 
@@ -325,10 +330,12 @@ export function Interactive3DHeroStage() {
                     className="absolute inset-0 rounded-[22px] overflow-hidden smart-backface-hidden shadow-[0_24px_60px_-15px_rgba(15,23,42,0.55)] border border-white/35"
                     style={{ background: activeCard.cardGradient }}
                   >
-                    <img
+                    <Image
                       src={activeCard.artwork}
                       alt={activeCard.name}
-                      className="w-full h-full object-cover"
+                      fill
+                      sizes="(max-width: 640px) 86vw, 330px"
+                      className="object-cover"
                     />
                     {/* Prismatic Arrival Light-Sweep Flash */}
                     {!prefersReducedMotion && (
@@ -399,7 +406,7 @@ export function Interactive3DHeroStage() {
         {/* Floating Glass Stat Chips with Smooth Animated Swap */}
         <div className="relative z-10 grid grid-cols-2 gap-2 mt-2 mb-4">
           <div
-            className="rounded-2xl px-3 py-2 bg-white/80 dark:bg-white/10 hairline-border text-left overflow-hidden"
+            className="rounded-[14px] border border-white/10 bg-black/35 px-3 py-2 text-left text-white overflow-hidden"
             style={{
               WebkitBackdropFilter: 'blur(12px)',
               backdropFilter: 'blur(12px)',
@@ -419,7 +426,7 @@ export function Interactive3DHeroStage() {
             </motion.p>
           </div>
           <div
-            className="rounded-2xl px-3 py-2 bg-white/80 dark:bg-white/10 hairline-border text-left overflow-hidden"
+            className="rounded-[14px] border border-white/10 bg-black/35 px-3 py-2 text-left text-white overflow-hidden"
             style={{
               WebkitBackdropFilter: 'blur(12px)',
               backdropFilter: 'blur(12px)',
@@ -453,7 +460,7 @@ export function Interactive3DHeroStage() {
                 className={`inline-flex items-center gap-1.5 px-2.5 min-h-[32px] rounded-full text-[11px] font-semibold transition-all focus-ring ${
                   active
                     ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950 shadow-sm scale-[1.03]'
-                    : 'bg-white/75 dark:bg-white/10 text-[rgb(var(--text-secondary))] hover:text-[rgb(var(--text-primary))] hairline-border'
+                    : 'bg-white/10 text-white/70 hover:bg-white/15 hover:text-white border border-white/10'
                 }`}
               >
                 <span
