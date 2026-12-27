@@ -46,12 +46,9 @@ const nextConfig = {
     optimizePackageImports: ['lucide-react', 'framer-motion', 'recharts'],
   },
   images: {
-    remotePatterns: [
-      {
-        protocol: 'https',
-        hostname: '**',
-      },
-    ],
+    // All SmartCard AI artwork is served locally from /card-art/. No remote
+    // image origins are trusted; do not allow images from arbitrary domains.
+    remotePatterns: [],
   },
   async headers() {
     return [
