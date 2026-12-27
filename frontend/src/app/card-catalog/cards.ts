@@ -15,7 +15,7 @@ export const cards = [
     eligibility: 'Available to all SmartCard AI users with Passkey, Quick PIN, Recovery Code, or Guest access.',
     limitations: 'SmartCard AI is a non-custodial intelligence layer that routes to your existing bank cards and UPI rails.',
     drawbacks: 'Requires linking card metadata (issuer & last 4 digits only) for personalised fee-waiver and cap tracking.',
-    terms: 'https://frontend-production-aaf3eef2.up.railway.app/trust?tab=privacy',
+    terms: '/trust?tab=privacy',
     artwork: '',
     artworkNote: 'Laser-etched matte pearl-white titanium 3D finish (Apple Card inspired).',
     finish: '#e5e8ef',

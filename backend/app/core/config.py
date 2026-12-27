@@ -59,7 +59,7 @@ class Settings(BaseSettings):
     TWILIO_FROM_NUMBER: Optional[str] = None
 
     # Social OAuth 2.0 / OIDC (auto-enabled when client ID & secret are set in Railway)
-    FRONTEND_URL: str = "https://frontend-production-aaf3eef2.up.railway.app"
+    FRONTEND_URL: str = "https://smart-card-ai-omega.vercel.app"
     GOOGLE_CLIENT_ID: Optional[str] = None
     GOOGLE_CLIENT_SECRET: Optional[str] = None
     GITHUB_CLIENT_ID: Optional[str] = None
