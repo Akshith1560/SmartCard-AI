@@ -1,7 +1,9 @@
 'use client'
 
+import { useHydratedReducedMotion } from '@/lib/useHydratedReducedMotion'
+
 import React from 'react'
-import { motion, useReducedMotion } from 'framer-motion'
+import { motion } from 'framer-motion'
 import { cn } from '@/lib/utils'
 
 export interface SegmentOption<T extends string> {
@@ -61,8 +63,8 @@ export function SegmentedControl<T extends string>({
   ariaLabel = 'Segmented options',
   wrap = false,
 }: SegmentedControlProps<T>) {
-  const reduceMotion = useReducedMotion()
-  const scrollContainer = React.useRef<HTMLDivElement>(null)
+  const reduceMotion = useHydratedReducedMotion()
+  const viewport = React.useRef<HTMLDivElement>(null)
   const track = React.useRef<HTMLDivElement>(null)
   const buttons = React.useRef(new Map<T, HTMLButtonElement>())
   const drag = React.useRef<Drag<T> | null>(null)
@@ -74,8 +76,8 @@ export function SegmentedControl<T extends string>({
   const [preview, setPreview] = React.useState<Geometry | null>(null)
   const [draggingSelected, setDraggingSelected] = React.useState(false)
   const [gliding, setGliding] = React.useState(false)
-  const [trackSize, setTrackSize] = React.useState<{ width: number; height: number }>({ width: 0, height: 0 })
   const [needsScroll, setNeedsScroll] = React.useState(false)
+  const [trackSize, setTrackSize] = React.useState<{ width: number; height: number }>({ width: 0, height: 0 })
 
   const signature = options.map((o) => o.value + ':' + o.label).join('|')
 
@@ -98,32 +100,45 @@ export function SegmentedControl<T extends string>({
 
   React.useLayoutEffect(() => {
     const root = track.current
-    const scroller = scrollContainer.current
-    if (!root) return
+    const outer = viewport.current
+    if (!root || !outer) return
     const update = () => {
       setGeometry(measure(value))
-      setTrackSize({ width: root.scrollWidth, height: root.scrollHeight })
-      if (scroller && !wrap) {
-        setNeedsScroll(scroller.scrollWidth > scroller.clientWidth + 2)
-      } else {
-        setNeedsScroll(false)
-      }
+      setTrackSize({ width: root.offsetWidth, height: root.offsetHeight })
+      const style = getComputedStyle(outer)
+      const padding = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight)
+      setNeedsScroll(!wrap && root.offsetWidth + padding > outer.clientWidth + 2)
     }
     update()
     const observer = new ResizeObserver(update)
     observer.observe(root)
-    if (scroller) observer.observe(scroller)
+    observer.observe(outer)
     buttons.current.forEach((node) => observer.observe(node))
     const node = buttons.current.get(value)
-    if (node && scroller && !wrap && scroller.scrollWidth > scroller.clientWidth + 2) {
-      const targetLeft = Math.max(0, node.offsetLeft - (scroller.clientWidth - node.offsetWidth) / 2)
-      scroller.scrollTo({
+    if (node && !wrap && outer.scrollWidth > outer.clientWidth + 2) {
+      const targetLeft = Math.max(0, node.offsetLeft - (outer.clientWidth - node.offsetWidth) / 2)
+      outer.scrollTo({
         left: targetLeft,
         behavior: reduceMotion ? 'auto' : 'smooth',
       })
     }
     return () => observer.disconnect()
-  }, [value, signature, measure, reduceMotion, wrap])
+  }, [value, signature, measure, wrap, reduceMotion])
+
+  React.useLayoutEffect(() => {
+    const outer = viewport.current
+    const node = buttons.current.get(value)
+    if (!outer || !node || !needsScroll) return
+    const bounds = outer.getBoundingClientRect()
+    const selected = node.getBoundingClientRect()
+    if (selected.left < bounds.left + 4 || selected.right > bounds.right - 4) {
+      outer.scrollTo({
+        left: Math.max(0, outer.scrollLeft + selected.left - bounds.left
+          - (outer.clientWidth - selected.width) / 2),
+        behavior: reduceMotion ? 'auto' : 'smooth',
+      })
+    }
+  }, [value, needsScroll, reduceMotion, trackSize.width])
 
   React.useEffect(() => {
     if (prevValue.current !== value) {
@@ -165,10 +180,11 @@ export function SegmentedControl<T extends string>({
 
   return (
     <div
-      ref={scrollContainer}
+      ref={viewport}
+      data-segment-viewport
       className={cn(
-        'flex w-full max-w-full py-2.5 px-2 overflow-x-auto no-scrollbar scroll-smooth',
-        needsScroll ? 'justify-start' : 'justify-start sm:justify-center',
+        'inline-flex min-w-0 max-w-full py-2.5 px-2',
+        needsScroll ? 'overflow-x-auto no-scrollbar' : 'overflow-visible',
         className
       )}
     >
@@ -179,8 +195,9 @@ export function SegmentedControl<T extends string>({
         data-layout-id={layoutId}
         data-moving={isBloated || undefined}
         className={cn(
-          'segment-track smart-segment-track relative inline-flex shrink-0 items-center gap-0.5 rounded-full p-[3px] overflow-visible',
-          wrap ? 'flex-wrap max-w-full rounded-[22px]' : 'flex-nowrap w-max'
+          'segment-track smart-segment-track relative inline-flex items-center gap-0.5 rounded-full p-1',
+          wrap ? 'max-w-full flex-wrap rounded-[24px]' : 'shrink-0 min-w-max flex-nowrap',
+          'overflow-visible'
         )}
         onKeyDown={(e) => {
           if (!options.length) return

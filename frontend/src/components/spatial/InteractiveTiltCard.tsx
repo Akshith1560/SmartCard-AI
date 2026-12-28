@@ -1,7 +1,8 @@
 'use client'
 
 import React, { useCallback, useRef } from 'react'
-import { motion, useMotionTemplate, useMotionValue, useReducedMotion, useSpring } from 'framer-motion'
+import { motion, useMotionTemplate, useMotionValue, useSpring } from 'framer-motion'
+import { useHydratedReducedMotion } from '@/lib/useHydratedReducedMotion'
 import { computeSpatialTiltAngles } from '@/lib/motion'
 
 interface InteractiveTiltCardProps {
@@ -17,7 +18,7 @@ export function InteractiveTiltCard({
   glareColor = 'rgba(255, 255, 255, 0.28)',
   maxTilt = 9,
 }: InteractiveTiltCardProps) {
-  const prefersReducedMotion = useReducedMotion()
+  const prefersReducedMotion = useHydratedReducedMotion()
   const ref = useRef<HTMLDivElement>(null)
   const rawRx = useMotionValue(0)
   const rawRy = useMotionValue(0)
