@@ -166,6 +166,7 @@ export function SegmentedControl<T extends string>({
   return (
     <div
       ref={scrollContainer}
+      data-segment-viewport
       className={cn(
         'flex w-full max-w-full py-2.5 px-2 overflow-x-auto no-scrollbar scroll-smooth',
         needsScroll ? 'justify-start' : 'justify-start sm:justify-center',

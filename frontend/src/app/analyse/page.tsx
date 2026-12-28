@@ -393,7 +393,7 @@ export default function AnalysePage() {
             <span className="text-[rgb(var(--text-secondary))]">Shopping search: {capabilities?.shopping_search_configured ? "configured (not live-verified)" : capabilities ? "not configured" : "status unavailable"}</span>
             <p className="w-full text-[rgb(var(--text-secondary))]">Optional external services receive only a public question, not wallet records or chat history. Never enter private account details. AI use may count toward provider limits.</p>
           </div>
-          <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
+          <div role="log" aria-label="Assistant conversation" className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
             {messages.map((msg, i) => (
               <div
                 key={i}
