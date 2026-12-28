@@ -48,6 +48,9 @@ const nextConfig = {
   images: {
     // All SmartCard AI artwork is served locally from /card-art/. No remote
     // image origins are trusted; do not allow images from arbitrary domains.
+    // Disable runtime image optimization so standalone containers without native
+    // sharp/libvips binaries never fail on /_next/image (CardViewer already sets unoptimized).
+    unoptimized: true,
     remotePatterns: [],
   },
   async headers() {
