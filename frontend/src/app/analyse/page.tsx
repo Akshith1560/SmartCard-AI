@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import {
   AlertTriangle,
@@ -49,6 +49,8 @@ export default function AnalysePage() {
 
   const [chatInput, setChatInput] = useState('')
   const [chatLoading, setChatLoading] = useState(false)
+  const chatLog = useRef<HTMLDivElement>(null)
+  const followLatest = useRef(true)
   const [publicLookup, setPublicLookup] = useState(false)
   const [connectedAI, setConnectedAI] = useState(false)
   const [capabilities, setCapabilities] = useState<Awaited<ReturnType<typeof assistantApi.capabilities>> | null>(null)
@@ -74,6 +76,11 @@ export default function AnalysePage() {
     },
   ])
 
+  useEffect(() => {
+    const log = chatLog.current
+    if (mode === 'chat' && log && followLatest.current) log.scrollTop = log.scrollHeight
+  }, [mode, messages, chatLoading])
+
   const handleAnalyse = async (e: React.FormEvent) => {
     e.preventDefault()
     const num = Number(amount)
@@ -92,6 +99,7 @@ export default function AnalysePage() {
     e.preventDefault()
     if (!chatInput.trim()) return
     const text = chatInput.trim()
+    followLatest.current = true
     setChatInput('')
     const updated: ChatMsg[] = [...messages, { role: 'user', content: text }]
     setMessages(updated)
@@ -393,7 +401,18 @@ export default function AnalysePage() {
             <span className="text-[rgb(var(--text-secondary))]">Shopping search: {capabilities?.shopping_search_configured ? "configured (not live-verified)" : capabilities ? "not configured" : "status unavailable"}</span>
             <p className="w-full text-[rgb(var(--text-secondary))]">Optional external services receive only a public question, not wallet records or chat history. Never enter private account details. AI use may count toward provider limits.</p>
           </div>
-          <div role="log" aria-label="Assistant conversation" className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
+          <div
+            ref={chatLog}
+            role="log"
+            aria-label="Assistant conversation"
+            aria-live="polite"
+            aria-relevant="additions text"
+            onScroll={() => {
+              const log = chatLog.current
+              if (log) followLatest.current = log.scrollHeight - log.scrollTop - log.clientHeight < 80
+            }}
+            className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6 space-y-4"
+          >
             {messages.map((msg, i) => (
               <div
                 key={i}
@@ -426,6 +445,7 @@ export default function AnalysePage() {
             className="p-3.5 sm:p-4 border-t border-black/[0.06] dark:border-white/[0.08] flex items-center gap-2.5"
           >
             <input
+              aria-label="Ask the payment assistant"
               value={chatInput}
               onChange={(e) => setChatInput(e.target.value)}
               placeholder="Ask e.g. 'Which card for ₹12,000 flight on MakeMyTrip?'"
