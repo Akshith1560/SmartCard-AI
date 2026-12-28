@@ -61,6 +61,16 @@ describe('next.config.js security headers', () => {
     expect(hsts?.value).toBe('max-age=63072000; includeSubDomains; preload')
   })
 
+  it('disables runtime image optimization for sharp-free standalone builds', async () => {
+    const configPath = requireFromHere.resolve('../../../../next.config.js')
+    delete requireFromHere.cache[configPath]
+    const nextConfig = requireFromHere('../../../../next.config.js') as {
+      images?: { unoptimized?: boolean; remotePatterns?: unknown[] }
+    }
+    expect(nextConfig.images?.unoptimized).toBe(true)
+    expect(nextConfig.images?.remotePatterns).toEqual([])
+  })
+
   it('preserves private, no-store caching on authenticated and sensitive routes', async () => {
     const rules = await loadHeaders()
     const sensitiveRule = rules.find((rule) => rule.source.includes('dashboard') && rule.source.includes('auth'))
