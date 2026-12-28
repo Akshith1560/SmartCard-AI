@@ -1,7 +1,8 @@
 'use client'
 
 import Link from 'next/link'
-import { useHydratedReducedMotion } from '@/lib/useHydratedReducedMotion'
+import { useReducedMotion } from 'framer-motion'
+
 import {
   ArrowRight,
   Calculator,
@@ -97,7 +98,7 @@ const BENTO_TILES: BentoTile[] = [
 ]
 
 export function BentoGrid() {
-  const reduceMotion = useHydratedReducedMotion()
+  const reduceMotion = useReducedMotion()
 
   return (
     <section

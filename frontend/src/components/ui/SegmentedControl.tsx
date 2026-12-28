@@ -1,9 +1,9 @@
 'use client'
 
-import { useHydratedReducedMotion } from '@/lib/useHydratedReducedMotion'
+
 
 import React from 'react'
-import { motion } from 'framer-motion'
+import { motion, useReducedMotion } from 'framer-motion'
 import { cn } from '@/lib/utils'
 
 export interface SegmentOption<T extends string> {
@@ -63,7 +63,7 @@ export function SegmentedControl<T extends string>({
   ariaLabel = 'Segmented options',
   wrap = false,
 }: SegmentedControlProps<T>) {
-  const reduceMotion = useHydratedReducedMotion()
+  const reduceMotion = useReducedMotion()
   const viewport = React.useRef<HTMLDivElement>(null)
   const track = React.useRef<HTMLDivElement>(null)
   const buttons = React.useRef(new Map<T, HTMLButtonElement>())

@@ -1,8 +1,7 @@
 'use client'
 
 import React from 'react'
-import { useHydratedReducedMotion } from '@/lib/useHydratedReducedMotion'
-import { motion } from 'framer-motion'
+import { motion, useReducedMotion } from 'framer-motion'
 import type { LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -59,7 +58,7 @@ export function SmartIcon({
   iconClassName,
   enclosed = false,
 }: SmartIconProps) {
-  const reduceMotion = useHydratedReducedMotion()
+  const reduceMotion = useReducedMotion()
   const strokeWidth = STROKE_MAP[weight]
 
   const animateProps =

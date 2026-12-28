@@ -1,8 +1,8 @@
 'use client'
 
 import React, { useId } from 'react'
-import { useHydratedReducedMotion } from '@/lib/useHydratedReducedMotion'
-import { motion } from 'framer-motion'
+
+import { motion, useReducedMotion } from 'framer-motion'
 import { cn } from '@/lib/utils'
 import { APPLE_SPRING_BOUNCE } from '@/lib/applePrinciples'
 
@@ -25,7 +25,7 @@ interface Props {
  */
 export function SmartSymbol({ name, mode = 'hierarchical', active = false, value = 1, className }: Props) {
   const id = 'smart-symbol-' + useId().replace(/:/g, '')
-  const reduceMotion = useHydratedReducedMotion()
+  const reduceMotion = useReducedMotion()
   const primary = mode === 'gradient' ? `url(#${id})` : 'currentColor'
   const secondary = mode === 'palette' ? 'rgb(var(--accent-indigo))' : primary
   const opacity = mode === 'hierarchical' ? 0.46 : 1
