@@ -2,7 +2,8 @@
 
 import React, { useCallback, useRef, useState } from 'react'
 import Image from 'next/image'
-import { AnimatePresence, motion, useMotionTemplate, useMotionValue, useReducedMotion, useSpring } from 'framer-motion'
+import { AnimatePresence, motion, useMotionTemplate, useMotionValue, useSpring } from 'framer-motion'
+import { useHydratedReducedMotion } from '@/lib/useHydratedReducedMotion'
 import { Rotate3d, ShieldCheck, Sparkles, Wifi } from 'lucide-react'
 
 interface HeroCardSpec {
@@ -133,7 +134,7 @@ const ORBITAL_CARD_VARIANTS = {
 }
 
 export function Interactive3DHeroStage() {
-  const prefersReducedMotion = useReducedMotion()
+  const prefersReducedMotion = useHydratedReducedMotion()
   const stageRef = useRef<HTMLDivElement>(null)
   const [[activeIndex, direction], setCardState] = useState<[number, number]>([0, 1])
   const [isFlipped, setIsFlipped] = useState(false)
