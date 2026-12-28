@@ -29,6 +29,7 @@ import {
   X,
 } from 'lucide-react'
 import { AppleGlobalNav } from '@/components/layout/AppleGlobalNav'
+import { BentoGrid } from '@/components/layout/BentoGrid'
 import { Interactive3DHeroStage } from '@/components/spatial/Interactive3DHeroStage'
 import { InteractiveTiltCard } from '@/components/spatial/InteractiveTiltCard'
 import { SFSymbol, type SFSymbolEffect } from '@/components/ui/SFSymbol'
@@ -582,6 +583,9 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* Bento feature grid — Apple.com asymmetric tile rhythm */}
+      <BentoGrid />
 
       {/* Quick Links Pill Row (Apple Store Style) */}
       <section className="max-w-7xl mx-auto px-4 sm:px-8 pt-4 pb-8 space-y-3">
