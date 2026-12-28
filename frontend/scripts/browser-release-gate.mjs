@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * SmartCard AI — Genuine 160-Case Cross-Device Browser Release Gate
+ * SmartCard AI — Genuine 168-Case Cross-Device Browser Release Gate
  * 4 Viewports (Desktop 1440x900, Tablet 768x1024, Mobile 390x844, Compact Mobile 375x667)
- * x 2 Themes (light, dark) x 20 Core Routes = 160 cases.
+ * x 2 Themes (light, dark) x 21 Core Routes = 168 cases.
  *
  * Includes Automatic Overlap Detection via getBoundingClientRect(), computed visibility,
  * and document.elementsFromPoint() hit-testing to catch obscured interactive controls.
@@ -40,6 +40,7 @@ const ROUTES = [
   '/price-intel',
   '/records-safety',
   '/trust',
+  '/ecosystem',
   '/learn',
   '/ai-agents',
   '/settings',

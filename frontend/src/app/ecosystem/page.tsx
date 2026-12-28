@@ -354,6 +354,7 @@ export default function EcosystemInnovationsPage() {
                   layoutId="eco-graph-filter"
                   ariaLabel="Filter graph entity types"
                   size="sm"
+                  wrap
                   value={nodeTypeFilter}
                   onChange={(val) => {
                     setNodeTypeFilter(val)

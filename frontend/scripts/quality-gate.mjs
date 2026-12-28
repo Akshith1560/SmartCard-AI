@@ -136,9 +136,9 @@ const browserGatePath = path.join(frontendDir, 'scripts/browser-release-gate.mjs
 const browserGateText = fs.existsSync(browserGatePath) ? fs.readFileSync(browserGatePath, 'utf8') : ''
 check(
   'OverlapGate',
-  '160-case Chromium/WebKit browser gate with elementsFromPoint overlap detection',
+  '168-case Chromium/WebKit browser gate with elementsFromPoint overlap detection',
   browserGateText.includes('elementsFromPoint') && browserGateText.includes('getBoundingClientRect'),
-  '4 viewports x 2 themes x 20 routes = 160 cases'
+  '4 viewports x 2 themes x 21 routes = 168 cases'
 )
 
 const secHdrPath = path.join(repoDir, 'backend/app/middleware/security_headers.py')
