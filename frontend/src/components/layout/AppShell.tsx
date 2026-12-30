@@ -381,7 +381,7 @@ export function AppShell({
         aria-label="Mobile navigation"
         className="md:hidden fixed bottom-3 inset-x-2 min-[380px]:inset-x-3 z-40 flex items-center gap-1.5 min-[380px]:gap-2.5 max-w-[460px] mx-auto safe-pb pointer-events-none"
       >
-        <LiquidSurface size="compact" fluid className="smart-spatial-dock rounded-full p-1 grid grid-cols-4 flex-1 min-w-0 pointer-events-auto">
+        <div className="smart-spatial-dock rounded-full p-1 grid grid-cols-4 flex-1 min-w-0 pointer-events-auto">
           {MOBILE_TABS.map((tab) => {
             const active = pathname === tab.href || pathname.startsWith(`${tab.href}/`)
             return (
@@ -396,28 +396,28 @@ export function AppShell({
                     : 'text-[rgb(var(--text-secondary))] hover:text-[rgb(var(--text-primary))]'
                 )}
               >
-                {active && <motion.span aria-hidden="true" layoutId="smart-dock-selection" transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 440, damping: 34 }} className="smart-dock-selection absolute inset-0 -z-10 rounded-full liquid-segment-indicator" />}
+                {active && <span aria-hidden="true" className="smart-dock-selection absolute inset-0 -z-10 rounded-full" />}
                 <SmartSymbol name={tab.symbol} active={active} mode={active ? 'gradient' : 'hierarchical'} className="smart-dock-symbol w-[22px] h-[22px] shrink-0" />
                 <span className="relative truncate max-w-full">{tab.label}</span>
               </Link>
             )
           })}
-        </LiquidSurface>
-        <LiquidSurface as="button" type="button" size="compact" fluid
+        </div>
+        <button type="button"
           onClick={() => setQuickJumpOpen(true)}
           aria-label="Quick search"
           className="smart-spatial-dock w-11 h-11 min-[380px]:w-12 min-[380px]:h-12 rounded-full flex items-center justify-center text-[rgb(var(--text-primary))] shadow-card focus-ring shrink-0 pointer-events-auto"
         >
           <SmartSymbol name="search" mode="hierarchical" className="w-[21px] h-[21px]" />
-        </LiquidSurface>
-        <LiquidSurface as="button" type="button" size="compact" fluid
+        </button>
+        <button type="button"
           onClick={() => setMobileMoreOpen(true)}
           aria-label="All workspaces"
           aria-expanded={mobileMoreOpen}
           className="smart-spatial-dock w-11 h-11 min-[380px]:w-12 min-[380px]:h-12 rounded-full flex items-center justify-center text-[rgb(var(--text-primary))] shadow-card focus-ring shrink-0 pointer-events-auto"
         >
           <SmartSymbol name="workspaces" mode="hierarchical" className="w-[21px] h-[21px]" />
-        </LiquidSurface>
+        </button>
       </nav>
 
       {/* Spotlight-style Quick Jump Sheet */}

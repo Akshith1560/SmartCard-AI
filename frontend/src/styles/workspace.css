@@ -604,33 +604,46 @@ html[data-theme-reveal]::view-transition-new(root) {
   mix-blend-mode: normal;
 }
 html[data-theme-reveal]::view-transition-new(root) {
-  animation: theme-reveal 420ms cubic-bezier(.22,.65,.25,1) both;
+  animation: theme-reveal 520ms linear both;
 }
 @keyframes theme-reveal {
   from { clip-path: circle(0 at var(--reveal-origin)); }
   to { clip-path: circle(var(--reveal-radius) at var(--reveal-origin)); }
 }
 @media (pointer: coarse) {
-  html[data-theme-reveal]::view-transition-new(root) { animation-duration: 300ms; }
+  html[data-theme-reveal]::view-transition-new(root) { animation-duration: 460ms; }
 }
 
-/* Smoked lens dock. Static highlights keep the scroll surface cheap. */
-@media (max-width: 767px) and (forced-colors: none) and (prefers-contrast: no-preference) {
-  html:not(.reduced-transparency):not(.high-contrast) .smart-spatial-dock.liquid-surface {
-    --text-primary: 246 249 255;
-    --text-secondary: 208 219 236;
-    --accent-primary: 151 211 255;
-    background: linear-gradient(164deg, #374457 0%, #1d2533 46%, #101722 100%);
-    border: 1px solid #748195;
-    box-shadow: inset 0 1px 1px #ffffff50, inset 0 -2px 5px #080d19, 0 4px 12px #0b142630;
-    color: #f6f9ff;
+/* A fixed, opaque layer avoids sampling the scrolling page on every frame. */
+@media (max-width: 767px) {
+  nav:has(> .smart-spatial-dock) {
+    transform: translateZ(0);
+    isolation: isolate;
+    touch-action: manipulation;
+  }
+  html .smart-spatial-dock {
+    background: linear-gradient(164deg,#fff,#e6eef9);
+    color: rgb(var(--text-primary));
+    border: 1px solid rgb(var(--separator) / .45);
+    box-shadow: inset 0 1px 1px #ffffff50, 0 3px 9px #0b14261a;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
-  .smart-spatial-dock .smart-dock-selection {
-    background: linear-gradient(155deg,#526781,#293d58);
-    box-shadow: inset 0 1px 2px #ffffff80, inset 0 -1px #9cc8ff70;
+  html.dark .smart-spatial-dock {
+    background: linear-gradient(164deg,#374457,#1d2533 46%,#101722);
   }
-  .smart-spatial-dock a:active { background-color: #b5dbff29; }
-  .smart-spatial-dock a:focus-visible { outline: 2px solid #ade0ff; outline-offset: -3px; }
+  .smart-spatial-dock .smart-dock-selection {
+    background: #cfe4ff;
+    box-shadow: none;
+  }
+  .dark .smart-spatial-dock .smart-dock-selection { background: #293d58; }
+  .smart-spatial-dock a[aria-current] { color: #064996; }
+  .dark .smart-spatial-dock a[aria-current] { color: #b9deff; }
+  .smart-spatial-dock :is(a,span,svg,path,g) {
+    transition: none !important;
+    animation: none !important;
+    filter: none !important;
+  }
+  .smart-spatial-dock a:active { background-color: #589dee33; }
+  .smart-spatial-dock a:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
 }
