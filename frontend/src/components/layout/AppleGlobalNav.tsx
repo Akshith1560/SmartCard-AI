@@ -249,6 +249,8 @@ export function AppleGlobalNav({
   const pathname = usePathname()
   const router = useRouter()
   const signedIn = useAuthStore((state) => state.isAuthenticated)
+  const [accountUnavailable, setAccountUnavailable] = useState(false)
+  const checkingAccount = useRef(false)
   const accountHref = signedIn ? '/profile' : '/auth'
 
   // A reload can leave the first tap ahead of the session check.
@@ -256,10 +258,20 @@ export function AppleGlobalNav({
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
     if (signedIn || !getStoredToken()) return
     event.preventDefault()
+    if (checkingAccount.current) return
     const link = event.currentTarget
-    await useAuthStore.getState().initialize()
-    if (!link.isConnected) return
-    router.push(useAuthStore.getState().isAuthenticated ? '/profile' : '/auth')
+    const origin = window.location.href
+    checkingAccount.current = true
+    setAccountUnavailable(false)
+    try {
+      await useAuthStore.getState().initialize()
+      if (!link.isConnected || window.location.href !== origin) return
+      if (useAuthStore.getState().isAuthenticated) router.push('/profile')
+      else if (!getStoredToken()) router.push('/auth')
+      else setAccountUnavailable(true)
+    } finally {
+      checkingAccount.current = false
+    }
   }
   const { resolvedTheme, setTheme } = useTheme()
   const reduceMotion = useHydratedReducedMotion()
@@ -357,6 +369,12 @@ export function AppleGlobalNav({
 
   return (
     <>
+      {accountUnavailable && !signedIn && (
+        <div role="status" className="fixed inset-x-4 top-16 z-[100] mx-auto flex max-w-sm items-center gap-3 rounded-xl bg-[rgb(var(--bg-surface))] p-4 text-sm text-[rgb(var(--text-primary))] shadow-lg">
+          <span>Couldn’t verify your session. Check your connection and tap Account again.</span>
+          <button type="button" className="min-h-11 px-2 focus-ring" onClick={() => setAccountUnavailable(false)}>Dismiss</button>
+        </div>
+      )}
       {/* Apple.com-exact Mobile Global Top Bar (Phones Only: md:hidden) */}
       <header className="md:hidden sticky top-0 inset-x-0 z-50 h-12 px-4 flex items-center justify-between bg-[rgb(var(--bg-canvas))] border-b border-black/[0.06] dark:border-white/[0.08]">
         <Link href="/" className="flex items-center gap-2 focus-ring rounded-lg py-1">
