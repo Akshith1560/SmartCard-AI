@@ -38,6 +38,7 @@ const nextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   env: {
+    NEXT_PUBLIC_HOSTED_BUILD: process.env.VERCEL_ENV === 'production' ? '1' : '0',
     NEXT_PUBLIC_GIT_SHA: resolveGitSha(),
     NEXT_PUBLIC_APP_VERSION: process.env.NEXT_PUBLIC_APP_VERSION || pkg.version || 'dev',
   },
