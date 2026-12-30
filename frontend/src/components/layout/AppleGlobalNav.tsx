@@ -2,8 +2,11 @@
 
 import React, { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
+import { getStoredToken } from '@/lib/api/client'
+import { useAuthStore } from '@/lib/stores/authStore'
 import { useTheme } from 'next-themes'
+import { revealTheme } from '@/lib/themeReveal'
 import { useHydratedReducedMotion } from '@/lib/useHydratedReducedMotion'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
@@ -244,6 +247,20 @@ export function AppleGlobalNav({
   mobileTitle?: string
 }) {
   const pathname = usePathname()
+  const router = useRouter()
+  const signedIn = useAuthStore((state) => state.isAuthenticated)
+  const accountHref = signedIn ? '/profile' : '/auth'
+
+  // A reload can leave the first tap ahead of the session check.
+  const openAccount = async (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    if (signedIn || !getStoredToken()) return
+    event.preventDefault()
+    const link = event.currentTarget
+    await useAuthStore.getState().initialize()
+    if (!link.isConnected) return
+    router.push(useAuthStore.getState().isAuthenticated ? '/profile' : '/auth')
+  }
   const { resolvedTheme, setTheme } = useTheme()
   const reduceMotion = useHydratedReducedMotion()
   const [mounted, setMounted] = useState(false)
@@ -277,6 +294,13 @@ export function AppleGlobalNav({
 
   useEffect(() => {
     setMounted(true)
+    const restore = () => { void useAuthStore.getState().initialize() }
+    restore()
+    const syncSession = (event: StorageEvent) => {
+      if (event.key === null || event.key === 'smartcard_access_token') restore()
+    }
+    window.addEventListener('storage', syncSession)
+    return () => window.removeEventListener('storage', syncSession)
   }, [])
 
   // Close curtain on route navigation or Escape key
@@ -334,7 +358,7 @@ export function AppleGlobalNav({
   return (
     <>
       {/* Apple.com-exact Mobile Global Top Bar (Phones Only: md:hidden) */}
-      <header className="md:hidden sticky top-0 inset-x-0 z-50 h-12 px-4 flex items-center justify-between bg-white/88 dark:bg-[#0b0f1c]/88 backdrop-blur-2xl border-b border-black/[0.06] dark:border-white/[0.08]">
+      <header className="md:hidden sticky top-0 inset-x-0 z-50 h-12 px-4 flex items-center justify-between bg-[rgb(var(--bg-canvas))] border-b border-black/[0.06] dark:border-white/[0.08]">
         <Link href="/" className="flex items-center gap-2 focus-ring rounded-lg py-1">
           <span className="w-6 h-6 rounded-[7px] gradient-primary flex items-center justify-center text-white shadow-sm">
             <SFSymbol icon={Sparkles} scale="small" effect="bounce" />
@@ -359,13 +383,14 @@ export function AppleGlobalNav({
           <button
             type="button"
             aria-label="Toggle appearance"
-            onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
+            onClick={(event) => revealTheme(event.currentTarget, () => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark'))}
             className="w-10 h-10 rounded-full inline-flex items-center justify-center text-[rgb(var(--text-primary))] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] focus-ring"
           >
             <SFSymbol icon={Moon} replaceIcon={Sun} replaced={mounted && resolvedTheme === 'dark'} scale="small" effect="rotate" />
           </button>
           <Link
-            href="/auth"
+            href={accountHref}
+            onClick={openAccount}
             aria-label="Account"
             className="w-10 h-10 rounded-full inline-flex items-center justify-center text-[rgb(var(--text-primary))] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] focus-ring"
           >
@@ -633,7 +658,7 @@ export function AppleGlobalNav({
               <button
                 type="button"
                 aria-label="Toggle appearance"
-                onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
+                onClick={(event) => revealTheme(event.currentTarget, () => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark'))}
                 className="w-8 h-8 rounded-full hover:bg-black/[0.06] dark:hover:bg-white/[0.10] inline-flex items-center justify-center text-[rgb(var(--text-secondary))] hover:text-[rgb(var(--text-primary))] transition-colors focus-ring cursor-pointer"
               >
                 <SFSymbol icon={Moon} replaceIcon={Sun} replaced={mounted && resolvedTheme === 'dark'} scale="small" effect="rotate" />
@@ -647,7 +672,8 @@ export function AppleGlobalNav({
                 </Link>
               ) : (
                 <Link
-                  href="/auth"
+                  href={accountHref}
+                  onClick={openAccount}
                   aria-label="Account"
                   className="w-8 h-8 rounded-full hover:bg-black/[0.06] dark:hover:bg-white/[0.10] inline-flex items-center justify-center text-[rgb(var(--text-secondary))] hover:text-[rgb(var(--text-primary))] transition-colors focus-ring"
                 >

@@ -578,3 +578,38 @@ html.dark.high-contrast .apple-glass-header-rim {
 @media (prefers-reduced-motion: reduce) {
   .smart-aurora-pulse { animation: none; }
 }
+
+/* Keep fixed navigation inexpensive to composite as content scrolls underneath. */
+@media (pointer: coarse) and (hover: none) {
+  html :is(.liquid-surface, .liquid-segment-indicator, .lg-range-thumb, .smart-spatial-dock, [class*="backdrop-blur"]) {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  html .liquid-surface[data-size], html .smart-spatial-dock {
+    background-color: rgb(var(--bg-surface) / .98);
+  }
+  html :is(.smart-continuous-lens, .smart-spatial-header)::after,
+  html .smart-aurora-pulse {
+    animation: none !important;
+  }
+}
+
+/* Only the incoming viewport is clipped. The old snapshot stays still. */
+html[data-theme-reveal] *, html[data-theme-reveal] {
+  transition: none !important;
+}
+html[data-theme-reveal]::view-transition-old(root),
+html[data-theme-reveal]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html[data-theme-reveal]::view-transition-new(root) {
+  animation: theme-reveal 420ms cubic-bezier(.22,.65,.25,1) both;
+}
+@keyframes theme-reveal {
+  from { clip-path: circle(0 at var(--reveal-origin)); }
+  to { clip-path: circle(var(--reveal-radius) at var(--reveal-origin)); }
+}
+@media (pointer: coarse) {
+  html[data-theme-reveal]::view-transition-new(root) { animation-duration: 300ms; }
+}

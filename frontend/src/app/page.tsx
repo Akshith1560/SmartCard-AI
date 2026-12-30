@@ -344,24 +344,27 @@ function CarouselShelf({
   const scrollBy = (dir: -1 | 1) => {
     const el = scroller.current
     if (!el) return
-    const amount = Math.max(320, Math.round(el.clientWidth * 0.72))
-    el.scrollBy({ left: dir * amount, behavior: 'smooth' })
+    const [first, second] = Array.from(el.children)
+    if (!second) return
+    const step = second.getBoundingClientRect().left - first.getBoundingClientRect().left
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    el.scrollBy({ left: dir * step, behavior: reduced ? 'instant' : 'smooth' })
   }
 
   return (
     <section aria-labelledby={id} className="max-w-7xl mx-auto px-4 sm:px-8 py-6 sm:py-8">
-      <div className="flex items-end justify-between gap-4 mb-5">
-        <h2 id={id} className="text-2xl sm:text-[28px] font-semibold tracking-[-0.028em] leading-tight">
-          <span className="font-semibold text-[#1d1d1f] dark:text-white">
-            {headingLead}
-          </span>{' '}
-          <span className="font-medium text-[#6e6e73] dark:text-[rgb(var(--text-secondary))]">{headingRest}</span>
+      <div className="mb-5 text-left">
+        <h2 id={id} className="text-2xl font-semibold leading-tight tracking-[-0.028em] sm:text-[28px]">
+          {headingLead}
         </h2>
+        <p className="mt-1 text-base leading-snug text-[rgb(var(--text-secondary))] sm:text-lg">
+          {headingRest}
+        </p>
       </div>
 
       <div
         ref={scroller}
-        className="flex gap-4 sm:gap-5 overflow-x-auto no-scrollbar snap-x snap-mandatory pb-3 -mx-4 px-4 sm:mx-0 sm:px-0"
+        className="grid grid-flow-col auto-cols-[100%] gap-4 overflow-x-auto no-scrollbar snap-x snap-mandatory pb-3 sm:gap-5 sm:auto-cols-[calc((100%_-_1.25rem)/2)] lg:auto-cols-[calc((100%_-_2.5rem)/3)] xl:auto-cols-[calc((100%_-_3.75rem)/4)] [&>*]:min-w-0 [&>*]:snap-start"
       >
         {children}
       </div>
@@ -491,7 +494,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="bg-white py-8 sm:py-12" aria-label="Featured payment cards">
+      <section className="bg-[rgb(var(--bg-canvas))] text-[rgb(var(--text-primary))] py-8 sm:py-12" aria-label="Featured payment cards">
       {/* Featured cards: issuer terms, fees and rewards at a glance. */}
       <CarouselShelf
         id="shelf-cards"
@@ -501,11 +504,11 @@ export default function HomePage() {
         {CATALOG_CARDS.slice(0, 8).map((card) => (
           <InteractiveTiltCard
             key={card.id}
-            className="snap-start rounded-[26px]"
+            className="h-full rounded-[26px]"
             glareColor="rgba(125, 211, 252, 0.24)"
           >
           <div
-            className="w-[80vw] max-w-[290px] sm:w-[300px] sm:max-w-none rounded-[26px] p-5 bg-[rgb(var(--bg-surface))] hairline-border data-card flex flex-col justify-between gap-4 shadow-card"
+            className="w-full h-full rounded-[26px] p-5 bg-[rgb(var(--bg-surface))] hairline-border data-card flex flex-col justify-between gap-4 shadow-card"
           >
             <div className="space-y-3">
               {/* Metallic Card Swatch Preview */}
@@ -533,7 +536,7 @@ export default function HomePage() {
               </div>
 
               <div>
-                <h3 className="text-base font-semibold tracking-tight line-clamp-1">{card.name}</h3>
+                <h3 className="text-base font-semibold tracking-tight break-words">{card.name}</h3>
                 <p className="text-xs text-[rgb(var(--text-secondary))] mt-1 line-clamp-2">
                   {card.benefits}
                 </p>
@@ -542,7 +545,7 @@ export default function HomePage() {
 
             <div className="pt-3 border-t border-[rgb(var(--separator)/var(--separator-alpha))] flex items-center justify-between gap-2">
               <div className="min-w-0">
-                <p className="text-xs font-semibold truncate">{card.fee}</p>
+                <p className="text-xs font-semibold break-words">{card.fee}</p>
                 <a
                   href={card.terms}
                   target="_blank"

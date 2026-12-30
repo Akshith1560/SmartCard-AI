@@ -15,7 +15,7 @@ export interface SegmentOption<T extends string> {
 interface SegmentedControlProps<T extends string> {
   options: SegmentOption<T>[]
   value: T
-  onChange: (val: T) => void
+  onChange: (val: T, button?: HTMLButtonElement) => void
   layoutId?: string
   size?: 'sm' | 'md'
   className?: string
@@ -209,7 +209,7 @@ export function SegmentedControl<T extends string>({
           else if (e.key === 'End') n = options.length - 1
           if (n >= 0) {
             e.preventDefault()
-            onChange(options[n].value)
+            onChange(options[n].value, buttons.current.get(options[n].value))
             buttons.current.get(options[n].value)?.focus()
           }
         }}
@@ -287,7 +287,7 @@ export function SegmentedControl<T extends string>({
                   suppressClick.current = true
                   const target = measure(d.target)
                   if (target) setGeometry(target)
-                  if (d.target !== value) onChange(d.target)
+                  if (d.target !== value) onChange(d.target, buttons.current.get(d.target))
                 }
                 resetDrag()
               }}
@@ -300,7 +300,7 @@ export function SegmentedControl<T extends string>({
                 }
                 if (opt.value !== value) {
                   triggerGlide()
-                  onChange(opt.value)
+                  onChange(opt.value, e.currentTarget)
                 }
               }}
               className={cn(

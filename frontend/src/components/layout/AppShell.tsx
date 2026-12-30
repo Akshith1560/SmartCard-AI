@@ -3,7 +3,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { useTheme } from 'next-themes'
 import { useHydratedReducedMotion } from '@/lib/useHydratedReducedMotion'
 import { AnimatePresence, animate, motion, useMotionValue } from 'framer-motion'
 import {
@@ -106,10 +105,9 @@ export function AppShell({
 }) {
   const pathname = usePathname()
   const router = useRouter()
-  const { resolvedTheme, setTheme } = useTheme()
   const reduceMotion = useHydratedReducedMotion()
   const ambientLight = React.useRef<HTMLDivElement>(null)
-  const { user, isDemoMode, initialize, enterDemoMode, logout } = useAuthStore()
+  const { user, isDemoMode, enterDemoMode, logout } = useAuthStore()
   const [voiceActive, setVoiceActive] = useState(false)
   const [quickJumpOpen, setQuickJumpOpen] = useState(false)
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false)
@@ -145,20 +143,6 @@ export function AppShell({
     return () => { animation.stop(); nav.removeEventListener('scroll', save) }
   }, [pathname, reduceMotion, sidebarY])
 
-
-  useEffect(() => {
-    const resample = () => window.dispatchEvent(new Event('liquid-surface-resample'))
-    const frame = window.requestAnimationFrame(() => window.requestAnimationFrame(resample))
-    const timeout = window.setTimeout(resample, 380)
-    return () => {
-      window.cancelAnimationFrame(frame)
-      window.clearTimeout(timeout)
-    }
-  }, [resolvedTheme])
-
-  useEffect(() => {
-    initialize()
-  }, [initialize])
 
   // Auto-dismiss mobile drawer & spotlight sheet on route change
   useEffect(() => {

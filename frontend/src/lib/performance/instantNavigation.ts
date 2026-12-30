@@ -57,6 +57,8 @@ function normalizeInternalHref(anchor: HTMLAnchorElement | null): string | null 
  */
 export function startInstantNavigationEngine(router: AppRouterInstance, currentPath: string): () => void {
   if (typeof window === 'undefined') return () => {}
+  // Touching a link to scroll shouldn't start extra route downloads.
+  if (window.matchMedia?.('(hover: none) and (pointer: coarse)').matches) return () => {}
   const idleBudget = resolveIdlePrefetchBudget()
   sessionPrefetched.add(currentPath)
 
