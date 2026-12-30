@@ -72,7 +72,7 @@ function MobileDock({ actions }: { actions: Actions | null }) {
                 startTransition(() => router.push(tab.href))
               }}
               className={cn(
-                'smart-dock-tab relative isolate flex flex-col items-center justify-center gap-0.5 min-h-[48px] px-1 text-[10px] font-medium rounded-full focus-ring min-w-0',
+                'smart-dock-tab relative isolate flex flex-col items-center justify-center gap-0.5 min-h-[48px] text-[10px] tracking-tight font-medium rounded-full focus-ring min-w-0',
                 active
                   ? 'text-primary-600 dark:text-primary-400 font-semibold'
                   : 'text-[rgb(var(--text-secondary))] hover:text-[rgb(var(--text-primary))]',
@@ -85,7 +85,7 @@ function MobileDock({ actions }: { actions: Actions | null }) {
                 />
               )}
               <Icon aria-hidden="true" size={21} />
-              <span className="relative truncate max-w-full">{tab.label}</span>
+              <span className="relative max-w-full whitespace-normal text-center leading-[11px]">{tab.label}</span>
             </Link>
           )
         })}
