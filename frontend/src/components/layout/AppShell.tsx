@@ -47,7 +47,7 @@ import { SmartCardFooter } from '@/components/layout/SmartCardFooter'
 import { LiveActivityCapsule } from '@/components/layout/LiveActivityCapsule'
 import { LiquidSurface } from '@/components/ui/LiquidSurface'
 import { SFSymbol } from '@/components/ui/SFSymbol'
-import { SmartSymbol, type SmartSymbolName } from '@/components/ui/SmartSymbol'
+import { useDockActions } from './MobileDock'
 
 interface NavItem {
   href: string
@@ -85,13 +85,6 @@ const SECTIONS: NavItem['section'][] = [
   'AI & Ecosystem',
 ]
 
-const MOBILE_TABS: { href: string; label: string; symbol: SmartSymbolName }[] = [
-  { href: '/dashboard', label: 'Home', symbol: 'home' },
-  { href: '/analyse', label: 'Smart Pay', symbol: 'intelligence' },
-  { href: '/wallet', label: 'Wallet', symbol: 'wallet' },
-  { href: '/offers', label: 'Offers', symbol: 'offers' },
-]
-
 export function AppShell({
   title,
   subtitle,
@@ -111,6 +104,7 @@ export function AppShell({
   const [voiceActive, setVoiceActive] = useState(false)
   const [quickJumpOpen, setQuickJumpOpen] = useState(false)
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false)
+  useDockActions(setQuickJumpOpen, setMobileMoreOpen, mobileMoreOpen)
   const [searchQuery, setSearchQuery] = useState('')
 
   // AppShell is mounted by individual routes. Preserve the previous selection
@@ -375,50 +369,6 @@ export function AppShell({
         <SmartCardFooter />
       </div>
       </div>
-
-      {/* Apple iOS 26 Liquid Glass Floating Mobile Dock + Detached Orb */}
-      <nav
-        aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-3 inset-x-2 min-[380px]:inset-x-3 z-40 flex items-center gap-1.5 min-[380px]:gap-2.5 max-w-[460px] mx-auto safe-pb pointer-events-none"
-      >
-        <div className="smart-spatial-dock rounded-full p-1 grid grid-cols-4 flex-1 min-w-0 pointer-events-auto">
-          {MOBILE_TABS.map((tab) => {
-            const active = pathname === tab.href || pathname.startsWith(`${tab.href}/`)
-            return (
-              <Link
-                key={tab.href}
-                href={tab.href}
-                aria-current={active ? 'page' : undefined}
-                className={cn(
-                  'smart-dock-tab relative isolate flex flex-col items-center justify-center gap-0.5 min-h-[48px] px-1 text-[10px] font-medium rounded-full focus-ring min-w-0',
-                  active
-                    ? 'text-primary-600 dark:text-primary-400 font-semibold'
-                    : 'text-[rgb(var(--text-secondary))] hover:text-[rgb(var(--text-primary))]'
-                )}
-              >
-                {active && <span aria-hidden="true" className="smart-dock-selection absolute inset-0 -z-10 rounded-full" />}
-                <SmartSymbol name={tab.symbol} active={active} mode={active ? 'gradient' : 'hierarchical'} className="smart-dock-symbol w-[22px] h-[22px] shrink-0" />
-                <span className="relative truncate max-w-full">{tab.label}</span>
-              </Link>
-            )
-          })}
-        </div>
-        <button type="button"
-          onClick={() => setQuickJumpOpen(true)}
-          aria-label="Quick search"
-          className="smart-spatial-dock w-11 h-11 min-[380px]:w-12 min-[380px]:h-12 rounded-full flex items-center justify-center text-[rgb(var(--text-primary))] shadow-card focus-ring shrink-0 pointer-events-auto"
-        >
-          <SmartSymbol name="search" mode="hierarchical" className="w-[21px] h-[21px]" />
-        </button>
-        <button type="button"
-          onClick={() => setMobileMoreOpen(true)}
-          aria-label="All workspaces"
-          aria-expanded={mobileMoreOpen}
-          className="smart-spatial-dock w-11 h-11 min-[380px]:w-12 min-[380px]:h-12 rounded-full flex items-center justify-center text-[rgb(var(--text-primary))] shadow-card focus-ring shrink-0 pointer-events-auto"
-        >
-          <SmartSymbol name="workspaces" mode="hierarchical" className="w-[21px] h-[21px]" />
-        </button>
-      </nav>
 
       {/* Spotlight-style Quick Jump Sheet */}
       <Sheet

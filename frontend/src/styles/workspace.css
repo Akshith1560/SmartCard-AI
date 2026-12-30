@@ -616,7 +616,7 @@ html[data-theme-reveal]::view-transition-new(root) {
 
 /* A fixed, opaque layer avoids sampling the scrolling page on every frame. */
 @media (max-width: 767px) {
-  nav:has(> .smart-spatial-dock) {
+  [data-mobile-dock] {
     transform: translateZ(0);
     isolation: isolate;
     touch-action: manipulation;
@@ -637,8 +637,8 @@ html[data-theme-reveal]::view-transition-new(root) {
     box-shadow: none;
   }
   .dark .smart-spatial-dock .smart-dock-selection { background: #293d58; }
-  .smart-spatial-dock a[aria-current] { color: #064996; }
-  .dark .smart-spatial-dock a[aria-current] { color: #b9deff; }
+  .smart-spatial-dock a[data-selected="true"] { color: #064996; }
+  .dark .smart-spatial-dock a[data-selected="true"] { color: #b9deff; }
   .smart-spatial-dock :is(a,span,svg,path,g) {
     transition: none !important;
     animation: none !important;

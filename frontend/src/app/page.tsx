@@ -692,32 +692,6 @@ export default function HomePage() {
         </div>
       </footer>
 
-      {/* Phone-Only Bottom Liquid Glass Dynamic Island for Store Home */}
-      <nav
-        aria-label="Mobile home navigation"
-        className="md:hidden fixed bottom-3 inset-x-3 z-40 max-w-[440px] mx-auto safe-pb"
-      >
-        <div className="smart-spatial-dock rounded-full p-1.5 grid grid-cols-4 items-center text-center shadow-card">
-          {[
-            { href: '/dashboard', label: 'Home', icon: Sparkles },
-            { href: '/analyse', label: 'Smart Pay', icon: Calculator },
-            { href: '/wallet', label: 'Wallet', icon: Wallet },
-            { href: '/offers', label: 'Offers', icon: Tag },
-          ].map((item) => {
-            const NavIcon = item.icon
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className="flex flex-col items-center justify-center gap-0.5 min-h-[44px] rounded-full text-[10px] font-semibold text-[rgb(var(--text-primary))] hover:bg-black/[0.06] dark:hover:bg-white/[0.10]"
-              >
-                <NavIcon className="w-[18px] h-[18px]" aria-hidden="true" />
-                <span>{item.label}</span>
-              </Link>
-            )
-          })}
-        </div>
-      </nav>
     </div>
   )
 }
