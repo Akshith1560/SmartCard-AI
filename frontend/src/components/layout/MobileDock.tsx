@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useContext, useLayoutEffect, useState, useTransition, type ReactNode } from 'react'
+import { createContext, useContext, useLayoutEffect, useState, useTransition, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { Home, Calculator, Wallet, Tag, LayoutGrid, Search } from 'lucide-react'
@@ -15,14 +15,15 @@ const MOBILE_TABS = [
 
 type Toggle = (open: boolean) => void
 type Actions = { search: Toggle; more: Toggle; expanded: boolean }
-const Register = createContext<(actions: Actions | null) => void>(() => {})
+const Register = createContext<Dispatch<SetStateAction<Actions | null>>>(() => {})
 
 // Only mounted workspaces supply sheet handlers. Auth and error routes have no dock.
 export function useDockActions(search: Toggle, more: Toggle, expanded: boolean) {
   const register = useContext(Register)
   useLayoutEffect(() => {
-    register({ search, more, expanded })
-    return () => register(null)
+    const entry: Actions = { search, more, expanded }
+    register(entry)
+    return () => register((prev) => (prev === entry ? null : prev))
   }, [register, search, more, expanded])
 }
 
