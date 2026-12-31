@@ -579,21 +579,6 @@ html.dark.high-contrast .apple-glass-header-rim {
   .smart-aurora-pulse { animation: none; }
 }
 
-/* Keep fixed navigation inexpensive to composite as content scrolls underneath. */
-@media (pointer: coarse) and (hover: none) {
-  html :is(.liquid-surface, .liquid-segment-indicator, .lg-range-thumb, .smart-spatial-dock, [class*="backdrop-blur"]) {
-    -webkit-backdrop-filter: none !important;
-    backdrop-filter: none !important;
-  }
-  html .liquid-surface[data-size], html .smart-spatial-dock {
-    background-color: rgb(var(--bg-surface) / .98);
-  }
-  html :is(.smart-continuous-lens, .smart-spatial-header)::after,
-  html .smart-aurora-pulse {
-    animation: none !important;
-  }
-}
-
 /* Only the incoming viewport is clipped. The old snapshot stays still. */
 html[data-theme-reveal] *, html[data-theme-reveal] {
   transition: none !important;
@@ -614,7 +599,7 @@ html[data-theme-reveal]::view-transition-new(root) {
   html[data-theme-reveal]::view-transition-new(root) { animation-duration: 460ms; }
 }
 
-/* A fixed, opaque layer avoids sampling the scrolling page on every frame. */
+/* The filter map is calculated at mount and resize. Only the shell samples the backdrop. */
 @media (max-width: 767px) {
   [data-mobile-dock] {
     transform: translateZ(0);
@@ -622,21 +607,22 @@ html[data-theme-reveal]::view-transition-new(root) {
     touch-action: manipulation;
   }
   html .smart-spatial-dock {
-    background: linear-gradient(164deg,#fff,#e6eef9);
+    background: linear-gradient(155deg, rgb(255 255 255 / .82), rgb(230 241 255 / .59) 60%, rgb(252 254 255 / .73));
     color: rgb(var(--text-primary));
     border: 1px solid rgb(var(--separator) / .45);
-    box-shadow: inset 0 1px 1px #ffffff50, 0 3px 9px #0b14261a;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
+    box-shadow: inset 0 1px 1px #ffffffda, inset 0 -1px 1px #ffffff80, 0 6px 18px #0b142622;
+    -webkit-backdrop-filter: blur(14px) saturate(1.65);
+    backdrop-filter: blur(14px) saturate(1.65);
   }
   html.dark .smart-spatial-dock {
-    background: linear-gradient(164deg,#374457,#1d2533 46%,#101722);
+    background: linear-gradient(164deg, rgb(70 86 109 / .76), rgb(25 33 47 / .69) 46%, rgb(15 23 36 / .82));
+    box-shadow: inset 0 1px 1px #ffffff73, inset 0 -1px 1px #cce4ff38, 0 6px 18px #0004;
   }
   .smart-spatial-dock .smart-dock-selection {
-    background: #cfe4ff;
-    box-shadow: none;
+    background: linear-gradient(160deg,#e3f4ffdd,#b5d5ff99);
+    box-shadow: inset 0 1px 1px #fff9, 0 1px 3px #17428029;
   }
-  .dark .smart-spatial-dock .smart-dock-selection { background: #293d58; }
+  .dark .smart-spatial-dock .smart-dock-selection { background: linear-gradient(160deg,#50759b99,#1c3558dd); }
   .smart-spatial-dock a[data-selected="true"] { color: #064996; }
   .dark .smart-spatial-dock a[data-selected="true"] { color: #b9deff; }
   .smart-spatial-dock :is(a,span,svg,path,g) {
@@ -646,4 +632,17 @@ html[data-theme-reveal]::view-transition-new(root) {
   }
   .smart-spatial-dock a:active { background-color: #589dee33; }
   .smart-spatial-dock a:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+}
+
+html:is(.high-contrast,.reduced-transparency) [data-mobile-dock] .smart-spatial-dock {
+  background: rgb(var(--bg-surface));
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  html [data-mobile-dock] .smart-spatial-dock {
+    background: rgb(var(--bg-surface));
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
 }

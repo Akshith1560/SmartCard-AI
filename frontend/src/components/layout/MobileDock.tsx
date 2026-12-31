@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { Home, Calculator, Wallet, Tag, LayoutGrid, Search } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useDockGlass } from './useDockGlass'
 
 const MOBILE_TABS = [
   { href: '/dashboard', label: 'Home', icon: Home },
@@ -42,9 +43,11 @@ function MobileDock({ actions }: { actions: Actions | null }) {
   const router = useRouter()
   const [intent, setIntent] = useState('')
   const [pending, startTransition] = useTransition()
+  const dock = useDockGlass(Boolean(actions) || pathname === '/', Boolean(actions))
   if (!actions && pathname !== '/') return null
   return (
     <nav
+      ref={dock}
       aria-label={pathname === '/' ? 'Mobile home navigation' : 'Mobile navigation'}
       aria-busy={pending}
       data-mobile-dock=""
