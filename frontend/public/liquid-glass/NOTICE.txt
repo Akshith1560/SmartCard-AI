@@ -1,0 +1,9 @@
+SmartCard AI optical studio
+
+liquid-glass.js, liquid-glass.d.ts and components.js
+https://liquidglass.dev/lib/ (gentpan/liquidglass, MIT, LICENSE.txt).
+Toast icons from Lucide (LICENSE-lucide.txt).
+webgl.js from @ybouane/liquidglass 1.0.3, dist/index.js without the source map comment
+https://github.com/ybouane/liquidglass (MIT, LICENSE-ybouane.txt).
+
+The preview uses original CSS artwork. No reference wallpapers or tracking scripts are included.

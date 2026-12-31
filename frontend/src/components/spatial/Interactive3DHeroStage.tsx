@@ -157,7 +157,7 @@ export function Interactive3DHeroStage() {
 
   const handlePointerMove = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
-      if (prefersReducedMotion || !stageRef.current) return
+      if (e.pointerType === 'touch' || prefersReducedMotion || !stageRef.current) return
       const rect = stageRef.current.getBoundingClientRect()
       const px = (e.clientX - rect.left) / rect.width
       const py = (e.clientY - rect.top) / rect.height
@@ -197,11 +197,7 @@ export function Interactive3DHeroStage() {
         ref={stageRef}
         onPointerMove={handlePointerMove}
         onPointerLeave={handlePointerLeave}
-        className="relative mx-auto w-full max-w-[540px] overflow-hidden rounded-[22px] border border-white/10 bg-white/[0.035] p-4 text-white shadow-none backdrop-blur-xl sm:p-6"
-        style={{
-          WebkitBackdropFilter: 'blur(24px) saturate(180%)',
-          backdropFilter: 'blur(24px) saturate(180%)',
-        }}
+        className="relative mx-auto w-full max-w-[540px] overflow-hidden rounded-[22px] border hairline-border bg-[rgb(var(--bg-surface))] p-4 text-[rgb(var(--text-primary))] shadow-none sm:p-6"
       >
         {/* Dynamic Multi-Colour Aurora Orbs */}
         <div
@@ -407,11 +403,7 @@ export function Interactive3DHeroStage() {
         {/* Floating Glass Stat Chips with Smooth Animated Swap */}
         <div className="relative z-10 grid grid-cols-2 gap-2 mt-2 mb-4">
           <div
-            className="rounded-[14px] border border-white/10 bg-black/35 px-3 py-2 text-left text-white overflow-hidden"
-            style={{
-              WebkitBackdropFilter: 'blur(12px)',
-              backdropFilter: 'blur(12px)',
-            }}
+            className="rounded-[14px] border hairline-border bg-[rgb(var(--bg-canvas))] px-3 py-2 text-left overflow-hidden"
           >
             <p className="text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--text-tertiary))]">
               Optimised Yield
@@ -427,11 +419,7 @@ export function Interactive3DHeroStage() {
             </motion.p>
           </div>
           <div
-            className="rounded-[14px] border border-white/10 bg-black/35 px-3 py-2 text-left text-white overflow-hidden"
-            style={{
-              WebkitBackdropFilter: 'blur(12px)',
-              backdropFilter: 'blur(12px)',
-            }}
+            className="rounded-[14px] border hairline-border bg-[rgb(var(--bg-canvas))] px-3 py-2 text-left overflow-hidden"
           >
             <p className="text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--text-tertiary))]">
               Fee Intelligence
@@ -461,7 +449,7 @@ export function Interactive3DHeroStage() {
                 className={`inline-flex items-center gap-1.5 px-2.5 min-h-[32px] rounded-full text-[11px] font-semibold transition-all focus-ring ${
                   active
                     ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950 shadow-sm scale-[1.03]'
-                    : 'bg-white/10 text-white/70 hover:bg-white/15 hover:text-white border border-white/10'
+                    : 'bg-[rgb(var(--bg-surface))] text-[rgb(var(--text-secondary))] hover:text-[rgb(var(--text-primary))] hairline-border'
                 }`}
               >
                 <span

@@ -8,6 +8,7 @@ import { LiquidGlassDefinitions } from '@/components/ui/LiquidSurface'
 import { ConnectionStatusBanner } from '@/components/layout/ConnectionStatusBanner'
 import { useSpatialQualityStore } from '@/lib/stores/spatialQualityStore'
 import { startAdaptiveRenderingEngine } from '@/lib/performance/adaptiveRendering'
+import { DockHost } from './MobileDock'
 import { startInstantNavigationEngine } from '@/lib/performance/instantNavigation'
 import { hydrateAccessibilitySurfacePreferences } from '@/lib/liquidGlass'
 
@@ -37,7 +38,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
       <MotionConfig reducedMotion="user">
         <PerformanceEngines />
         <LiquidGlassDefinitions />
-        {children}
+        <DockHost>{children}</DockHost>
         <ConnectionStatusBanner />
       </MotionConfig>
     </NextThemesProvider>

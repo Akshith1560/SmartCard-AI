@@ -117,7 +117,7 @@ export const LiquidSurface = React.forwardRef<HTMLElement, LiquidSurfaceProps>(f
 
   useEffect(() => {
     const node = ref.current
-    if (!node || !tiltLight || opticalMode === 'solid') return
+    if (!node || !tiltLight || opticalMode === 'solid' || window.matchMedia('(pointer: coarse)').matches) return
     return bindTiltStudioLight(node)
   }, [tiltLight, opticalMode])
 

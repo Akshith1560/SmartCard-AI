@@ -1,5 +1,5 @@
-export const API_BASE_URL =
-  (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000').trim().replace(/\/+$/, '')
+import { API_BASE_URL } from './origin'
+export { API_BASE_URL }
 
 /** Joins the normalized API base URL and `/api/v1` path cleanly without double or missing slashes. */
 export function buildApiUrl(path: string, baseUrl: string = API_BASE_URL): string {

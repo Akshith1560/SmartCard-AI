@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useTheme } from 'next-themes'
+import { revealTheme } from '@/lib/themeReveal'
 import { Box, Check, KeyRound, Monitor, Moon, Shield, Sliders, Sun } from 'lucide-react'
 import { AppShell } from '@/components/layout/AppShell'
 import { Button } from '@/components/ui/Button'
@@ -288,7 +289,7 @@ export default function SettingsPage() {
                   layoutId="settings-appearance"
                   ariaLabel="Appearance theme"
                   value={mounted ? ((theme as 'light' | 'dark' | 'system') || 'system') : 'system'}
-                  onChange={(nextTheme) => setTheme(nextTheme)}
+                  onChange={(nextTheme, button) => revealTheme(button, () => setTheme(nextTheme))}
                   options={[
                     { value: 'light', label: 'Light', icon: <Sun className="w-4 h-4" /> },
                     { value: 'dark', label: 'Dark', icon: <Moon className="w-4 h-4" /> },

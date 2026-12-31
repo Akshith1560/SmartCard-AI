@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '@/lib/api/origin'
 import type { Metadata, Viewport } from 'next'
 import '@/styles/globals.css'
 import '@/styles/workspace.css'
@@ -37,8 +38,8 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <link rel="preconnect" href={process.env.NEXT_PUBLIC_API_URL || 'https://backend-production-2a4c75aa.up.railway.app'} crossOrigin="anonymous" />
-        <link rel="dns-prefetch" href={process.env.NEXT_PUBLIC_API_URL || 'https://backend-production-2a4c75aa.up.railway.app'} />
+        <link rel="preconnect" href={API_BASE_URL} crossOrigin="anonymous" />
+        <link rel="dns-prefetch" href={API_BASE_URL} />
       </head>
       <body className="min-h-screen antialiased selection:bg-primary-500/20 selection:text-primary-700 dark:selection:text-primary-300">
         <Providers>{children}</Providers>

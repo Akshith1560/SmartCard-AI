@@ -28,6 +28,10 @@ describe('Bundle #62: WCAG 2.1 contrast, keyboard navigation & 320px–1440px re
     path.resolve(__dirname, '../components/layout/AppShell.tsx'),
     'utf-8'
   )
+  const mobileDockSrc = fs.readFileSync(
+    path.resolve(__dirname, '../components/layout/MobileDock.tsx'),
+    'utf-8'
+  )
   const sheetSrc = fs.readFileSync(
     path.resolve(__dirname, '../components/ui/Sheet.tsx'),
     'utf-8'
@@ -121,6 +125,8 @@ describe('Bundle #62: WCAG 2.1 contrast, keyboard navigation & 320px–1440px re
     expect(globalsCss).toContain('--apple-touch-target: 44px;')
     expect(globalsCss).toContain('overflow-x: clip;')
     expect(globalsCss).toContain('.focus-ring:focus-visible')
-    expect(appShellSrc).toContain('inset-x-2 min-[380px]:inset-x-3')
+    expect(mobileDockSrc).toContain('inset-x-2 min-[380px]:inset-x-3')
+    expect(mobileDockSrc).toContain('aria-current=')
+    expect(mobileDockSrc).toContain('prev === entry ? null : prev')
   })
 })

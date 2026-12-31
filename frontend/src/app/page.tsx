@@ -344,24 +344,27 @@ function CarouselShelf({
   const scrollBy = (dir: -1 | 1) => {
     const el = scroller.current
     if (!el) return
-    const amount = Math.max(320, Math.round(el.clientWidth * 0.72))
-    el.scrollBy({ left: dir * amount, behavior: 'smooth' })
+    const [first, second] = Array.from(el.children)
+    if (!second) return
+    const step = second.getBoundingClientRect().left - first.getBoundingClientRect().left
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    el.scrollBy({ left: dir * step, behavior: reduced ? 'instant' : 'smooth' })
   }
 
   return (
     <section aria-labelledby={id} className="max-w-7xl mx-auto px-4 sm:px-8 py-6 sm:py-8">
-      <div className="flex items-end justify-between gap-4 mb-5">
-        <h2 id={id} className="text-2xl sm:text-[28px] font-semibold tracking-[-0.028em] leading-tight">
-          <span className="font-semibold text-[#1d1d1f] dark:text-white">
-            {headingLead}
-          </span>{' '}
-          <span className="font-medium text-[#6e6e73] dark:text-[rgb(var(--text-secondary))]">{headingRest}</span>
+      <div className="mb-5 text-left">
+        <h2 id={id} className="text-2xl font-semibold leading-tight tracking-[-0.028em] sm:text-[28px]">
+          {headingLead}
         </h2>
+        <p className="mt-1 text-base leading-snug text-[rgb(var(--text-secondary))] sm:text-lg">
+          {headingRest}
+        </p>
       </div>
 
       <div
         ref={scroller}
-        className="flex gap-4 sm:gap-5 overflow-x-auto no-scrollbar snap-x snap-mandatory pb-3 -mx-4 px-4 sm:mx-0 sm:px-0"
+        className="grid grid-flow-col auto-cols-[100%] gap-4 overflow-x-auto no-scrollbar snap-x snap-mandatory pb-3 sm:gap-5 sm:auto-cols-[calc((100%_-_1.25rem)/2)] lg:auto-cols-[calc((100%_-_2.5rem)/3)] xl:auto-cols-[calc((100%_-_3.75rem)/4)] [&>*]:min-w-0 [&>*]:snap-start"
       >
         {children}
       </div>
@@ -414,59 +417,59 @@ export default function HomePage() {
         </div>
       </div>
 
-      <section className="relative overflow-hidden bg-black text-white">
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_78%_32%,rgba(39,73,120,.34),transparent_42%)]" />
+      <section className="relative overflow-hidden bg-[rgb(var(--bg-surface))] text-[rgb(var(--text-primary))]">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_78%_32%,rgba(74,142,224,.14),transparent_42%)]" />
         <div className="relative mx-auto grid max-w-7xl grid-cols-1 items-center gap-8 px-4 pb-10 pt-14 sm:px-8 sm:pb-14 sm:pt-20 lg:grid-cols-12 lg:gap-8 lg:pt-24">
           <div className="space-y-6 lg:col-span-6">
-            <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-1.5 text-[11px] font-medium text-white/80 backdrop-blur-xl">
+            <div className="inline-flex items-center gap-2 rounded-full border border-[rgb(var(--separator))]/15 bg-[rgb(var(--text-primary))]/[0.05] px-3.5 py-1.5 text-[11px] font-medium text-[rgb(var(--text-secondary))] backdrop-blur-xl">
               <span className={`h-2 w-2 rounded-full ${liveStatus === 'live' ? 'bg-emerald-400' : liveStatus === 'checking' ? 'bg-amber-300 animate-pulse' : 'bg-white/40'}`} />
               <span>{liveStatus === 'live' ? 'SmartCard AI is ready' : liveStatus === 'checking' ? 'Connecting to SmartCard AI' : 'Payment intelligence, made clear'}</span>
             </div>
             <h1 className="max-w-[760px] text-[clamp(3.25rem,7vw,6.5rem)] font-semibold leading-[0.98] tracking-[-0.065em]">
               SmartCard AI.<br />
-              <span className="text-white/70">The smartest way to pay with every card.</span>
+              <span className="text-[rgb(var(--text-secondary))]">The smartest way to pay with every card.</span>
             </h1>
-            <p className="max-w-xl text-base leading-relaxed text-white/65 sm:text-lg">
+            <p className="max-w-xl text-base leading-relaxed text-[rgb(var(--text-secondary))] sm:text-lg">
               Tilt, flip, and compare your cards in interactive 3D. Get instant rupee-exact cashback routing, No-Cost EMI truth audits, and verified bank offers with zero CVV collection.
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-1">
-              <Link href="/analyse" className="inline-flex min-h-[46px] items-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-black transition-colors hover:bg-white/85 focus-ring">
+              <Link href="/analyse" className="inline-flex min-h-[46px] items-center gap-2 rounded-full bg-[rgb(var(--text-primary))] px-5 text-sm font-semibold text-[rgb(var(--bg-surface))] hover:opacity-90 focus-ring">
                 <Sparkles className="h-4 w-4" aria-hidden="true" /> Launch Smart Pay <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
-              <Link href="/wallet" className="inline-flex min-h-[46px] items-center gap-2 rounded-full border border-white/20 bg-white/[0.06] px-5 text-sm font-semibold text-white transition-colors hover:bg-white/[0.12] focus-ring">
+              <Link href="/wallet" className="inline-flex min-h-[46px] items-center gap-2 rounded-full border border-[rgb(var(--separator))]/20 bg-[rgb(var(--text-primary))]/[0.05] px-5 text-sm font-semibold text-[rgb(var(--text-primary))] transition-colors hover:bg-[rgb(var(--text-primary))]/10 focus-ring">
                 <Wallet className="h-4 w-4" aria-hidden="true" /> Open 3D Wallet
               </Link>
             </div>
-            <div className="flex flex-wrap gap-x-5 gap-y-2 pt-1 text-xs font-medium text-white/55">
-              <Link href="/ai-agents" className="inline-flex items-center gap-1 hover:text-white">Ask an AI Specialist <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" /></Link>
-              <Link href="/card-catalog" className="inline-flex items-center gap-1 hover:text-white">Explore 13 Global Cards <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" /></Link>
+            <div className="flex flex-wrap gap-x-5 gap-y-2 pt-1 text-xs font-medium text-[rgb(var(--text-secondary))]">
+              <Link href="/ai-agents" className="inline-flex items-center gap-1 hover:text-[rgb(var(--text-primary))]">Ask an AI Specialist <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" /></Link>
+              <Link href="/card-catalog" className="inline-flex items-center gap-1 hover:text-[rgb(var(--text-primary))]">Explore 13 Global Cards <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" /></Link>
             </div>
           </div>
           <div className="lg:col-span-6">
             <Interactive3DHeroStage />
           </div>
         </div>
-        <nav aria-label="Explore SmartCard AI tools" className="relative mx-auto flex max-w-7xl gap-4 overflow-x-auto border-t border-white/10 px-4 py-5 no-scrollbar sm:gap-6 sm:px-8">
+        <nav aria-label="Explore SmartCard AI tools" className="relative mx-auto flex max-w-7xl gap-4 overflow-x-auto border-t border-[rgb(var(--separator))]/10 px-4 py-5 no-scrollbar sm:gap-6 sm:px-8">
           {CATEGORY_STRIP.map((cat) => {
             const Icon = cat.icon
             return (
               <Link key={cat.href} href={cat.href} className="group flex w-[82px] shrink-0 flex-col items-center gap-2 rounded-xl py-1 text-center focus-ring sm:w-[92px]">
-                <span className="flex h-12 w-12 items-center justify-center rounded-full border border-white/15 bg-white/[0.06] text-white transition-colors group-hover:bg-white/[0.14]">
+                <span className="flex h-12 w-12 items-center justify-center rounded-full border border-[rgb(var(--separator))]/15 bg-[rgb(var(--text-primary))]/[0.05] text-[rgb(var(--text-primary))] transition-colors group-hover:bg-white/[0.14]">
                   <SFSymbol icon={Icon} scale="medium" weight="medium" effect={cat.effect} />
                 </span>
-                <span className="text-[11px] font-medium text-white/70 group-hover:text-white">{cat.label}</span>
+                <span className="text-[11px] font-medium text-[rgb(var(--text-secondary))] group-hover:text-[rgb(var(--text-primary))]">{cat.label}</span>
               </Link>
             )
           })}
         </nav>
       </section>
 
-      <section className="bg-[#f5f5f7] py-14 sm:py-20" aria-labelledby="shelf-latest">
+      <section className="bg-[rgb(var(--bg-canvas))] py-14 sm:py-20" aria-labelledby="shelf-latest">
         <div className="mx-auto max-w-7xl px-4 sm:px-8">
           <div className="mb-8 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
             <div>
               <p className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-[rgb(var(--text-tertiary))]">One clear view</p>
-              <h2 id="shelf-latest" className="max-w-3xl text-3xl font-semibold leading-tight tracking-[-0.04em] text-[#1d1d1f] sm:text-5xl">The latest. <span className="text-[#6e6e73]">Everything working better together.</span></h2>
+              <h2 id="shelf-latest" className="max-w-3xl text-3xl font-semibold leading-tight tracking-[-0.04em] text-[rgb(var(--text-primary))] sm:text-5xl">The latest. <span className="text-[rgb(var(--text-secondary))]">Everything working better together.</span></h2>
             </div>
             <Link href="/dashboard" className="inline-flex items-center gap-1 text-sm font-medium text-primary-600 hover:underline">Explore your dashboard <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
           </div>
@@ -474,14 +477,14 @@ export default function HomePage() {
             {LATEST_SHELF.map((item, index) => {
               const Icon = item.icon
               return (
-                <Link key={item.title} href={item.href} className={`group flex min-h-[260px] flex-col justify-between rounded-[18px] border border-black/[0.06] bg-white p-6 text-[#1d1d1f] transition-transform duration-200 hover:-translate-y-1 focus-ring ${index === 0 ? 'md:col-span-2 lg:col-span-2 lg:row-span-2 min-h-[340px]' : index === 3 ? 'md:col-span-2 lg:col-span-1' : ''}`}>
+                <Link key={item.title} href={item.href} className={`group flex min-h-[260px] flex-col justify-between rounded-[18px] border border-black/[0.06] bg-[rgb(var(--bg-surface))] p-6 text-[rgb(var(--text-primary))] transition-transform duration-200 hover:-translate-y-1 focus-ring ${index === 0 ? 'md:col-span-2 lg:col-span-2 lg:row-span-2 min-h-[340px]' : index === 3 ? 'md:col-span-2 lg:col-span-1' : ''}`}>
                   <div className="space-y-3">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#6e6e73]">{item.eyebrow}</p>
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[rgb(var(--text-secondary))]">{item.eyebrow}</p>
                     <h3 className="max-w-sm text-2xl font-semibold leading-tight tracking-[-0.035em]">{item.title}</h3>
-                    <p className="max-w-sm text-sm leading-relaxed text-[#6e6e73]">{item.subtitle}</p>
+                    <p className="max-w-sm text-sm leading-relaxed text-[rgb(var(--text-secondary))]">{item.subtitle}</p>
                   </div>
                   <div className="mt-7 flex items-center justify-between">
-                    <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#f5f5f7] text-primary-600"><SFSymbol icon={Icon} scale="medium" weight="medium" effect={item.effect} /></span>
+                    <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[rgb(var(--bg-canvas))] text-primary-600"><SFSymbol icon={Icon} scale="medium" weight="medium" effect={item.effect} /></span>
                     <span className="inline-flex items-center gap-1 text-sm font-medium text-primary-600">Discover <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden="true" /></span>
                   </div>
                 </Link>
@@ -491,7 +494,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="bg-white py-8 sm:py-12" aria-label="Featured payment cards">
+      <section className="bg-[rgb(var(--bg-canvas))] text-[rgb(var(--text-primary))] py-8 sm:py-12" aria-label="Featured payment cards">
       {/* Featured cards: issuer terms, fees and rewards at a glance. */}
       <CarouselShelf
         id="shelf-cards"
@@ -501,11 +504,11 @@ export default function HomePage() {
         {CATALOG_CARDS.slice(0, 8).map((card) => (
           <InteractiveTiltCard
             key={card.id}
-            className="snap-start rounded-[26px]"
+            className="h-full rounded-[26px]"
             glareColor="rgba(125, 211, 252, 0.24)"
           >
           <div
-            className="w-[80vw] max-w-[290px] sm:w-[300px] sm:max-w-none rounded-[26px] p-5 bg-[rgb(var(--bg-surface))] hairline-border data-card flex flex-col justify-between gap-4 shadow-card"
+            className="w-full h-full rounded-[26px] p-5 bg-[rgb(var(--bg-surface))] hairline-border data-card flex flex-col justify-between gap-4 shadow-card"
           >
             <div className="space-y-3">
               {/* Metallic Card Swatch Preview */}
@@ -533,7 +536,7 @@ export default function HomePage() {
               </div>
 
               <div>
-                <h3 className="text-base font-semibold tracking-tight line-clamp-1">{card.name}</h3>
+                <h3 className="text-base font-semibold tracking-tight break-words">{card.name}</h3>
                 <p className="text-xs text-[rgb(var(--text-secondary))] mt-1 line-clamp-2">
                   {card.benefits}
                 </p>
@@ -542,7 +545,7 @@ export default function HomePage() {
 
             <div className="pt-3 border-t border-[rgb(var(--separator)/var(--separator-alpha))] flex items-center justify-between gap-2">
               <div className="min-w-0">
-                <p className="text-xs font-semibold truncate">{card.fee}</p>
+                <p className="text-xs font-semibold break-words">{card.fee}</p>
                 <a
                   href={card.terms}
                   target="_blank"
@@ -566,18 +569,18 @@ export default function HomePage() {
       </CarouselShelf>
       </section>
 
-      <section className="bg-black py-14 text-white sm:py-20" aria-labelledby="shelf-only">
+      <section className="bg-[rgb(var(--bg-surface))] py-14 text-[rgb(var(--text-primary))] sm:py-20" aria-labelledby="shelf-only">
         <div className="mx-auto max-w-7xl px-4 sm:px-8">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-white/45">Designed around real life</p>
-          <h2 id="shelf-only" className="mb-8 max-w-3xl text-3xl font-semibold leading-tight tracking-[-0.04em] sm:text-5xl">Only at SmartCard AI. <span className="text-white/55">The total package.</span></h2>
+          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-[rgb(var(--text-secondary))]">Designed around real life</p>
+          <h2 id="shelf-only" className="mb-8 max-w-3xl text-3xl font-semibold leading-tight tracking-[-0.04em] sm:text-5xl">Only at SmartCard AI. <span className="text-[rgb(var(--text-secondary))]">The total package.</span></h2>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {ONLY_AT_SMARTCARD.map((item) => (
-              <Link key={item.eyebrow} href={item.href} className="group flex min-h-[205px] flex-col justify-between rounded-[18px] border border-white/10 bg-[#161617] p-6 transition-colors hover:bg-[#202022] focus-ring">
+              <Link key={item.eyebrow} href={item.href} className="group flex min-h-[205px] flex-col justify-between rounded-[18px] border border-[rgb(var(--separator))]/10 bg-[rgb(var(--bg-canvas))] p-6 transition-colors hover:bg-[rgb(var(--text-primary))]/10 focus-ring">
                 <div className="space-y-3">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-white/50">{item.eyebrow}</p>
-                  <h3 className="text-lg font-medium leading-snug tracking-[-0.02em] text-white/90">{item.title}</h3>
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[rgb(var(--text-secondary))]">{item.eyebrow}</p>
+                  <h3 className="text-lg font-medium leading-snug tracking-[-0.02em] text-[rgb(var(--text-secondary))]">{item.title}</h3>
                 </div>
-                <span className="mt-5 inline-flex items-center gap-1 text-sm font-medium text-sky-400">Learn more <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden="true" /></span>
+                <span className="mt-5 inline-flex items-center gap-1 text-sm font-medium text-sky-700 dark:text-sky-400">Learn more <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden="true" /></span>
               </Link>
             ))}
           </div>
@@ -689,32 +692,6 @@ export default function HomePage() {
         </div>
       </footer>
 
-      {/* Phone-Only Bottom Liquid Glass Dynamic Island for Store Home */}
-      <nav
-        aria-label="Mobile home navigation"
-        className="md:hidden fixed bottom-3 inset-x-3 z-40 max-w-[440px] mx-auto safe-pb"
-      >
-        <div className="smart-spatial-dock liquid-surface rounded-full p-1.5 grid grid-cols-4 items-center text-center shadow-card">
-          {[
-            { href: '/dashboard', label: 'Home', icon: Sparkles },
-            { href: '/analyse', label: 'Smart Pay', icon: Calculator },
-            { href: '/wallet', label: 'Wallet', icon: Wallet },
-            { href: '/offers', label: 'Offers', icon: Tag },
-          ].map((item) => {
-            const NavIcon = item.icon
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className="flex flex-col items-center justify-center gap-0.5 min-h-[44px] rounded-full text-[10px] font-semibold text-[rgb(var(--text-primary))] hover:bg-black/[0.06] dark:hover:bg-white/[0.10] transition-colors"
-              >
-                <NavIcon className="w-[18px] h-[18px]" aria-hidden="true" />
-                <span>{item.label}</span>
-              </Link>
-            )
-          })}
-        </div>
-      </nav>
     </div>
   )
 }

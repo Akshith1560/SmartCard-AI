@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Liquid Glass · SmartCard AI</title>
+<link rel="icon" href="../icon.svg">
+<link rel="stylesheet" href="./studio.css">
+<script type="module" src="./studio.js"></script>
+</head>
+<body>
+<header><a href="/" class="brand">✧ SmartCard AI</a>
+<lg-navbar tone="light" aria-label="Glass demonstrations" refraction="4" specular="0" blur="0">
+<a href="#lens" aria-current="page">Lens</a><a href="#dome">Dome</a>
+</lg-navbar></header>
+<main>
+<section id="lens">
+<lg-lens id="prism" width="238" height="238" x="66" y="51" refraction="38" chroma="0.18" specular="0.8" tabindex="0" aria-label="Drag the glass or use arrow keys">
+<div class="land"><span>Liquid<br>Glass</span></div>
+</lg-lens>
+<div class="desk">
+<div class="bar"><h1>Lens studio</h1><lg-menubar aria-label="Lens settings"><lg-menu label="Presets" blur="1" refraction="20" chroma="0"><button value="clear">Crystal</button><button value="ice">Frost</button><button value="original">Original</button></lg-menu></lg-menubar></div>
+<p>Drag the lens across the lettering or use the arrow keys.</p>
+<div class="bar">Refraction <output id="amount">38</output></div>
+<lg-slider min="0" max="64" step="1" label="Refraction" value="38" id="bend"></lg-slider>
+<div class="bar">Colour separation <output id="fringe">0.18</output></div>
+<lg-slider min="0" max="0.5" step="0.01" label="Colour separation" value="0.18" id="chroma"></lg-slider>
+<lg-switch id="shine" checked>Edge highlights</lg-switch>
+<lg-segmented value="0" label="Frost" id="frost"><button value="0">Clear</button><button value="2">Soft</button><button value="6">Frost</button></lg-segmented>
+<lg-button tone="light" id="reset">Reset lens</lg-button>
+</div>
+</section>
+<section id="dome">
+<div class="bar"><h2>WebGL magnifier</h2><button id="toggle">Start</button></div>
+<p id="status" role="status">Start the lens, then drag the dome across the type.</p>
+<div id="sample"><div class="letters">Balance<br>Rhythm<br>Clarity<br>Precision<br>Motion</div><div id="orb" aria-hidden="true"></div></div>
+</section>
+<div class="dockstage">
+<lg-panel blur="0" chroma="0" refraction="29" bezel=".78" specular=".88">SmartCard AI</lg-panel>
+<lg-dock aria-label="Navigate" blur="0" chroma="0" refraction="26" bezel=".57" specular=".8">
+<a href="/" aria-label="Home">⌂</a><a href="/wallet" aria-label="Wallet">▤</a><a href="/offers" aria-label="Offers">%</a><a href="/settings" aria-label="Settings">⚙</a>
+</lg-dock>
+</div>
+</main>
+<footer><a href="/optical-glass/index.html">Smoked Optical Glass</a> · <a href="https://liquidglass.dev/">gentpan</a> · <a href="https://liquid-glass.ybouane.com/">Ybouane</a></footer>
+</body></html>

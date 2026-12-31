@@ -695,3 +695,22 @@ html[data-render-tier="lite"] :is(.backdrop-blur-2xl, .backdrop-blur-3xl) {
 ::selection {
   background: rgb(var(--accent-primary) / 0.2);
 }
+
+
+:where(button, a[href], [role="tab"], input, select, textarea):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+}
+
+/* A narrow reflected edge follows the active optical dock lens. */
+.smart-spatial-dock .smart-dock-selection::before {
+  content: "";
+  position: absolute;
+  inset: 1px 16% auto;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #fff, transparent);
+  pointer-events: none;
+}
+@media (forced-colors: active) {
+  .smart-spatial-dock a[aria-current] { outline: 2px solid Highlight; }
+}

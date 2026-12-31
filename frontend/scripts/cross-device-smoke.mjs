@@ -105,6 +105,23 @@ try {
         assert(result.status && result.status < 400, 'Document HTTP failure')
         assert.equal(errors.length, 0, 'Uncaught page error: ' + errors.join('; '))
         assert(result.metrics.overflowPx <= 2, 'Document horizontal overflow: ' + result.metrics.overflowPx + 'px')
+        if (path === '/') {
+          const shelf = await page.locator('#shelf-cards').evaluate(title => {
+            const section = title.closest('section')
+            const card = section.querySelector('.data-card').getBoundingClientRect()
+            return {
+              title: title.getBoundingClientRect().left,
+              caption: title.nextElementSibling.getBoundingClientRect().left,
+              left: card.left,
+              right: document.documentElement.clientWidth - card.right,
+              mobile: matchMedia('(max-width: 639px)').matches,
+            }
+          })
+          assert(shelf.left >= 15, 'Featured card needs a page gutter')
+          assert(Math.abs(shelf.left - shelf.title) < 1, 'Featured heading is misaligned')
+          assert(Math.abs(shelf.left - shelf.caption) < 1, 'Featured caption is misaligned')
+          if (shelf.mobile) assert(Math.abs(shelf.left - shelf.right) < 1, 'Uneven mobile gutters')
+        }
         if (path === '/analyse') {
           const tab = page.getByRole('tab', { name: 'Assistant', exact: true })
           await tab.click()
