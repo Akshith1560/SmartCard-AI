@@ -1,0 +1,5 @@
+{
+  "path": "frontend/public/optical-glass/optical-glass-engine.js",
+  "start": "  const clamp =",
+  "end": "  class Spring"
+}

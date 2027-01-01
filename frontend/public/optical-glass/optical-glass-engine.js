@@ -5,44 +5,40 @@
 (function (global) {
   "use strict";
 
-  const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
-  const lerp = (a, b, t) => a + (b - a) * t;
-  const smoothstep = (e0, e1, x) => {
+/* Begin generated typed-ui */
+const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+const lerp = (a, b, t) => a + (b - a) * t;
+const smoothstep = (e0, e1, x) => {
     const t = clamp((x - e0) / (e1 - e0 || 1e-6), 0, 1);
     return t * t * (3 - 2 * t);
-  };
-  const seg = (t, a, b) => clamp((t - a) / (b - a || 1e-6), 0, 1);
-  const easeInOutCubic = (t) =>
-    t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-
-  /* 2D Signed Distance Field primitives (public-domain Inigo Quilez math) */
-  function sdCircle(px, py, cx, cy, r) {
+};
+const seg = (t, a, b) => clamp((t - a) / (b - a || 1e-6), 0, 1);
+const easeInOutCubic = (t) => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+/* 2D Signed Distance Field primitives (public-domain Inigo Quilez math) */
+function sdCircle(px, py, cx, cy, r) {
     const dx = px - cx;
     const dy = py - cy;
     return Math.hypot(dx, dy) - r;
-  }
-
-  function sdRoundBox(px, py, cx, cy, hw, hh, r) {
+}
+function sdRoundBox(px, py, cx, cy, hw, hh, r) {
     const dx = Math.abs(px - cx) - hw + r;
     const dy = Math.abs(py - cy) - hh + r;
     const ox = dx > 0 ? dx : 0;
     const oy = dy > 0 ? dy : 0;
     const inside = Math.min(Math.max(dx, dy), 0);
     return Math.hypot(ox, oy) + inside - r;
-  }
-
-  function sdCapsuleH(px, py, cx, cy, halfSpan, r) {
+}
+function sdCapsuleH(px, py, cx, cy, halfSpan, r) {
     const ax = clamp(px - cx, -halfSpan, halfSpan);
     return Math.hypot(px - cx - ax, py - cy) - r;
-  }
-
-  function smin(a, b, k) {
-    if (k <= 0.001) return Math.min(a, b);
+}
+function smin(a, b, k) {
+    if (k <= 0.001)
+        return Math.min(a, b);
     const h = clamp(0.5 + (0.5 * (b - a)) / k, 0, 1);
     return b * (1 - h) + a * h - k * h * (1 - h);
-  }
-
-  class Spring {
+}
+/* End generated typed-ui */  class Spring {
     constructor(val, stiffness = 220, damping = 22) {
       this.val = val;
       this.target = val;
